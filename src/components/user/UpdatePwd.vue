@@ -1,82 +1,173 @@
 <template>
-  <z-dialog
-    @confirm="submitForm"
+  <ZDialog
     v-model="visible"
-    draggable
-    class="zfile-update-pwd-dialog"
-    width="450px"
+    :form-data="form"
+    class="zf-dialog--mobile-90 zf-update-pwd-dialog"
+    size="sm"
     title="修改密码"
+    :icon="ShieldCheckIcon"
+    :loading="submitting"
+    :show-footer="false"
+    @opened="loadPasswordState"
   >
-  <el-form :model="form" :rules="rules" ref="formRef" label-width="80px">
-    <el-form-item label="原密码" prop="oldPassword">
-      <el-input v-model="form.oldPassword" type="password" show-password></el-input>
-      <div class="el-form-item-tips">单点登录未主动设置过密码的用户，可不填写原密码。</div>
-    </el-form-item>
-    <el-form-item label="新密码" prop="newPassword">
-      <el-input v-model="form.newPassword" type="password" show-password></el-input>
-    </el-form-item>
-    <el-form-item label="确认密码" prop="confirmPassword">
-      <el-input v-model="form.confirmPassword" type="password" show-password></el-input>
-    </el-form-item>
-  </el-form>
-  </z-dialog>
+    <el-form
+      ref="formRef"
+      :model="form"
+      :rules="rules"
+      label-position="top"
+      status-icon
+      class="zf-dialog-form"
+      @keyup.enter="submitForm"
+    >
+      <el-form-item v-if="hasPassword" prop="oldPassword" :required="hasPassword">
+        <template #label>原密码</template>
+        <el-input
+          ref="oldPasswordInputRef"
+          v-model="form.oldPassword"
+          type="password"
+          size="large"
+          show-password
+          autocomplete="current-password"
+          placeholder="请输入原密码"
+          :disabled="submitting"
+        />
+      </el-form-item>
+
+      <el-form-item label="新密码" prop="newPassword">
+        <el-input
+          ref="newPasswordInputRef"
+          v-model="form.newPassword"
+          type="password"
+          size="large"
+          show-password
+          autocomplete="new-password"
+          placeholder="请输入新的登录密码"
+          :disabled="submitting"
+        />
+        <PasswordStrengthIndicator
+          :password="form.newPassword"
+          :min-level="minStrength"
+          :min-length="minLength"
+        />
+      </el-form-item>
+
+      <el-form-item label="确认新密码" prop="confirmPassword">
+        <el-input
+          v-model="form.confirmPassword"
+          type="password"
+          size="large"
+          show-password
+          autocomplete="new-password"
+          placeholder="请再次输入新的登录密码"
+          :disabled="submitting"
+        />
+      </el-form-item>
+    </el-form>
+
+    <template #footer="{ close }">
+      <div class="flex justify-end gap-3">
+        <el-button class="min-w-24" :disabled="submitting" @click="close">取消</el-button>
+        <el-button type="primary" class="min-w-24" :loading="submitting" @click="submitForm">
+          确认修改
+        </el-button>
+      </div>
+    </template>
+  </ZDialog>
 </template>
 
-<script setup>
-import { ElForm, ElFormItem, ElInput } from 'element-plus'
-import { updatePwdReq } from "~/api/home/user";
-import ZDialog from "~/components/common/dialog/ZDialog.vue";
-import useDialogFn from "~/components/common/dialog/useDialogWithForm";
+<script setup lang="ts">
+import { useInputAutofocus } from '~/composables/useInputAutofocus'
+import { ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
+import { getCurrentUserEmailReq, updatePwdReq } from '~/api/home/user'
+import type { FormInstance, InputInstance } from 'element-plus'
+import ZDialog from '~/components/common/dialog/ZDialog.vue'
+import useDialogFn from '~/components/common/dialog/useDialogWithForm'
+import PasswordStrengthIndicator from '~/components/common/PasswordStrengthIndicator.vue'
+import usePasswordPolicy from '~/composables/usePasswordPolicy'
+import { createConfirmPasswordRule, createPasswordStrengthRule } from '~/utils/password-strength'
+import ShieldCheckIcon from '~icons/heroicons/shield-check'
+
+const toast = useToast()
+
+const { minStrength, minLength } = usePasswordPolicy()
 
 const rules = ref({
+  oldPassword: [
+    {
+      validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+        if (hasPassword.value && !value) {
+          callback(new Error('请输入原密码'))
+          return
+        }
+        callback()
+      },
+      trigger: ['change', 'blur'],
+    },
+  ],
   newPassword: [
-    { required: true, message: '请输入新密码', trigger: ['change', 'blur'] }
+    { required: true, message: '请输入新密码', trigger: ['change', 'blur'] },
+    createPasswordStrengthRule(
+      () => minStrength.value,
+      () => minLength.value
+    ),
   ],
   confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: ['change', 'blur'] },
-    { validator: (rule, value, callback) => {
-        if (value === '') {
-          callback(new Error('请再次输入新密码'))
-        } else if (value !== form.value.newPassword) {
-          callback(new Error('两次输入密码不一致!'))
-        } else {
-          callback()
-        }
-      }, trigger: ['change', 'blur'] }
-  ]
+    {
+      required: true,
+      message: '请再次输入新密码',
+      trigger: ['change', 'blur'],
+    },
+    createConfirmPasswordRule(() => form.value.newPassword),
+  ],
 })
 
-const formRef = ref(null);
-let { visible, closeDialog, openDialog } = useDialogFn(formRef);
+const formRef = ref<FormInstance>()
+const oldPasswordInputRef = ref<InputInstance>()
+const newPasswordInputRef = ref<InputInstance>()
+const submitting = ref(false)
+const hasPassword = ref(false)
+let { visible, closeDialog, openDialog } = useDialogFn(formRef)
 
 const form = ref({
   oldPassword: '',
   newPassword: '',
-  confirmPassword: ''
+  confirmPassword: '',
 })
 
-const submitForm = () => {
-  formRef.value.validate((valid) => {
-    if (valid) {
-      updatePwdReq(form.value).then(res => {
-        ElMessage.success('修改成功');
-        closeDialog();
-      });
-    }
-  })
+const focusFirstInput = useInputAutofocus(
+  () => (hasPassword.value ? oldPasswordInputRef.value : newPasswordInputRef.value),
+  () => visible.value
+)
+
+const loadPasswordState = async () => {
+  const previousFocus = document.activeElement
+  const res = await getCurrentUserEmailReq()
+  hasPassword.value = res.data?.hasPassword === true
+  if (document.activeElement === previousFocus) void focusFirstInput()
+}
+
+const submitForm = async () => {
+  if (!formRef.value || submitting.value) {
+    return
+  }
+
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) {
+    return
+  }
+
+  submitting.value = true
+  try {
+    await updatePwdReq(form.value)
+    toast.success('修改成功')
+    closeDialog()
+  } finally {
+    submitting.value = false
+  }
 }
 
 defineExpose({
   closeDialog,
   openDialog,
-});
+})
 </script>
-
-<style scoped lang="scss">
-:deep(.zfile-update-pwd-dialog) {
-	@apply max-w-[90%];
-  .el-dialog__body {
-    @apply py-5;
-  }
-}
-</style>

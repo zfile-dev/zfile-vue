@@ -1,225 +1,623 @@
 <template>
-	<div>
+  <div class="flex h-full flex-col">
+    <AdminSettingLayout>
+      <AdminPageHeader title="用户与权限">
+        <template v-if="licenseMaxUsers != null && totalBusinessUserCount != null" #badge>
+          <ZStatusBadge :type="isUserLimitReached ? 'warning' : 'neutral'" size="sm">
+            已用 {{ totalBusinessUserCount }} / {{ licenseMaxUsers }}
+          </ZStatusBadge>
+        </template>
+      </AdminPageHeader>
 
-		<admin-form-header hide-bottom-border title="用户管理" />
+      <ZInfoCard
+        v-if="isUserLimitReached && userQuotaNotice"
+        type="warning"
+        :title="userQuotaNotice.title"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>{{ userQuotaNotice.description }}</span>
+          <el-button
+            v-if="isProEdition"
+            type="primary"
+            link
+            size="small"
+            @click="router.push('/admin/license')"
+          >
+            前往授权管理
+          </el-button>
+        </div>
+      </ZInfoCard>
 
-		<el-form inline
-				 class="z-admin-search-from"
-				 :size="globalConfigStore.adminSearch.size"
-				 label-width="80"
-				 :label-position="globalConfigStore.adminSearch.labelPosition"
-				 ref="searchFormRef"
-				 :model="searchParam">
-			<el-row class="z-admin-search-from-row" :gutter="20">
-				<el-col :span="globalConfigStore.adminSearch.spanSize">
-					<el-form-item label="用户名" prop="username">
-						<el-input v-model="searchParam.username" placeholder="请输入" />
-					</el-form-item>
-				</el-col>
-				<el-col :span="globalConfigStore.adminSearch.spanSize">
-					<el-form-item label="昵称" prop="nickname">
-						<el-input v-model="searchParam.nickname" placeholder="请输入" />
-					</el-form-item>
-				</el-col>
-				<el-col :span="globalConfigStore.adminSearch.spanSize">
-					<el-form-item label="启用状态" prop="enable">
-						<el-select v-model="searchParam.enable" clearable placeholder="请选择">
-							<el-option label="启用" :value="true" />
-							<el-option label="禁用" :value="false" />
-						</el-select>
-					</el-form-item>
-				</el-col>
-				<el-col :span="globalConfigStore.adminSearch.spanSize">
-					<el-form-item label="创建时间" prop="searchDate">
-						<el-date-picker-plus
-							:editable="false"
-							:shortcuts="shortcuts"
-							v-model="searchParam.searchDate"
-							type="daterange"
-							:value-format="dateValueFormat"
-							:default-time="defaultTime"
-							range-separator="至"
-							start-placeholder="开始时间"
-							end-placeholder="结束时间"
-						/>
-					</el-form-item>
-				</el-col>
-				<el-col :span="globalConfigStore.adminSearch.spanSize">
-					<el-button type="primary" :icon="MagnifyingGlassIcon" :loading="loading" @click="loadData">
-						查询
-					</el-button>
-					<el-button :icon="ArrowPathIcon" @click="resetForm">重置</el-button>
-				</el-col>
-			</el-row>
-		</el-form>
+      <AdminTablePageLayout :show-tools="false">
+        <template #search>
+          <AdminTableFilterBar
+            :values="searchParam"
+            :fields="filterFields"
+            keyword-prop="keyword"
+            keyword-placeholder="搜索用户名、昵称或邮箱"
+            :loading="loading"
+            @apply="applyFilters"
+          >
+            <template #lead>
+              <el-tooltip
+                :disabled="!isUserLimitReached"
+                :content="addUserLimitTooltip"
+                placement="top"
+              >
+                <span class="inline-flex">
+                  <el-button
+                    type="primary"
+                    :icon="PlusIcon"
+                    :disabled="isUserLimitReached"
+                    aria-label="新增用户"
+                    @click="addUserAction"
+                  >
+                    新增用户
+                  </el-button>
+                </span>
+              </el-tooltip>
+              <el-dropdown trigger="click" @command="openSystemPermission">
+                <el-button :icon="ShieldCheckIcon" data-testid="user-system-permission-menu">
+                  内置权限
+                  <ChevronDownIcon class="ml-1 h-4 w-4" aria-hidden="true" />
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item
+                      :icon="EyeIcon"
+                      :command="guestId"
+                      data-testid="user-system-permission-guest"
+                    >
+                      匿名访问权限
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      :icon="UserPlusIcon"
+                      :command="newUserTemplateId"
+                      data-testid="user-system-permission-new-user"
+                    >
+                      新用户默认权限
+                    </el-dropdown-item>
+                    <template v-for="entry in systemPermissions" :key="entry.id">
+                      <el-dropdown-item
+                        v-if="entry.visible.value"
+                        :icon="entry.icon"
+                        :command="entry.id"
+                        :data-testid="entry.testId"
+                      >
+                        {{ entry.label }}
+                      </el-dropdown-item>
+                    </template>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </template>
+            <template #filters="{ draft }">
+              <el-form-item label="启用状态">
+                <el-select v-model="draft.enable" clearable placeholder="全部">
+                  <el-option label="启用" :value="true" />
+                  <el-option label="禁用" :value="false" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="创建时间" class="zf-admin-filter-bar__span">
+                <ElDatePickerPlus
+                  v-model="draft.searchDate"
+                  :editable="false"
+                  :shortcuts="shortcuts"
+                  type="daterange"
+                  :value-format="dateValueFormat"
+                  :default-time="defaultTime"
+                  range-separator="至"
+                  start-placeholder="开始时间"
+                  end-placeholder="结束时间"
+                />
+              </el-form-item>
+            </template>
+          </AdminTableFilterBar>
+        </template>
 
-		<div class="z-admin-table-tools">
-			<el-button @click="addUserAction" :size="globalConfigStore.adminTable.size" :icon="PlusIcon" type="primary" />
-		</div>
+        <AdminTableSkeleton
+          v-if="initialLoading"
+          :row-height="64"
+          :columns="userTableSkeletonColumns"
+        />
 
-		<el-table-plus border :size="globalConfigStore.adminTable.size" :data="userListData" v-loading="loading"
-					   @sort-change="sortChange" :default-sort="{ prop: 'id', order: 'ascending' }">
-			<el-table-column-plus sortable="custom" align="center" type="selection"/>
-			<el-table-column-plus sortable="custom" align="center" width="75" prop="id" label="ID" />
-			<el-table-column-plus sortable="custom" min-width="200px" prop="username" label="用户名">
-				<template #default="scope">
-					<div class="flex justify-between space-x-2">
-						<span>
-							{{ scope.row.username }}
-							<el-tooltip v-if="scope.row.id === newUserTemplateId"  content="表示单点登录新用户或新注册用户默认的权限，如果关闭右侧的启用状态表示不允许新用户注册/单点登录新用户">
-								<QuestionMarkCircleIcon v-if="scope.row.id === newUserTemplateId" class="inline w-4 text-gray-500" />
-							</el-tooltip>
+        <ElTablePlus
+          v-else
+          v-loading="loading"
+          :size="globalConfigStore.adminTable.size"
+          :data="userListData"
+          :default-sort="{ prop: 'id', order: 'ascending' }"
+          @sort-change="sortChange"
+        >
+          <ElTableColumnPlus sortable="custom" width="72" prop="id" label="ID">
+            <template #default="{ row }">
+              <span class="tabular-nums text-placeholder">{{ row.id }}</span>
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus sortable="custom" min-width="240" prop="username" label="用户">
+            <template #default="{ row }">
+              <AdminUserCell :name="row.nickname || row.username" size="lg" strong>
+                <template #tags>
+                  <ZStatusBadge v-if="row.id === adminId" size="sm" type="primary">
+                    管理员
+                  </ZStatusBadge>
+                </template>
+                <template #sub>
+                  <span class="font-mono">{{ row.username }}</span>
+                  <template v-if="row.email">
+                    · {{ row.email }}
+                    <CheckCircleIcon
+                      v-if="row.emailVerified"
+                      class="-mt-0.5 inline h-3.5 w-3.5 text-success"
+                      title="邮箱已验证"
+                      aria-label="邮箱已验证"
+                    />
+                  </template>
+                </template>
+              </AdminUserCell>
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus min-width="260" label="存储源">
+            <template #default="{ row }">
+              <el-popover
+                v-if="row.userStorageSourceList.length"
+                placement="bottom-start"
+                :width="300"
+                :show-after="150"
+                :persistent="false"
+                popper-style="--el-popover-padding: 0px"
+              >
+                <template #reference>
+                  <span class="zf-user-list__storages">
+                    <span
+                      v-for="item in row.userStorageSourceList.slice(0, 2)"
+                      :key="item.id"
+                      class="zf-user-list__storage-chip"
+                    >
+                      <AdminStorageTypeIcon
+                        :type="item.storageSourceType?.key"
+                        :inactive="item.storageSourceEnable === false"
+                      />
+                      <span class="truncate">{{ item.storageSourceName }}</span>
+                    </span>
+                    <span
+                      v-if="row.userStorageSourceList.length > 2"
+                      class="zf-user-list__storage-chip zf-user-list__storage-chip--more"
+                    >
+                      +{{ row.userStorageSourceList.length - 2 }}
+                    </span>
+                  </span>
+                </template>
+                <div class="zf-user-list__storage-head">
+                  <span>可访问 {{ row.userStorageSourceList.length }} 个存储源</span>
+                  <router-link :to="`/admin/user-edit/${row.id}`" class="link text-xs font-medium">
+                    编辑
+                  </router-link>
+                </div>
+                <ul class="zf-user-list__storage-list">
+                  <li
+                    v-for="item in row.userStorageSourceList"
+                    :key="item.id"
+                    class="zf-user-list__storage-item"
+                  >
+                    <AdminStorageTypeIcon
+                      :type="item.storageSourceType?.key"
+                      :inactive="item.storageSourceEnable === false"
+                    />
+                    <span class="truncate text-primary">{{ item.storageSourceName }}</span>
+                    <span
+                      class="ml-auto shrink-0 truncate text-xs text-secondary"
+                      :title="item.rootPath"
+                    >
+                      {{ formatPathForDisplay(item.rootPath || '/') }}
+                    </span>
+                  </li>
+                </ul>
+              </el-popover>
+              <span v-else class="text-placeholder">—</span>
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus min-width="170" label="账号安全">
+            <template #default="{ row }">
+              <div class="flex flex-wrap items-center gap-1">
+                <span v-if="row.twoFaEnabled" class="zf-user-list__sec zf-user-list__sec--ok">
+                  <i-heroicons-shield-check class="h-3 w-3" aria-hidden="true" />
+                  双因素
+                </span>
+                <template v-for="(badge, index) in securityBadges" :key="index">
+                  <component :is="badge.component" v-if="badge.visible(row)" />
+                </template>
+                <span
+                  v-if="row.passkeyCount > 0"
+                  class="zf-user-list__sec"
+                  :title="`已绑定 ${row.passkeyCount} 个 Passkey`"
+                >
+                  <i-heroicons-finger-print class="h-3 w-3" aria-hidden="true" />
+                  Passkey {{ row.passkeyCount }}
+                </span>
+                <span
+                  v-if="row.ssoBindingCount > 0"
+                  class="zf-user-list__sec"
+                  :title="`已绑定 ${row.ssoBindingCount} 个 OAuth2 / OIDC 账号`"
+                >
+                  <i-heroicons-link class="h-3 w-3" aria-hidden="true" />
+                  OAuth2 {{ row.ssoBindingCount }}
+                </span>
+                <span
+                  v-if="
+                    !hasExtraSecurityBadge(row) &&
+                    !row.twoFaEnabled &&
+                    !(row.passkeyCount > 0) &&
+                    !(row.ssoBindingCount > 0)
+                  "
+                  class="text-placeholder"
+                  >—</span
+                >
+              </div>
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus sortable="custom" width="96" prop="enable" label="启用">
+            <template #default="scope">
+              <el-switch
+                v-model="scope.row.enable"
+                :disabled="scope.row.id === adminId"
+                @change="changeEnable(scope.row)"
+              />
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus sortable="custom" width="120" prop="createTime" label="创建时间">
+            <template #default="{ row }">
+              <span class="tabular-nums" :title="row.createTime">{{
+                String(row.createTime || '').slice(0, 10) || '-'
+              }}</span>
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus width="116" align="right">
+            <template #default="scope">
+              <div class="zf-admin-row-actions zf-admin-row-actions--hover">
+                <router-link
+                  v-slot="{ href, navigate }"
+                  :to="`/admin/user-edit/${scope.row.id}`"
+                  custom
+                >
+                  <a
+                    :href="href"
+                    class="zf-icon-btn zf-icon-btn--sm"
+                    title="编辑用户"
+                    aria-label="编辑用户"
+                    @click="navigate"
+                  >
+                    <RenameIcon class="h-4 w-4" aria-hidden="true" />
+                  </a>
+                </router-link>
+                <button
+                  type="button"
+                  class="zf-icon-btn zf-icon-btn--sm"
+                  :disabled="isUserLimitReached"
+                  :title="isUserLimitReached ? copyUserLimitTooltip : '复制用户'"
+                  :aria-label="isUserLimitReached ? copyUserLimitTooltip : '复制用户'"
+                  @click="handleCopyUser(scope.row)"
+                >
+                  <ClipboardDocumentIcon class="h-4 w-4" aria-hidden="true" />
+                </button>
+                <el-popconfirm
+                  v-if="scope.row.id > guestId"
+                  title="确定删除该用户？"
+                  confirm-button-text="删除"
+                  confirm-button-type="danger"
+                  cancel-button-text="取消"
+                  @confirm="deleteUser(scope.row.id)"
+                >
+                  <template #reference>
+                    <button
+                      type="button"
+                      class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+                      title="删除用户"
+                      aria-label="删除用户"
+                    >
+                      <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </template>
+                </el-popconfirm>
+              </div>
+            </template>
+          </ElTableColumnPlus>
+          <template #empty>
+            <ZEmptyState v-if="hasFilters" illustration="filter" compact label="没有符合条件的用户">
+              <el-button
+                size="small"
+                @click="applyFilters({ keyword: '', enable: null, dateFrom: '', dateTo: '' })"
+              >
+                重置筛选
+              </el-button>
+            </ZEmptyState>
+            <ZEmptyState
+              v-else
+              illustration="user"
+              label="还没有其他用户"
+              description="为成员创建账号后，可以分别设置能访问的存储源和各存储源下的操作权限。"
+            >
+              <el-button
+                type="primary"
+                :icon="PlusIcon"
+                :disabled="isUserLimitReached"
+                @click="addUserAction"
+                >新增用户</el-button
+              >
+            </ZEmptyState>
+          </template>
+        </ElTablePlus>
+      </AdminTablePageLayout>
 
-							<el-tooltip v-if="scope.row.id === guestId"  content="表示未登录用户可使用的权限">
-								<QuestionMarkCircleIcon v-if="scope.row.id === guestId" class="inline w-4 text-gray-500" />
-							</el-tooltip>
-						</span>
-						<span>
-				      <el-tag v-if="scope.row.id === newUserTemplateId" effect="dark" type="info">虚拟新用户</el-tag>
-							<el-tag v-else-if="scope.row.id === adminId" effect="dark">管理员</el-tag>
-							<el-tag v-else-if="scope.row.id === guestId" effect="dark" type="success">匿名用户</el-tag>
-							<el-tag v-else>普通用户</el-tag>
-						</span>
-					</div>
-				</template>
-			</el-table-column-plus>
-			<el-table-column-plus width="120" prop="nickname" label="昵称" />
-			<el-table-column-plus width="120" show-overflow-tooltip align="center" label="存储源列表">
-				<template #default="scope">
-					<el-popover :disabled="scope.row.userStorageSourceList.length === 0" placement="left"
-								:width="300">
-						<template #reference>
-							<el-tag effect="dark">{{ scope.row.userStorageSourceList.length }} 个</el-tag>
-						</template>
-						<div class="space-y-2">
-							<div class="space-x-2" v-for="item in scope.row.userStorageSourceList"
-								 :key="item.id">
-								<span class="font-bold">{{ item.storageSourceName }}</span>
-								<el-tag>{{ item.storageSourceType.description }}</el-tag>
-								<el-tag>{{ item.rootPath }}</el-tag>
-							</div>
-						</div>
-					</el-popover>
-				</template>
-			</el-table-column-plus>
-			<el-table-column-plus sortable="custom" align="center" header-align="center" width="115" prop="enable" label="启用状态">
-				<template #default="scope">
-					<el-switch
-						v-model="scope.row.enable"
-						:disabled="scope.row.id === adminId"
-						@change="changeEnable(scope.row)"
-					/>
-				</template>
-			</el-table-column-plus>
-			<el-table-column-plus sortable="custom" width="175" align="center" prop="createTime" label="创建时间" />
-			<el-table-column-plus width="90" align="center" label="操作">
-				<template #default="scope">
-					<div class="space-x-2">
-						<router-link :to="`/admin/user-edit/${scope.row.id}`">
-							<i-mdi-rename-outline class="z-btn-primary" />
-						</router-link>
-						<el-tooltip content="复制">
-							<ClipboardDocumentIcon @click="openCopyUserDialog(scope.row)" class="z-btn-primary" />
-						</el-tooltip>
-						<el-popconfirm title="是否确认删除?" confirm-button-text="是" cancel-button-text="否" @confirm="deleteUser(scope.row.id)">
-							<template #reference>
-								<TrashIcon v-show="scope.row.id > guestId" class="z-btn-danger" />
-							</template>
-						</el-popconfirm>
-					</div>
-				</template>
-			</el-table-column-plus>
-		</el-table-plus>
-
-		<user-copy @close="loadData" />
-	</div>
+      <UserCopyDialog @close="handleCopyClosed" />
+    </AdminSettingLayout>
+  </div>
 </template>
 
-<script setup>
-import { MagnifyingGlassIcon, ArrowPathIcon, TrashIcon, PlusIcon, ClipboardDocumentIcon } from "@heroicons/vue/24/outline";
-import { QuestionMarkCircleIcon } from "@heroicons/vue/24/solid";
-import { dateValueFormat, defaultTime, shortcuts } from "~/utils";
+<script setup lang="ts">
+import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
+import { dateValueFormat, defaultTime, formatPathForDisplay, shortcuts } from '~/utils'
 
-import { getUserListReq, deleteUserReq, updateUserEnableReq } from "~/api/admin/admin-user";
-import UserCopy from '~/pages/admin/user-copy/index.vue';
+import useUserListExtension from '~/composables/admin/user/useUserListExtension'
+import {
+  getUserListReq,
+  getUserOptionsReq,
+  deleteUserReq,
+  updateUserEnableReq,
+} from '~/api/admin/admin-user'
+import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue'
+import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
+import UserCopyDialog from '~/components/admin/user/UserCopyDialog.vue'
+import ZInfoCard from '~/components/ZInfoCard.vue'
+import ZStatusBadge from '~/components/ZStatusBadge.vue'
+import ZEmptyState from '~/components/ZEmptyState.vue'
+import AdminTableFilterBar from '~/components/admin/shared/AdminTableFilterBar.vue'
+import AdminUserCell from '~/components/admin/shared/AdminUserCell.vue'
+import { useAdminPagedList } from '~/composables/admin/useAdminPagedList'
+import { countActiveFilters } from '~/composables/admin/useAdminTableFilter'
+import type { AdminTableFilterField } from '~/types/admin/table-filter'
+import useEdition from '~/composables/useEdition'
+import {
+  buildQuotaLimitTooltip,
+  buildResourceQuotaNotice,
+  isQuotaReached,
+} from '~/utils/resource-quota'
 
-import useGlobalConfigStore from "~/stores/global-config";
-const globalConfigStore = useGlobalConfigStore();
+import useGlobalConfigStore from '~/stores/global-config'
+
+const toast = useToast()
+const globalConfigStore = useGlobalConfigStore()
+
+const userTableSkeletonColumns: AdminTableSkeletonColumn[] = [
+  { width: 72 },
+  { minWidth: 240, type: 'avatar', lines: 2 },
+  { minWidth: 260 },
+  { minWidth: 170, type: 'badge' },
+  { width: 96, type: 'switch' },
+  { width: 120 },
+  { width: 116, type: 'actions', align: 'right', label: false, hoverActions: true },
+]
 
 import useUserCopy from '~/composables/admin/user/user-copy'
-const { openDialog: openCopyUserDialog } = useUserCopy();
+import ChevronDownIcon from '~icons/heroicons/chevron-down'
+import ClipboardDocumentIcon from '~icons/heroicons/clipboard-document'
+import CheckCircleIcon from '~icons/heroicons/check-circle'
+import RenameIcon from '~icons/mdi/rename-outline'
+import TrashIcon from '~icons/heroicons/trash'
+import EyeIcon from '~icons/heroicons/eye'
+import PlusIcon from '~icons/heroicons/plus'
+import ShieldCheckIcon from '~icons/heroicons/shield-check'
+import UserPlusIcon from '~icons/heroicons/user-plus'
+const { openDialog: openCopyUserDialog } = useUserCopy()
 
-let router = useRouter();
+let router = useRouter()
 
-const adminId = 1;
-const guestId = 2;
-const newUserTemplateId = 0;
+const adminId = 1
+const guestId = 2
+const newUserTemplateId = 0
 
-const searchParam = reactive({
-  username: '',
-  nickname: '',
+const systemPermissionUserIds = new Set([guestId, newUserTemplateId])
+const {
+  systemPermissions,
+  hiddenUserIds,
+  load: loadUserListExtension,
+  securityBadges,
+  hasExtraSecurityBadge,
+} = useUserListExtension()
+hiddenUserIds.forEach((id) => systemPermissionUserIds.add(id))
+
+type UserListSearchParam = {
+  keyword: string
+  enable: boolean | null
+  dateFrom: string
+  dateTo: string
+  sortField: string
+  sortAsc: boolean
+  hideDisabledStorage: boolean
+  searchDate?: string[]
+}
+
+interface UserListRow {
+  id: number
+  enable: boolean
+  [key: string]: unknown
+}
+
+const searchParam = reactive<UserListSearchParam>({
+  keyword: '',
   enable: null,
   dateFrom: '',
   dateTo: '',
   sortField: 'id',
   sortAsc: true,
-  hideDisabledStorage: true
-});
+  hideDisabledStorage: true,
+})
 
-const loading = ref(false);
-const userListData = ref([]);
-const loadData = () => {
-  loading.value = true;
-  getUserListReq(searchParam).then(res => {
-    userListData.value = res.data;
-  }).finally(() => {
-    loading.value = false;
-  });
+const filterFields: AdminTableFilterField[] = [
+  {
+    prop: 'enable',
+    label: '启用状态',
+    empty: null,
+    format: (value) => (value ? '启用' : '禁用'),
+  },
+  { prop: 'searchDate', label: '创建时间' },
+]
+
+const hasFilters = computed(
+  () => countActiveFilters(searchParam, [...filterFields, { prop: 'keyword', label: '' }]) > 0
+)
+
+const { isProEdition, licenseMaxUsers } = useEdition()
+const totalBusinessUserCount = ref<number | null>(null)
+
+const isUserLimitReached = computed(() =>
+  isQuotaReached(totalBusinessUserCount.value, licenseMaxUsers.value)
+)
+
+const userQuotaNotice = computed(() => {
+  if (totalBusinessUserCount.value == null || licenseMaxUsers.value == null) return null
+  return buildResourceQuotaNotice('用户', totalBusinessUserCount.value, licenseMaxUsers.value)
+})
+
+const addUserLimitTooltip = computed(() =>
+  licenseMaxUsers.value != null ? buildQuotaLimitTooltip('用户', licenseMaxUsers.value, '新增') : ''
+)
+
+const copyUserLimitTooltip = computed(() =>
+  licenseMaxUsers.value != null ? buildQuotaLimitTooltip('用户', licenseMaxUsers.value, '复制') : ''
+)
+
+const syncTotalBusinessUserCount = async () => {
+  if (licenseMaxUsers.value == null) return
+  try {
+    const res = await getUserOptionsReq()
+    totalBusinessUserCount.value = res.data.filter(
+      (user) => !systemPermissionUserIds.has(user.id)
+    ).length
+  } catch {
+    return
+  }
 }
 
-const sortChange = (sort) => {
-  searchParam.sortField = sort.prop;
-  searchParam.sortAsc = sort.order === 'ascending';
-  loadData();
+const {
+  loading,
+  initialLoading,
+  pageData: userListData,
+  loadData,
+} = useAdminPagedList(() => {
+  const filteredQuery = hasFilters.value
+  return getUserListReq(searchParam).then((res) => {
+    const visibleUsers = res.data.filter((user) => !systemPermissionUserIds.has(user.id))
+    if (!filteredQuery) {
+      totalBusinessUserCount.value = visibleUsers.length
+    }
+    return {
+      data: visibleUsers,
+    }
+  })
+})
+
+const applyFilters = (patch: Partial<UserListSearchParam>) => {
+  Object.assign(searchParam, patch)
+  loadData()
+}
+
+const sortChange = (sort: { prop: string; order: string | null }) => {
+  searchParam.sortField = sort.order ? sort.prop : 'id'
+  searchParam.sortAsc = sort.order ? sort.order === 'ascending' : true
+  loadData()
 }
 
 onMounted(() => {
-  loadData();
+  loadData()
+  loadUserListExtension()
 })
 
 const addUserAction = () => {
-  router.push('/admin/user-edit');
-}
-
-const deleteUser = (id) => {
-  deleteUserReq(id).then(res => {
-    ElMessage.success('删除成功');
-    loadData();
-  });
-}
-
-const changeEnable = (row) => {
-  if (row.id === adminId) {
-    ElMessage.warning('管理员账号不允许禁用');
-    row.enable = true;
-    return;
+  if (isUserLimitReached.value) {
+    toast.warning(addUserLimitTooltip.value)
+    return
   }
-  updateUserEnableReq(row.id, row.enable).then(res => {
-    ElMessage.success('修改成功');
-  });
+  router.push('/admin/user-edit')
 }
 
-const searchFormRef = ref();
-const resetForm = () => {
-  searchFormRef.value.resetFields()
+const handleCopyUser = (row: UserListRow) => {
+  if (isUserLimitReached.value) {
+    toast.warning(copyUserLimitTooltip.value)
+    return
+  }
+  openCopyUserDialog(row)
+}
+
+const handleCopyClosed = () => {
+  loadData()
+  if (hasFilters.value) {
+    void syncTotalBusinessUserCount()
+  }
+}
+
+const openSystemPermission = (userId: number) => {
+  router.push(`/admin/user-edit/${userId}`)
+}
+
+const deleteUser = (id: number) => {
+  deleteUserReq(id).then(() => {
+    toast.success('删除成功')
+    loadData()
+    if (hasFilters.value) {
+      void syncTotalBusinessUserCount()
+    }
+  })
+}
+
+const changeEnable = (row: UserListRow) => {
+  if (row.id === adminId) {
+    toast.warning('管理员账号无法禁用')
+    row.enable = true
+    return
+  }
+  updateUserEnableReq(row.id, row.enable).then(() => {
+    toast.success('修改成功')
+  })
 }
 </script>
-
-<style scoped lang="scss">
-</style>
 
 <route lang="yaml">
 meta:
   layout: admin
   name: 用户管理
 </route>
+
+<style scoped>
+.zf-user-list__storages {
+  @apply flex min-w-0 max-w-full cursor-default items-center gap-1;
+}
+
+.zf-user-list__storage-chip {
+  @apply inline-flex h-6 min-w-0 max-w-28 items-center gap-1.5 rounded-zf-md border border-solid border-border-light bg-surface px-2 text-xs text-regular;
+}
+
+.zf-user-list__storage-chip--more {
+  @apply shrink-0 text-secondary;
+}
+
+.zf-user-list__storage-head {
+  @apply flex items-center justify-between gap-3 border-b border-border-extra-light px-3.5 pb-2.5 pt-3 text-sm font-semibold text-primary;
+}
+
+.zf-user-list__storage-list {
+  @apply m-0 max-h-80 list-none overflow-y-auto p-1.5;
+}
+
+.zf-user-list__storage-item {
+  @apply flex h-8 min-w-0 items-center gap-2 rounded-zf-md px-2 text-sm hover:bg-zf-hover;
+}
+
+.zf-user-list__sec {
+  @apply inline-flex h-5 items-center gap-1 rounded-zf-sm bg-zf-tile px-1.5 text-xs text-secondary;
+}
+
+.zf-user-list__sec--ok {
+  @apply bg-success-soft text-success;
+}
+</style>

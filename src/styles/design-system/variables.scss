@@ -1,0 +1,573 @@
+@use 'sass:map';
+@use 'sass:color';
+
+$_zf-blue-500: #3b82f6;
+$_zf-blue-600: #2563eb;
+$_zf-blue-400: #60a5fa;
+$_zf-red-500: #ef4444;
+$_zf-red-400: #f87171;
+$_zf-red-600: #dc2626;
+$_zf-green-500: #22c55e;
+$_zf-green-400: #4ade80;
+$_zf-green-600: #16a34a;
+$_zf-amber-500: #f59e0b;
+$_zf-amber-400: #fbbf24;
+$_zf-amber-600: #d97706;
+$_zf-slate-400: #94a3b8;
+$_zf-slate-500: #64748b;
+
+@function zf-button-state(
+  $bg,
+  $border,
+  $text,
+  $hover-bg,
+  $hover-border,
+  $active-bg,
+  $active-border
+) {
+  @return (
+    bg: $bg,
+    border: $border,
+    text: $text,
+    hover-bg: $hover-bg,
+    hover-border: $hover-border,
+    active-bg: $active-bg,
+    active-border: $active-border
+  );
+}
+
+$zf-radius-tokens: (
+  zf-radius-sm: 6px,
+  zf-radius-md: 8px,
+  zf-radius-lg: 12px,
+  zf-radius-xl: 16px,
+  zf-radius-2xl: 24px,
+);
+
+$zf-base-theme-vars: (
+  light: (
+    zfile-primary: #3b82f6,
+    zfile-sidebar-bg: var(--zfile-primary),
+    zfile-sidebar-text-primary: #ffffff,
+    zfile-sidebar-text-secondary: #dbeafe,
+    zfile-sidebar-text-muted: #bfdbfe,
+    zf-pro-badge-from: #fde68a,
+    zf-pro-badge-to: #facc15,
+    zf-pro-badge-ink: #78350f,
+    zf-pro-badge-ring: transparent,
+    zf-pro-badge-locked: #6b6e75,
+    zf-pro-badge-locked-ring: rgb(0 0 0 / 0.14),
+    zf-hover-bg: #f1f5f9,
+    // 亮色需要比白底略深，暗色需要比表面色略浅，因此单独定义此填充色。
+    zf-tile-bg: #f8f9fb,
+    zf-code-bg: #f1f5f9,
+    zf-scrollbar-global-thumb: rgb(0 0 0 / 0.15),
+    zf-scrollbar-global-thumb-hover: rgb(0 0 0 / 0.25),
+    zf-shadow-toast: (
+      0 6px 16px -8px rgb(15 23 42 / 0.18),
+      0 2px 4px -2px rgb(15 23 42 / 0.08),
+    ),
+    zf-shadow-popover: (
+      0 0 0 1px rgb(15 23 42 / 0.07),
+      0 2px 6px -1px rgb(15 23 42 / 0.06),
+      0 12px 28px -6px rgb(15 23 42 / 0.12),
+    ),
+    zf-shadow-modal: (
+      0 0 0 1px rgb(15 23 42 / 0.08),
+      0 4px 12px -2px rgb(15 23 42 / 0.08),
+      0 20px 44px -12px rgb(15 23 42 / 0.18),
+    ),
+    zf-shadow-card: (
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 2px 6px -1px rgb(0 0 0 / 0.04),
+      0 10px 24px -12px rgb(0 0 0 / 0.1),
+    ),
+    zf-shadow-card-hover: (
+      0 0 0 1px rgb(15 23 42 / 0.08),
+      0 4px 10px -2px rgb(15 23 42 / 0.06),
+      0 14px 28px -10px rgb(15 23 42 / 0.12),
+    ),
+    zf-shadow-frame: (
+      0 1px 2px rgb(15 23 42 / 0.04),
+    ),
+    zf-btn-default-bg: #ffffff,
+    zf-btn-default-border: rgb(15 23 42 / 0.14),
+    zf-input-shadow: (
+      0 1px 2px rgb(15 23 42 / 0.04),
+    ),
+    zf-input-shadow-hover: (
+      0 1px 2px rgb(15 23 42 / 0.06),
+    ),
+    zf-input-focus-halo: rgb(59 130 246 / 0.16),
+    zf-segment-track-bg: #f3f4f6,
+    zf-segment-track-border: rgb(15 23 42 / 0.06),
+    zf-segment-track-shadow: none,
+    zf-segment-thumb-bg: #ffffff,
+    zf-segment-thumb-shadow: (
+      0 1px 2px rgb(15 23 42 / 0.07),
+    ),
+    zf-card-edge: rgb(0 0 0 / 0.07),
+    zf-code-text: #c0254e,
+    // RGB 通道与 EP 不透明色同值：bg-page/50、border-border/60 与 bg-page、border-border 同源。
+    zf-page-rgb: 242 243 245,
+    zf-surface-rgb: 255 255 255,
+    zf-border-rgb: 220 223 230,
+    zfile-primary-rgb: 59 130 246,
+    zfile-primary-light-rgb: 96 165 250,
+    zfile-primary-dark-rgb: 37 99 235,
+    zf-text-zp-rgb: 37 99 235,
+    zf-text-success-rgb: 21 128 61,
+    zf-text-warning-rgb: 180 83 9,
+    zf-text-danger-rgb: 198 40 40,
+    zf-theme-sun: #eab308,
+    zf-favorite: #f59e0b,
+    zf-favorite-hover: #eab308,
+  ),
+  dark: (
+    zf-hover-bg: #242427,
+    zf-file-selection-bg: #233b63,
+    zf-file-selection-hover-bg: #2a4574,
+    zf-file-selection-secondary: #c4d1e7,
+    zf-file-selection-check-bg: #8eb6ff,
+    zf-file-selection-check-ink: #1b2e52,
+    zf-tile-bg: #1c1c1e,
+    zf-code-bg: #1a1a1c,
+    zf-scrollbar-global-thumb: rgb(255 255 255 / 0.14),
+    zf-scrollbar-global-thumb-hover: rgb(255 255 255 / 0.24),
+    zf-shadow-toast: (
+      0 6px 16px -8px rgb(0 0 0 / 0.55),
+      0 2px 4px -2px rgb(0 0 0 / 0.45),
+    ),
+    zf-shadow-popover: (
+      0 0 0 1px rgb(255 255 255 / 0.09),
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 12px 28px -4px rgb(0 0 0 / 0.6),
+    ),
+    zf-shadow-modal: (
+      0 0 0 1px rgb(255 255 255 / 0.09),
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 16px 40px -8px rgb(0 0 0 / 0.7),
+    ),
+    zf-shadow-card: (
+      inset 0 1px 0 rgb(255 255 255 / 0.035),
+      0 1px 2px rgb(0 0 0 / 0.45),
+      0 10px 24px -14px rgb(0 0 0 / 0.55),
+    ),
+    zf-shadow-card-hover: (
+      0 0 0 1px rgb(255 255 255 / 0.11),
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 12px 28px -10px rgb(0 0 0 / 0.68),
+    ),
+    zf-shadow-frame: (
+      inset 0 1px 0 rgb(255 255 255 / 0.035),
+      0 1px 2px rgb(0 0 0 / 0.38),
+    ),
+    zf-btn-default-bg: #1c1c1e,
+    zf-btn-default-border: rgb(255 255 255 / 0.1),
+    zf-input-shadow: (
+      0 1px 2px rgb(0 0 0 / 0.3),
+      inset 0 1px 0 rgb(255 255 255 / 0.025),
+    ),
+    zf-input-shadow-hover: (
+      0 1px 2px rgb(0 0 0 / 0.4),
+      inset 0 1px 0 rgb(255 255 255 / 0.045),
+    ),
+    zf-input-focus-halo: rgb(111 158 248 / 0.22),
+    zf-segment-track-bg: #0e0e10,
+    zf-segment-track-border: rgb(255 255 255 / 0.07),
+    zf-segment-track-shadow: none,
+    zf-segment-thumb-bg: #1d1d20,
+    zf-segment-thumb-shadow: (
+      0 0 0 1px rgb(255 255 255 / 0.1),
+    ),
+    zf-card-edge: rgb(255 255 255 / 0.08),
+    zf-code-text: #df82a4,
+    zf-page-rgb: 11 11 12,
+    zf-surface-rgb: 20 20 21,
+    zf-border-rgb: 62 62 66,
+    zfile-primary: #2f5ec4,
+    zfile-primary-rgb: 47 94 196,
+    zfile-primary-light-rgb: 111 158 248,
+    zfile-primary-dark-rgb: 43 87 184,
+    zf-text-zp-rgb: 111 158 248,
+    zf-text-success-rgb: 107 196 135,
+    zf-text-warning-rgb: 223 176 95,
+    zf-text-danger-rgb: 232 122 122,
+    zfile-sidebar-bg: #18181b,
+    zfile-sidebar-text-primary: #e7e7ea,
+    zfile-sidebar-text-secondary: #b4b4ba,
+    zfile-sidebar-text-muted: #82828a,
+    zf-pro-badge-from: #352a16,
+    zf-pro-badge-to: #423319,
+    zf-pro-badge-ink: #d9b566,
+    zf-pro-badge-ring: rgb(217 181 102 / 0.28),
+    zf-pro-badge-locked: #8d9095,
+    zf-pro-badge-locked-ring: rgb(255 255 255 / 0.12),
+    zf-theme-sun: #facc15,
+    zf-favorite: #facc15,
+    zf-favorite-hover: #facc15,
+  ),
+);
+
+$zf-button-vars: (
+  primary: (
+    light: (
+      solid: zf-button-state(
+          var(--zfile-primary),
+          var(--zfile-primary),
+          #ffffff,
+          #2563eb,
+          #2563eb,
+          #1d4ed8,
+          #1d4ed8
+        ),
+      plain: zf-button-state(#eff6ff, #bfdbfe, #2563eb, #dbeafe, #93c5fd, #bfdbfe, #60a5fa),
+    ),
+    dark: (
+      solid: zf-button-state(#2b57b8, #2b57b8, #e6edf9, #3465d0, #3465d0, #234a9e, #234a9e),
+      plain: zf-button-state(
+          color.change($_zf-blue-500, $alpha: 0.14),
+          color.change($_zf-blue-400, $alpha: 0.34),
+          #93b8f8,
+          color.change($_zf-blue-500, $alpha: 0.22),
+          color.change($_zf-blue-400, $alpha: 0.46),
+          color.change($_zf-blue-500, $alpha: 0.28),
+          color.change($_zf-blue-400, $alpha: 0.54)
+        ),
+    ),
+  ),
+  danger: (
+    light: (
+      solid: zf-button-state(#ef4444, #ef4444, #ffffff, #c81e1e, #c81e1e, #991b1b, #991b1b),
+      plain: zf-button-state(#fef2f2, #fecaca, #dc2626, #fee2e2, #fca5a5, #fecaca, #f87171),
+    ),
+    dark: (
+      solid: zf-button-state(#b52626, #b52626, #ffffff, #df3838, #df3838, #941b1b, #941b1b),
+      plain: zf-button-state(
+          color.change($_zf-red-500, $alpha: 0.12),
+          color.change($_zf-red-400, $alpha: 0.35),
+          #fca5a5,
+          color.change($_zf-red-500, $alpha: 0.18),
+          color.change($_zf-red-400, $alpha: 0.45),
+          color.change($_zf-red-600, $alpha: 0.24),
+          color.change($_zf-red-400, $alpha: 0.52)
+        ),
+    ),
+  ),
+  success: (
+    light: (
+      solid: zf-button-state(#16a34a, #16a34a, #ffffff, #15803d, #15803d, #166534, #166534),
+      plain: zf-button-state(#f0f9eb, #c2e7b0, #15803d, #e4f4da, #a9dc8a, #d9efc8, #95d475),
+    ),
+    dark: (
+      solid: zf-button-state(
+          color.change($_zf-green-500, $alpha: 0.2),
+          color.change($_zf-green-400, $alpha: 0.35),
+          #86efac,
+          color.change($_zf-green-500, $alpha: 0.28),
+          color.change($_zf-green-400, $alpha: 0.46),
+          color.change($_zf-green-600, $alpha: 0.34),
+          color.change($_zf-green-400, $alpha: 0.54)
+        ),
+      plain: zf-button-state(
+          color.change($_zf-green-500, $alpha: 0.12),
+          color.change($_zf-green-400, $alpha: 0.35),
+          #86efac,
+          color.change($_zf-green-500, $alpha: 0.18),
+          color.change($_zf-green-400, $alpha: 0.46),
+          color.change($_zf-green-600, $alpha: 0.24),
+          color.change($_zf-green-400, $alpha: 0.54)
+        ),
+    ),
+  ),
+  warning: (
+    light: (
+      solid: zf-button-state(
+          $_zf-amber-400,
+          $_zf-amber-500,
+          #1c1917,
+          $_zf-amber-500,
+          $_zf-amber-500,
+          $_zf-amber-600,
+          $_zf-amber-600
+        ),
+      plain: zf-button-state(#fdf6ec, #f5dab1, #b45309, #fbefdf, #f0c98b, #f8e6cc, #ebb66f),
+    ),
+    dark: (
+      solid: zf-button-state(#d48a12, #d48a12, #141415, #f2b632, #f2b632, #b8740c, #b8740c),
+      plain: zf-button-state(
+          color.change($_zf-amber-500, $alpha: 0.12),
+          color.change($_zf-amber-400, $alpha: 0.38),
+          #fcd34d,
+          color.change($_zf-amber-500, $alpha: 0.18),
+          color.change($_zf-amber-400, $alpha: 0.5),
+          color.change($_zf-amber-600, $alpha: 0.24),
+          color.change($_zf-amber-400, $alpha: 0.58)
+        ),
+    ),
+  ),
+  info: (
+    light: (
+      solid: zf-button-state(#909399, #909399, #ffffff, #a6a9ad, #a6a9ad, #82848a, #82848a),
+      plain: zf-button-state(#f4f4f5, #d3d4d6, #6b6e75, #ebedf0, #c8ccd0, #e3e6ea, #bbc0c7),
+    ),
+    dark: (
+      solid: zf-button-state(
+          color.change($_zf-slate-400, $alpha: 0.2),
+          color.change($_zf-slate-400, $alpha: 0.42),
+          #cbd5e1,
+          color.change($_zf-slate-400, $alpha: 0.28),
+          color.change($_zf-slate-400, $alpha: 0.54),
+          color.change($_zf-slate-500, $alpha: 0.34),
+          color.change($_zf-slate-400, $alpha: 0.62)
+        ),
+      plain: zf-button-state(
+          color.change($_zf-slate-400, $alpha: 0.12),
+          color.change($_zf-slate-400, $alpha: 0.42),
+          #cbd5e1,
+          color.change($_zf-slate-400, $alpha: 0.18),
+          color.change($_zf-slate-400, $alpha: 0.54),
+          color.change($_zf-slate-500, $alpha: 0.24),
+          color.change($_zf-slate-400, $alpha: 0.62)
+        ),
+    ),
+  ),
+);
+
+$zf-file-icon-dark-vars: (
+  zf-file-icon-day-display: none,
+  zf-file-icon-night-display: inline,
+  zf-file-icon-apk-ffffff: #33734c,
+  zf-file-icon-apk-a4c439: #80d891,
+  zf-file-icon-archive-f95f5d: #a76557,
+  zf-file-icon-archive-55c7f7: #5785a4,
+  zf-file-icon-archive-7ecf3b: #63845c,
+  zf-file-icon-archive-fdaf42: #805b3a,
+  zf-file-icon-archive-ffffff: #d7c5a1,
+  zf-file-icon-audio-707afa: #a899ff,
+  zf-file-icon-audio-6770e6: #796bc4,
+  zf-file-icon-audio-ff8354: #ff9468,
+  zf-file-icon-audio-e0734a: #d97049,
+  zf-file-icon-audio-ffac8c: #ffc1a5,
+  zf-file-icon-audio-8f95e6: #b6abff,
+  zf-file-icon-audio-69ebfc: #83e2ef,
+  zf-file-icon-back-arrow: #acb8c5,
+  zf-file-icon-bat-gear: #a1b7c9,
+  zf-file-icon-bat-rim: #748d9f,
+  zf-file-icon-css-shield: #1d699f,
+  zf-file-icon-css-face: #2078aa,
+  zf-file-icon-csv-2ba245: #287644,
+  zf-file-icon-csv-ffffff: #f4fff5,
+  zf-file-icon-deb-a80030: #f194ae,
+  zf-file-icon-dll-drive: #a8b2c3,
+  zf-file-icon-dll-pinion: #8695aa,
+  zf-file-icon-doc-103f91: #2964af,
+  zf-file-icon-doc-185abd: #2c74c5,
+  zf-file-icon-doc-2b7cd3: #3687da,
+  zf-file-icon-exe-ffffff: #124f95,
+  zf-file-icon-exe-c8c6c4: #a9dcff,
+  zf-file-icon-exe-edebe9: #1a65b2,
+  zf-file-icon-exe-69afe5: #47c4ff,
+  zf-file-icon-exe-605e5c: #75bfff,
+  zf-file-icon-file-4895ff: #528de0,
+  zf-file-icon-file-ffffff: #ffffff,
+  zf-file-icon-folder-ffe9b4: #b78339,
+  zf-file-icon-folder-ffb02c: #895b22,
+  zf-file-icon-folder-ffca28: #ebbc68,
+  zf-file-icon-html-e34f26: #b23e1e,
+  zf-file-icon-html-ef652a: #c14c20,
+  zf-file-icon-html-ebebeb: #f7eee8,
+  zf-file-icon-html-ffffff: #ffffff,
+  zf-file-icon-image-ffab4e: #b07839,
+  zf-file-icon-image-ffffff: #f5e7d3,
+  zf-file-icon-java-0074bd: #7ec3ee,
+  zf-file-icon-java-ea2d2e: #e58c8c,
+  zf-file-icon-js-f0db4f: #e1d373,
+  zf-file-icon-js-323330: #2f2e24,
+  zf-file-icon-json-face-a: #76efd1,
+  zf-file-icon-json-face-b: #128474,
+  zf-file-icon-less-2a4d80: #97cfff,
+  zf-file-icon-md-1071e2: #69b1ff,
+  zf-file-icon-md-a8cfff: #517397,
+  zf-file-icon-office-ffb900: #edcc75,
+  zf-file-icon-office-ef8400: #ebaf65,
+  zf-file-icon-office-e25c01: #e88e51,
+  zf-file-icon-office-db4401: #e77c4d,
+  zf-file-icon-office-d83b01: #e67146,
+  zf-file-icon-office-800600: #d5241c,
+  zf-file-icon-office-c72127: #d77578,
+  zf-file-icon-office-c13959: #c97c8e,
+  zf-file-icon-office-bc4b81: #c17e9e,
+  zf-file-icon-office-b95799: #bc7ea8,
+  zf-file-icon-office-b85ba2: #bb7fad,
+  zf-file-icon-office-f32b44: #e57483,
+  zf-file-icon-office-a4070a: #dc3235,
+  zf-file-icon-php-aeb2d5: #9d9fd4,
+  zf-file-icon-php-484c89: #56598e,
+  zf-file-icon-php-777bb3: #777dc0,
+  zf-file-icon-php-000000: #22253e,
+  zf-file-icon-php-ffffff: #dedfee,
+  zf-file-icon-py-5a9fd4: #53b9ff,
+  zf-file-icon-py-306998: #337fd0,
+  zf-file-icon-py-ffd43b: #ffca26,
+  zf-file-icon-py-ffe873: #ffe86a,
+  zf-file-icon-py-b8b8b8: #7d8792,
+  zf-file-icon-py-7f7f7f: #6d7681,
+  zf-file-icon-rb-fb7655: #db7068,
+  zf-file-icon-rb-e42b1e: #eb6664,
+  zf-file-icon-rb-990000: #c34a50,
+  zf-file-icon-rb-871101: #a64241,
+  zf-file-icon-rb-911209: #ab4245,
+  zf-file-icon-rb-ffffff: #e8d6d6,
+  zf-file-icon-rb-e57252: #d16e67,
+  zf-file-icon-rb-de3b20: #ce5550,
+  zf-file-icon-rb-a60003: #b43a42,
+  zf-file-icon-rb-e4714e: #d16e65,
+  zf-file-icon-rb-be1a0d: #bf4647,
+  zf-file-icon-rb-a80d00: #b54041,
+  zf-file-icon-rb-e46342: #d1685f,
+  zf-file-icon-rb-c82410: #c44b48,
+  zf-file-icon-rb-c81f11: #c44849,
+  zf-file-icon-rb-bf0905: #c03e43,
+  zf-file-icon-rb-de4024: #ce5752,
+  zf-file-icon-rb-bf190b: #c04646,
+  zf-file-icon-rb-bd0012: #bf3a49,
+  zf-file-icon-rb-c82f1c: #c4504e,
+  zf-file-icon-rb-820c01: #a44041,
+  zf-file-icon-rb-a31601: #b34441,
+  zf-file-icon-rb-b31301: #ba4341,
+  zf-file-icon-rb-e82609: #d34b45,
+  zf-file-icon-rb-8c0c01: #a84041,
+  zf-file-icon-rb-990c00: #ae4041,
+  zf-file-icon-rb-a80d0e: #b54047,
+  zf-file-icon-rb-7e110b: #a24246,
+  zf-file-icon-rb-9e0c00: #b14041,
+  zf-file-icon-rb-79130d: #a04347,
+  zf-file-icon-rb-9e120b: #b14246,
+  zf-file-icon-rb-9e1209: #b14245,
+  zf-file-icon-rb-7e0e08: #a24045,
+  zf-file-icon-rb-a30c00: #621d32,
+  zf-file-icon-rb-800e08: #501629,
+  zf-file-icon-rb-8b2114: #a8494a,
+  zf-file-icon-rb-9e100a: #b14146,
+  zf-file-icon-rb-b3100c: #ba4147,
+  zf-file-icon-rb-b31000: #ba4141,
+  zf-file-icon-rb-910f08: #ab4145,
+  zf-file-icon-rb-791c12: #a04749,
+  zf-file-icon-root-91d5ff: #92dcff,
+  zf-file-icon-root-bae7ff: #c3edff,
+  zf-file-icon-root-40a9ff: #1576c1,
+  zf-file-icon-rpm-000000: #f2ecdf,
+  zf-file-icon-rpm-d72123: #e66b62,
+  zf-file-icon-rust-000000: #f1ad72,
+  zf-file-icon-rust-ffffff: #27221e,
+  zf-file-icon-script-1976d2: #9dc2e7,
+  zf-file-icon-sh-terminal: #64c796,
+  zf-file-icon-sql-stack: #569daf,
+  zf-file-icon-svg-000000: #806131,
+  zf-file-icon-svg-ffb13b: #f2ba61,
+  zf-file-icon-three3d-29b6f6: #85caea,
+  zf-file-icon-ts-3178c6: #5085bf,
+  zf-file-icon-ts-ffffff: #e5edf6,
+  zf-file-icon-tsx-3178c6: #5085bf,
+  zf-file-icon-tsx-ffffff: #e5edf6,
+  zf-file-icon-vbs-90c9c4: #93c1bd,
+  zf-file-icon-video-4895ff: #9367db,
+  zf-file-icon-video-ffffff: #ffffff,
+  zf-file-icon-vue-42b883: #76d3aa,
+  zf-file-icon-vue-35495e: #506980,
+  zf-file-icon-xls-185c37: #247446,
+  zf-file-icon-xls-107c41: #19874b,
+  zf-file-icon-xml-branch: #d1a06b,
+  zf-file-icon-xml-parent: #654124,
+  zf-file-icon-xml-child: #513c2e,
+  zf-file-icon-yaml-71c1ed: #91c6e3,
+  zf-file-icon-yaml-495fa5: #a3aed3,
+);
+
+@mixin zf-emit-vars($vars) {
+  @each $name, $value in $vars {
+    --#{$name}: #{$value};
+  }
+}
+
+@mixin zf-emit-status-ramp($name, $color, $mix-light, $mix-dark) {
+  $r: color.channel($color, 'red', $space: rgb);
+  $g: color.channel($color, 'green', $space: rgb);
+  $b: color.channel($color, 'blue', $space: rgb);
+
+  --el-color-#{$name}: #{$color};
+  --el-color-#{$name}-rgb: #{$r}, #{$g}, #{$b};
+
+  @each $level in 3, 5, 7, 8, 9 {
+    --el-color-#{$name}-light-#{$level}: #{color.mix($color, $mix-light, (10 - $level) * 10%)};
+  }
+
+  --el-color-#{$name}-dark-2: #{color.mix($color, $mix-dark, 80%)};
+}
+
+@mixin zf-emit-button-vars($mode) {
+  @each $type, $theme-vars in $zf-button-vars {
+    $mode-vars: map.get($theme-vars, $mode);
+
+    @each $style, $token-vars in $mode-vars {
+      @each $token, $value in $token-vars {
+        --zf-btn-#{$type}-#{$style}-#{$token}: #{$value};
+      }
+    }
+  }
+}
+
+:root {
+  @include zf-emit-vars($zf-radius-tokens);
+  @include zf-emit-vars(map.get($zf-base-theme-vars, light));
+  @include zf-emit-button-vars(light);
+  @include zf-emit-status-ramp(primary, $_zf-blue-500, #ffffff, #000000);
+  @include zf-emit-status-ramp(danger, $_zf-red-500, #ffffff, #000000);
+  @include zf-emit-status-ramp(error, $_zf-red-500, #ffffff, #000000);
+
+  --el-color-primary-dark-2: #2563eb;
+  --el-text-color-regular: #4b4e54;
+  --el-text-color-secondary: #6b6e75;
+  // 视频舞台恒深：画面需要中性深底衬托，控件在任意画面上可读，不随主题反转
+  --zf-video-stage-bg: #0a0a0c;
+}
+
+html.dark {
+  @include zf-emit-vars(map.get($zf-base-theme-vars, dark));
+  @include zf-emit-button-vars(dark);
+  @include zf-emit-vars($zf-file-icon-dark-vars);
+  @include zf-emit-status-ramp(danger, #d95353, #141415, #ffffff);
+  @include zf-emit-status-ramp(error, #d95353, #141415, #ffffff);
+  @include zf-emit-status-ramp(success, #4ca96a, #141415, #ffffff);
+  @include zf-emit-status-ramp(warning, #c98a32, #141415, #ffffff);
+
+  --el-bg-color-page: #0b0b0c;
+  --el-bg-color: #141415;
+  --el-bg-color-overlay: #1b1b1d;
+  --el-fill-color-blank: #141415;
+  --el-fill-color-light: #1e1e20;
+  --el-fill-color-lighter: #19191b;
+  --el-fill-color-extra-light: #161618;
+  --el-fill-color: #242427;
+  --el-fill-color-dark: #2a2a2e;
+  --el-fill-color-darker: #323236;
+  --el-border-color-extra-light: rgb(255 255 255 / 0.05);
+  --el-border-color-lighter: rgb(255 255 255 / 0.07);
+  --el-border-color-light: rgb(255 255 255 / 0.08);
+  --el-border-color: rgb(255 255 255 / 0.12);
+  --el-border-color-dark: rgb(255 255 255 / 0.17);
+  --el-border-color-darker: rgb(255 255 255 / 0.22);
+  --el-text-color-primary: #e7e7ea;
+  --el-text-color-regular: #b4b4ba;
+  --el-text-color-secondary: #82828a;
+  --el-text-color-placeholder: #5a5a62;
+
+  --el-color-primary: #2f5ec4;
+  --el-color-primary-dark-2: #{color.mix(#2f5ec4, #ffffff, 80%)};
+  --el-color-primary-light-3: #{color.mix(#2f5ec4, #141415, 70%)};
+  --el-color-primary-light-5: #{color.mix(#2f5ec4, #141415, 50%)};
+  --el-color-primary-light-7: #{color.mix(#2f5ec4, #141415, 30%)};
+  --el-color-primary-light-8: #{color.mix(#2f5ec4, #141415, 20%)};
+  --el-color-primary-light-9: #{color.mix(#2f5ec4, #141415, 10%)};
+}

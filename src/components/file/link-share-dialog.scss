@@ -1,0 +1,33 @@
+:deep(.el-dialog.zf-link-share-dialog) {
+  max-width: calc(100vw - 32px);
+
+  &.zf-dialog--fullscreen {
+    max-width: none;
+  }
+
+  .el-dialog__body {
+    overflow-y: auto;
+  }
+
+  .zf-dialog__content {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+.zf-link-share-dialog__footer-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.zf-link-share-dialog__footer-button + .zf-link-share-dialog__footer-button {
+  margin-left: 0;
+}
+
+@media (max-width: 820px) {
+  :deep(.el-dialog.zf-link-share-dialog:not(.zf-dialog--fullscreen)) {
+    max-width: calc(100vw - 24px);
+  }
+}

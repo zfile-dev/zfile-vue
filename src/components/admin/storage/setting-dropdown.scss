@@ -1,0 +1,33 @@
+@mixin trigger {
+  @apply flex select-none items-center gap-1.5 whitespace-nowrap rounded-zf-sm border border-border-light bg-surface px-2.5 py-1.5 text-sm font-medium text-regular outline-none transition-colors;
+  @apply hover:border-border-dark hover:text-primary;
+  @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-zp;
+}
+
+@mixin list {
+  @apply overflow-hidden rounded-zf-md border border-border-light bg-surface shadow-sm;
+}
+
+@mixin row {
+  @apply flex items-center justify-between gap-3 border-b border-border-light bg-surface px-3 py-2.5 last:border-b-0;
+}
+
+@mixin status-popover-header {
+  @apply flex items-center gap-2 border-b p-3 text-sm font-medium;
+
+  &.success {
+    @apply zf-tone--success;
+  }
+
+  &.error {
+    @apply zf-tone--danger;
+  }
+
+  &.neutral {
+    @apply border-border-light bg-zf-tile text-secondary;
+  }
+}
+
+@mixin status-popover-body {
+  @apply space-y-2 bg-surface p-3 text-xs;
+}

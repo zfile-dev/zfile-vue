@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="433" height="160" viewBox="0 0 433 160" fill="none" role="img" aria-labelledby="zf-fold-title zf-fold-desc">
+  <title id="zf-fold-title">ZFile · 折页 Z</title>
+  <desc id="zf-fold-desc">蓝色文件折页组成 Z 字母，金色光点沿圆弧折线流动，到达时折页轻压、光点泛起涟漪，字母依次轻弹，金色字点弹起翻转。动效每七秒循环，跟随系统的减少动态效果设置。</desc>
+  <defs>
+    <linearGradient id="zf-fold-top-fill" x1="24" y1="44" x2="134" y2="72" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#68B5FF"/>
+      <stop offset="1" stop-color="#409EFF"/>
+    </linearGradient>
+    <linearGradient id="zf-fold-spine-fill" x1="111" y1="67" x2="42" y2="117" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1759CF"/>
+      <stop offset="1" stop-color="#2679ED"/>
+    </linearGradient>
+    <linearGradient id="zf-fold-base-fill" x1="27" y1="109" x2="126" y2="136" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2589F5"/>
+      <stop offset="1" stop-color="#409EFF"/>
+    </linearGradient>
+    <linearGradient id="zf-wordmark-fill" x1="176" y1="42" x2="235" y2="120" gradientUnits="userSpaceOnUse">
+      <stop class="zf-wordmark-start" stop-color="#85C2FF"/>
+      <stop class="zf-wordmark-end" offset="1" stop-color="#4B9EFF"/>
+    </linearGradient>
+    <radialGradient id="zf-fold-glow-fill">
+      <stop stop-color="#FFD366"/>
+      <stop offset=".45" stop-color="#FFD366" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#FFD366" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .zf-fold-top { transform-origin: 112px 67px; animation: zf-fold-open 7s ease-in-out infinite; }
+    .zf-fold-base { transform-origin: 30px 119px; animation: zf-fold-receive 7s ease-in-out infinite; }
+    .zf-fold-stream { stroke-dasharray: 9 600; stroke-dashoffset: 9; opacity: 0; animation: zf-fold-transfer 7s linear infinite; }
+    .zf-fold-spark { transform-origin: 119px 120px; animation: zf-fold-arrive 7s ease-in-out infinite; }
+    .zf-fold-ripple { transform-origin: 119px 120px; opacity: 0; animation: zf-fold-ripple 7s ease-in-out infinite; }
+    .zf-fold-glow { opacity: 0; animation: zf-fold-glow 7s ease-in-out infinite; }
+    .zf-wordmark-dot { transform-box: view-box; transform-origin: 317px 47.5px; transform: rotate(8deg); animation: zf-wordmark-flip 7s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .zf-letter-z { animation: zf-letter-z-bounce 7s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .zf-letter-f { animation: zf-letter-f-bounce 7s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .zf-letter-i { animation: zf-letter-i-bounce 7s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .zf-letter-l { animation: zf-letter-l-bounce 7s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    .zf-letter-e { animation: zf-letter-e-bounce 7s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+    @keyframes zf-fold-open {
+      0%, 8% { transform: translateY(0) rotate(0deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      11% { transform: translateY(1.5px) rotate(0.8deg); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      18%, 22% { transform: translateY(-4.5px) rotate(-3deg); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      25.5% { transform: translateY(0.9px) rotate(0.5deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      29%, 100% { transform: translateY(0) rotate(0deg); }
+    }
+    @keyframes zf-fold-transfer {
+      0%, 21% { stroke-dashoffset: 9; opacity: 0; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      22.5% { stroke-dashoffset: 9; opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+      50% { stroke-dashoffset: -291; opacity: 1; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      53%, 100% { stroke-dashoffset: -291; opacity: 0; }
+    }
+    @keyframes zf-fold-receive {
+      0%, 49% { transform: translateY(0) rotate(0deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      53% { transform: translateY(2.2px) rotate(1.5deg); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      56.5% { transform: translateY(-0.7px) rotate(-0.5deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      60%, 100% { transform: translateY(0) rotate(0deg); }
+    }
+    @keyframes zf-fold-arrive {
+      0%, 49% { transform: scale(1); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      53% { transform: scale(1.4); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      56.5% { transform: scale(0.95); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      60%, 100% { transform: scale(1); }
+    }
+    @keyframes zf-fold-ripple {
+      0%, 49.5% { transform: scale(0.6); opacity: 0; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      50.5% { transform: scale(0.6); opacity: 0.9; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      64%, 100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes zf-fold-glow {
+      0%, 48% { opacity: 0; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      53% { opacity: 0.28; animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      66%, 100% { opacity: 0; }
+    }
+    @keyframes zf-letter-z-bounce {
+      0%, 52.857143% { transform: translateY(0); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      53.857143% { transform: translateY(1.5px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      55.714286% { transform: translateY(-5px); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      58.142857% { transform: translateY(1px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      60%, 100% { transform: translateY(0); }
+    }
+    @keyframes zf-letter-f-bounce {
+      0%, 53.857143% { transform: translateY(0); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      54.857143% { transform: translateY(1.5px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      56.714286% { transform: translateY(-5px); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      59.142857% { transform: translateY(1px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      61%, 100% { transform: translateY(0); }
+    }
+    @keyframes zf-letter-i-bounce {
+      0%, 54.857143% { transform: translateY(0); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      55.857143% { transform: translateY(1.5px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      57.714286% { transform: translateY(-5px); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      60.142857% { transform: translateY(1px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      62%, 100% { transform: translateY(0); }
+    }
+    @keyframes zf-letter-l-bounce {
+      0%, 55.857143% { transform: translateY(0); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      56.857143% { transform: translateY(1.5px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      58.714286% { transform: translateY(-5px); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      61.142857% { transform: translateY(1px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      63%, 100% { transform: translateY(0); }
+    }
+    @keyframes zf-letter-e-bounce {
+      0%, 56.857143% { transform: translateY(0); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      57.857143% { transform: translateY(1.5px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      59.714286% { transform: translateY(-5px); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      62.142857% { transform: translateY(1px); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      64%, 100% { transform: translateY(0); }
+    }
+    @keyframes zf-wordmark-flip {
+      0%, 60% { transform: translateY(0) scale(1, 1) rotate(8deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      61.428571% { transform: translateY(1.5px) scale(1.16, .82) rotate(8deg); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      64.571429% { transform: translateY(-11px) scale(.98, 1.04) rotate(98deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      67.428571% { transform: translateY(0) scale(1, 1) rotate(188deg); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      68.571429% { transform: translateY(1.5px) scale(1.18, .8) rotate(188deg); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+      70% { transform: translateY(-2px) scale(.98, 1.02) rotate(188deg); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+      71.428571%, 100% { transform: translateY(0) scale(1, 1) rotate(188deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .zf-fold-top, .zf-fold-base, .zf-fold-stream, .zf-fold-spark, .zf-fold-ripple, .zf-fold-glow, .zf-wordmark-dot, .zf-letter-z, .zf-letter-f, .zf-letter-i, .zf-letter-l, .zf-letter-e { animation: none; }
+    }
+  </style>
+  <path class="zf-fold-base" d="M103 64H136V72L49 136H28C21.4 136 16 130.6 16 124V121L103 64Z" fill="url(#zf-fold-spine-fill)"/>
+  <g class="zf-fold-top">
+    <path d="M38 26H67C72 26 76 28 79 32L91 47H26V38C26 31.4 31.4 26 38 26Z" fill="#A4D2FF"/>
+    <path d="M28 44H123C130.2 44 136 49.8 136 57V72H28C21.4 72 16 66.6 16 60V56C16 49.4 21.4 44 28 44Z" fill="url(#zf-fold-top-fill)"/>
+    <path d="M29 45H122C129.2 45 135 50.8 135 58" stroke="#FFF" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g class="zf-fold-base">
+    <path d="M40 105H124C130.6 105 136 110.4 136 117V124C136 130.6 130.6 136 124 136H28C21.4 136 16 130.6 16 124V122L40 105Z" fill="url(#zf-fold-base-fill)"/>
+    <path d="M44 106H123" stroke="#FFF" stroke-opacity=".2" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g class="zf-fold-base">
+    <circle class="zf-fold-glow" cx="119" cy="120" r="26" fill="url(#zf-fold-glow-fill)"/>
+    <path class="zf-fold-stream" d="M34 58H107Q119 58 109.4 65.2L45.6 112.8Q36 120 48 120H119" pathLength="300" stroke="#FFD366" stroke-width="7" stroke-linecap="round"/>
+    <circle class="zf-fold-ripple" cx="119" cy="120" r="6" fill="none" stroke="#F8C64E" stroke-width="2.5"/>
+    <circle class="zf-fold-spark" cx="119" cy="120" r="6" fill="#F8C64E"/>
+  </g>
+  <g class="zf-wordmark" fill="#EDF4FF">
+    <path class="zf-wordmark-z zf-letter-z" d="M176 42H226L234 50V55L194 107H235V113L228 120H176V107L216 55H176Z" fill="url(#zf-wordmark-fill)"/>
+    <path class="zf-letter-f" d="M249 42H300L294 55H263V76H293L287 89H263V120H249Z"/>
+    <g class="zf-letter-i">
+      <path d="M310 67H324V120H310Z"/>
+      <rect class="zf-wordmark-dot" x="309.5" y="40" width="15" height="15" rx="4" fill="#F8C64E"/>
+    </g>
+    <path class="zf-letter-l" d="M337 36H351V105Q351 108 354 108H357V120H349Q337 120 337 108Z"/>
+    <path class="zf-letter-e" fill-rule="evenodd" d="M418 96H380C381 105 386 110 394 110C401 110 405 107 408 103L417 111C411 118 403 122 393 122C375 122 365 110 365 93C365 76 377 65 393 65C408 65 418 76 418 93V96ZM380 85H404C403 78 399 75 393 75C387 75 382 79 380 85Z"/>
+  </g>
+</svg>

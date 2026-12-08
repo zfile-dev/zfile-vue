@@ -1,0 +1,265 @@
+import { computed, ref, shallowRef, unref, watch, type MaybeRef } from 'vue'
+import { devLog } from '~/utils/debug-log'
+import type { FileListItem } from '~/stores/file-data'
+import useFileLoading from '~/composables/file/useFileLoading'
+
+export interface ActiveFileViewOptions {
+  type: string
+  mode?: 'normal' | 'share' | string
+  selectableItems?: MaybeRef<FileItem[]>
+  openRow?: (row: FileItem) => void
+  allowShortcuts?: () => boolean
+}
+
+interface ActiveFileViewContext extends ActiveFileViewOptions {
+  token: symbol
+}
+
+const { isNavigationTarget } = useFileLoading()
+
+const selectRows = ref<FileItem[]>([])
+const anchorRow = ref<FileItem | null>(null)
+const activeView = shallowRef<ActiveFileViewContext | null>(null)
+
+export const asFileItem = (item: FileListItem) => item as unknown as FileItem
+
+const checkSelectable = (row?: FileItem | null) => {
+  return row?.type === 'FILE' || row?.type === 'FOLDER'
+}
+
+type FileIdentity = Pick<FileListItem, 'type' | 'name' | 'path'>
+
+export const isSameFileItem = (left?: FileIdentity | null, right?: FileIdentity | null) => {
+  if (!left || !right) return false
+  if (left === right) return true
+  return left.type === right.type && left.name === right.name && left.path === right.path
+}
+
+const includesFileItem = (list: FileItem[], target?: FileItem | null) => {
+  if (!target) return false
+  return list.some((item) => isSameFileItem(item, target))
+}
+
+const activeSelectableItems = computed<FileItem[]>(() => {
+  const items = activeView.value?.selectableItems ? unref(activeView.value.selectableItems) : []
+  if (!Array.isArray(items)) {
+    return []
+  }
+  return items.filter((item) => checkSelectable(item))
+})
+
+const syncAnchorRow = (selection: FileItem[]) => {
+  if (!Array.isArray(selection) || selection.length === 0) {
+    anchorRow.value = null
+    return
+  }
+
+  if (!includesFileItem(selection, anchorRow.value)) {
+    anchorRow.value = selection[selection.length - 1] || null
+  }
+}
+
+watch(selectRows, syncAnchorRow)
+
+const findSelectableIndex = (target?: FileItem | null) => {
+  if (!target) {
+    return -1
+  }
+  return activeSelectableItems.value.findIndex((item) => isSameFileItem(item, target))
+}
+
+export default function useFileSelect() {
+  const registerActiveView = (options: ActiveFileViewOptions) => {
+    const token = Symbol(options.type || 'file-view')
+    activeView.value = {
+      ...options,
+      token,
+    }
+
+    if (selectRows.value.length > 0) {
+      const visibleSelection = selectRows.value.filter((item) =>
+        includesFileItem(activeSelectableItems.value, item)
+      )
+      if (visibleSelection.length !== selectRows.value.length) {
+        selectRows.value = visibleSelection
+      }
+    }
+
+    devLog('file-select', 'register-view', {
+      type: options.type,
+      mode: options.mode || 'normal',
+    })
+
+    return () => {
+      if (activeView.value?.token !== token) {
+        return
+      }
+      activeView.value = null
+      devLog('file-select', 'unregister-view', {
+        type: options.type,
+        mode: options.mode || 'normal',
+      })
+    }
+  }
+
+  const selectRowsChange = (selection: FileItem[], options?: { anchor?: FileItem | null }) => {
+    selectRows.value = Array.isArray(selection) ? selection : []
+    if (options && Object.prototype.hasOwnProperty.call(options, 'anchor')) {
+      anchorRow.value = options.anchor || null
+    }
+  }
+
+  const clearSelection = () => {
+    selectRowsChange([], { anchor: null })
+  }
+
+  const toggleRowSelection = (row: FileItem, selected?: boolean) => {
+    if (!checkSelectable(row)) {
+      return
+    }
+
+    const currentSelection = selectRows.value
+    const wasSelected = currentSelection.includes(row)
+    const shouldSelect = selected ?? !wasSelected
+
+    if (shouldSelect) {
+      if (!wasSelected) {
+        selectRows.value = [...currentSelection, row]
+      }
+      anchorRow.value = row
+      return
+    }
+
+    if (wasSelected) {
+      const nextSelection = currentSelection.filter((item) => item !== row)
+      selectRows.value = nextSelection
+      syncAnchorRow(nextSelection)
+    }
+  }
+
+  const toggleAllSelection = () => {
+    const selectableItems = activeSelectableItems.value
+    const shouldClear = selectRows.value.length === selectableItems.length
+    const nextSelection = shouldClear ? [] : [...selectableItems]
+    selectRowsChange(nextSelection, { anchor: nextSelection[nextSelection.length - 1] || null })
+  }
+
+  const rangeSelect = (row: FileItem) => {
+    if (!checkSelectable(row)) {
+      return selectRows.value
+    }
+
+    const currentIndex = findSelectableIndex(row)
+    if (currentIndex === -1) {
+      return selectRows.value
+    }
+
+    let anchorIndex = findSelectableIndex(anchorRow.value)
+    if (anchorIndex === -1 && selectRows.value.length > 0) {
+      anchorIndex = findSelectableIndex(selectRows.value[selectRows.value.length - 1])
+    }
+
+    if (anchorIndex === -1) {
+      toggleRowSelection(row, true)
+      return selectRows.value
+    }
+
+    const start = Math.min(anchorIndex, currentIndex)
+    const end = Math.max(anchorIndex, currentIndex)
+    const rangeItems = activeSelectableItems.value.slice(start, end + 1)
+    const nextSelection = [...selectRows.value]
+
+    for (const item of rangeItems) {
+      if (!includesFileItem(nextSelection, item)) {
+        nextSelection.push(item)
+      }
+    }
+
+    selectRowsChange(nextSelection, { anchor: row })
+    return nextSelection
+  }
+
+  const isSelected = (row: FileItem) => {
+    return includesFileItem(selectRows.value, row)
+  }
+
+  const tableRowClassName = ({
+    row,
+    rowIndex,
+  }: {
+    row: FileItem & { index?: number; __groupHeader?: boolean }
+    rowIndex: number
+  }) => {
+    row.index = rowIndex
+    // 行类型 hook：供自定义 CSS / 自动化测试按类型选中；同时被卡片视图复用
+    const typeClass = row.__groupHeader
+      ? 'zf-file-row--group-header'
+      : row.type === 'FOLDER'
+        ? 'zf-file-row--folder'
+        : row.type === 'BACK'
+          ? 'zf-file-row--back'
+          : 'zf-file-row--file'
+    const openingClass = isNavigationTarget(row) ? ' zf-file-row--opening' : ''
+    const base = `zf-file-row ${typeClass}${openingClass}`
+    return isSelected(row) ? `${base} select-row` : base
+  }
+
+  const selectRow = computed(() => {
+    if (selectRows.value.length > 0) {
+      return selectRows.value[selectRows.value.length - 1]
+    }
+    return null
+  })
+
+  const selectFiles = computed(() => {
+    return selectRows.value.filter((row) => row.type === 'FILE')
+  })
+
+  const selectFolders = computed(() => {
+    return selectRows.value.filter((row) => row.type === 'FOLDER')
+  })
+
+  const selectStatistics = computed(() => {
+    const selectRowsLength = selectRows.value.length
+    const selectFilesLength = selectFiles.value.length
+    const selectFoldersLength = selectFolders.value.length
+
+    const isSelected = selectRowsLength > 0
+    const isSingleSelect = selectRowsLength === 1
+    const isMultiSelect = selectRowsLength > 1
+    const isAllFile = selectFilesLength === selectRowsLength
+    const isAllFolder = selectFoldersLength === selectRowsLength
+    const isSingleSelectFile = isSingleSelect && selectFilesLength === 1
+    const isSingleSelectFolder = isSingleSelect && selectFoldersLength === 1
+
+    return {
+      isSelected,
+      isSingleSelect,
+      isMultiSelect,
+      isAllFile,
+      isAllFolder,
+      isSingleSelectFile,
+      isSingleSelectFolder,
+    }
+  })
+
+  return {
+    registerActiveView,
+    checkSelectable,
+    tableRowClassName,
+    selectRowsChange,
+    selectRow,
+    selectRows,
+    selectFiles,
+    selectFolders,
+    selectStatistics,
+    clearSelection,
+    toggleRowSelection,
+    toggleAllSelection,
+    rangeSelect,
+    isSelected,
+    anchorRow,
+    activeView,
+    activeSelectableItems,
+  }
+}

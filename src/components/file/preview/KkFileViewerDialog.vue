@@ -1,42 +1,87 @@
 <template>
-  <z-dialog
+  <ZDialog
     v-model="visible"
-    draggable
+    show-full-btn
     top="5vh"
     width="90%"
-    class="zfile-kkfile-viewer-dialog"
+    layout="canvas"
+    class="zf-dialog-content-h80"
     :title="name"
-    :showFooter="false"
+    :show-footer="false"
   >
-    <kkfileview-viewer v-if="visible" :url="url" :name="name" />
-  </z-dialog>
+    <template #header>
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <span class="min-w-0 flex-1 truncate font-semibold">{{ name }}</span>
+        <el-button
+          link
+          :disabled="!finalUrl || !viewerRef"
+          class="flex-shrink-0"
+          @mousedown.stop
+          @click.stop="viewerRef?.refreshPreview()"
+        >
+          <el-icon class="mr-1"><RefreshIcon /></el-icon>
+          刷新缓存
+        </el-button>
+        <el-button
+          v-if="storageConfigStore.globalConfig.kkFileViewShowNewTabButton"
+          link
+          :disabled="!finalUrl"
+          class="flex-shrink-0"
+          @mousedown.stop
+          @click.stop="openInNewTab"
+        >
+          <el-icon class="mr-1"><OpenInNewIcon /></el-icon>
+          新标签
+        </el-button>
+      </div>
+    </template>
+    <KkFileViewer
+      v-if="visible"
+      ref="viewerRef"
+      :url="url"
+      :name="name"
+      :path="path"
+      :time="time"
+    />
+  </ZDialog>
 </template>
 
-<script setup>
-import { defineAsyncComponent } from 'vue';
-import ZDialog from "~/components/common/dialog/ZDialog.vue";
-import MarkdownViewerDialogAsyncLoading from "~/components/file/preview/MarkdownViewerDialogAsyncLoading.vue";
-import useKkFileViewDialog from "~/composables/file/useKkFileViewDialog";
+<script setup lang="ts">
+import { computed, defineAsyncComponent, ref } from 'vue'
+import { ElButton, ElIcon } from 'element-plus'
+import ZDialog from '~/components/common/dialog/ZDialog.vue'
+import PreviewDialogSkeleton from '~/components/file/preview/PreviewDialogSkeleton.vue'
+import useKkFileViewDialog from '~/composables/file/useKkFileViewDialog'
+import useStorageConfigStore from '~/stores/storage-config'
+import { buildKkFileViewUrl } from '~/utils/models/path'
+import OpenInNewIcon from '~icons/material-symbols/open-in-new'
+import RefreshIcon from '~icons/material-symbols/refresh'
+import useKkFileViewOptions from '~/composables/file/useKkFileViewOptions'
 
-// 使用异步组件加载，提升性能
-const KkfileviewViewer = defineAsyncComponent({
-  loader: () => import("~/components/file/preview/KkFileViewer.vue"),
-  loadingComponent: MarkdownViewerDialogAsyncLoading
-});
+const viewerRef = ref<{ refreshPreview: () => void } | null>(null)
+const { getPreviewOptions } = useKkFileViewOptions()
 
-const { visible, name, url } = useKkFileViewDialog();
-</script>
+const KkFileViewer = defineAsyncComponent({
+  loader: () => import('~/components/file/preview/KkFileViewer.vue'),
+  loadingComponent: PreviewDialogSkeleton,
+})
 
-<style scoped lang="scss">
-/* 样式可以复用 OfficeViewerDialog 的 */
-:deep(.el-dialog) {
-  @apply p-0 h-[80vh];
-  .z-dialog-content { @apply h-[80vh]; }
-  .el-dialog__header { @apply p-2; }
-  &.is-fullscreen {
-    height: 100%;
-    .z-dialog-content { height: calc(100vh - 41px); }
-  }
-  .el-dialog__footer { display: none; }
+const { visible, name, url, path, time } = useKkFileViewDialog()
+const storageConfigStore = useStorageConfigStore()
+
+// 与 KkFileViewer 内 iframe 用同一构建逻辑，保证新标签 URL 与弹窗预览缓存键一致
+const finalUrl = computed(() => {
+  const kkFileViewUrl = storageConfigStore.globalConfig.kkFileViewUrl
+  if (!kkFileViewUrl || !url.value) return null
+  return buildKkFileViewUrl(
+    { name: name.value, url: url.value, path: path.value, time: time.value },
+    kkFileViewUrl,
+    getPreviewOptions()
+  )
+})
+
+const openInNewTab = () => {
+  if (!finalUrl.value) return
+  window.open(finalUrl.value, '_blank')
 }
-</style>
+</script>

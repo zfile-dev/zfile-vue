@@ -1,0 +1,615 @@
+@layer components {
+  .zf-match-mode__card {
+    @apply relative flex w-full cursor-pointer flex-col items-stretch gap-2 rounded-zf-xl border border-border-light bg-surface p-3 text-left text-secondary transition-[color,background-color,border-color,box-shadow] duration-200;
+
+    &:hover {
+      @apply border-border bg-zf-hover;
+    }
+
+    &:focus-visible {
+      @apply outline outline-2 outline-offset-2 outline-zp;
+    }
+
+    &.is-active {
+      @apply border-zp bg-zp/10 text-zp;
+      box-shadow:
+        0 0 0 1px var(--zfile-primary) inset,
+        0 4px 12px -6px rgb(var(--zfile-primary-rgb) / 0.35);
+    }
+
+    &:disabled {
+      @apply cursor-not-allowed opacity-50;
+    }
+
+    &-title {
+      @apply text-sm font-medium leading-5 text-regular;
+    }
+
+    &-help {
+      @apply text-xs leading-relaxed text-placeholder;
+    }
+
+    &-check {
+      @apply absolute right-2.5 top-2.5 h-4 w-4 text-zp;
+    }
+
+    &.is-active .zf-match-mode__card-title {
+      @apply text-zp;
+    }
+  }
+
+  .zf-rule-priority {
+    @apply inline-flex min-w-[24px] justify-center font-mono text-sm font-medium tabular-nums text-secondary;
+  }
+
+  .zf-rule-priority--badge {
+    @apply inline-flex h-5 min-w-[28px] items-center justify-center rounded-zf-sm bg-zf-tile px-1.5 font-mono text-xs font-semibold tabular-nums text-secondary;
+  }
+
+  .zf-code-chip--truncate {
+    @apply inline-block max-w-full truncate align-middle;
+  }
+
+  .zf-permission-limit-trigger {
+    @apply -mx-1 inline-flex w-fit cursor-pointer flex-wrap items-center gap-1.5 rounded-zf-sm px-1 py-0.5 transition-opacity hover:opacity-80;
+  }
+
+  .zf-permission-limit-pill {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs leading-tight;
+  }
+
+  .zf-permission-root-path-button {
+    @apply flex cursor-pointer items-center justify-center rounded-zf-sm p-0.5 text-placeholder transition-colors hover:bg-zf-hover hover:text-zp;
+  }
+
+  .zf-permission-count {
+    @apply inline-flex items-center whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-xs text-regular;
+  }
+
+  .zf-permission-count--empty {
+    @apply border-dashed border-border-light text-placeholder;
+  }
+
+  .zf-permission-edit {
+    @apply inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-zf-md text-secondary transition-colors hover:bg-zf-hover hover:text-zp;
+  }
+
+  .zf-menu-option {
+    @apply flex w-full items-center gap-2.5 rounded-zf-sm border-0 bg-transparent py-2 text-left text-sm text-primary transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp;
+    padding-inline: 9px;
+  }
+
+  .zf-icon-tile {
+    @apply flex shrink-0 items-center justify-center rounded-zf-md border border-border-light bg-zf-tile text-secondary shadow-sm transition-colors;
+  }
+
+  .zf-icon-tile--sm {
+    @apply h-8 w-8 rounded-zf-sm;
+  }
+
+  .zf-icon-tile--base {
+    @apply h-10 w-10 rounded-zf-md;
+  }
+
+  .zf-icon-tile--md {
+    @apply h-12 w-12 rounded-zf-md;
+  }
+
+  .zf-icon-tile--lg {
+    @apply h-14 w-14 rounded-zf-md sm:h-16 sm:w-16 sm:rounded-zf-lg;
+  }
+
+  .zf-icon-tile--primary {
+    @apply border-zp/20 bg-zp/5 text-zp;
+  }
+
+  .zf-icon-tile--success {
+    @apply bg-success-soft text-success;
+    border-color: var(--el-color-success-light-5);
+  }
+
+  .zf-icon-tile--warning {
+    @apply bg-warning-soft text-warning;
+    border-color: var(--el-color-warning-light-5);
+  }
+
+  .zf-icon-tile--danger {
+    @apply bg-danger-soft text-danger;
+    border-color: var(--el-color-danger-light-5);
+  }
+
+  .zf-tone--primary {
+    @apply border-zp/20 bg-zp/10 text-zp;
+  }
+
+  .zf-tone--success {
+    @apply bg-success-soft text-success;
+    border-color: var(--el-color-success-light-7);
+  }
+
+  .zf-tone--warning {
+    @apply bg-warning-soft text-warning;
+    border-color: var(--el-color-warning-light-7);
+  }
+
+  .zf-tone--danger {
+    @apply bg-danger-soft text-danger;
+    border-color: var(--el-color-danger-light-7);
+  }
+
+  .zf-tone--info {
+    @apply bg-info-soft text-secondary;
+    border-color: var(--el-color-info-light-7);
+  }
+
+  .zf-hue--blue {
+    --zf-hue: 59 130 246;
+    --zf-hue-text: 29 78 216;
+  }
+
+  .zf-hue--sky {
+    --zf-hue: 14 165 233;
+    --zf-hue-text: 3 105 161;
+  }
+
+  .zf-hue--teal {
+    --zf-hue: 20 184 166;
+    --zf-hue-text: 15 118 110;
+  }
+
+  .zf-hue--emerald {
+    --zf-hue: 16 185 129;
+    --zf-hue-text: 4 120 87;
+  }
+
+  .zf-hue--amber {
+    --zf-hue: 245 158 11;
+    --zf-hue-text: 180 83 9;
+  }
+
+  .zf-hue--orange {
+    --zf-hue: 249 115 22;
+    --zf-hue-text: 194 65 12;
+  }
+
+  .zf-hue--rose {
+    --zf-hue: 244 63 94;
+    --zf-hue-text: 190 18 60;
+  }
+
+  .zf-hue--violet {
+    --zf-hue: 139 92 246;
+    --zf-hue-text: 109 40 217;
+  }
+
+  .zf-hue--indigo {
+    --zf-hue: 99 102 241;
+    --zf-hue-text: 67 56 202;
+  }
+
+  .dark .zf-hue--blue {
+    --zf-hue-text: 147 197 253;
+  }
+
+  .dark .zf-hue--sky {
+    --zf-hue-text: 125 211 252;
+  }
+
+  .dark .zf-hue--teal {
+    --zf-hue-text: 94 234 212;
+  }
+
+  .dark .zf-hue--emerald {
+    --zf-hue-text: 110 231 183;
+  }
+
+  .dark .zf-hue--amber {
+    --zf-hue-text: 252 211 77;
+  }
+
+  .dark .zf-hue--orange {
+    --zf-hue-text: 253 186 116;
+  }
+
+  .dark .zf-hue--rose {
+    --zf-hue-text: 253 164 175;
+  }
+
+  .dark .zf-hue--violet {
+    --zf-hue-text: 196 181 253;
+  }
+
+  .dark .zf-hue--indigo {
+    --zf-hue-text: 165 180 252;
+  }
+
+  .zf-hue-tile {
+    background-color: rgb(var(--zf-hue) / 0.1);
+    color: rgb(var(--zf-hue-text));
+  }
+
+  .zf-hue-glyph {
+    color: rgb(var(--zf-hue));
+  }
+
+  .zf-hue-soft {
+    background-color: rgb(var(--zf-hue) / 0.1);
+    border-color: rgb(var(--zf-hue) / 0.3);
+    color: rgb(var(--zf-hue-text));
+  }
+
+  .zf-icon-btn {
+    @apply inline-flex shrink-0 cursor-pointer items-center justify-center rounded-zf-md border-0 bg-transparent p-0 text-secondary transition-colors hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zp disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .zf-icon-btn--sm {
+    @apply h-7 w-7;
+  }
+
+  .zf-icon-btn--md {
+    @apply h-8 w-8;
+  }
+
+  .zf-icon-btn--lg {
+    @apply h-9 w-9;
+  }
+
+  .zf-icon-btn--danger {
+    @apply hover:bg-danger-soft hover:text-danger;
+  }
+
+  .zf-glass {
+    @apply bg-surface/85 backdrop-blur-xl;
+  }
+
+  .zf-glass--chip {
+    @apply bg-surface/95 backdrop-blur;
+  }
+
+  .zf-scrim {
+    @apply bg-black/40 backdrop-blur-sm;
+  }
+
+  .zf-field-label {
+    @apply mb-1.5 block text-sm font-medium text-regular;
+  }
+
+  .zf-dashed-frame {
+    @apply rounded-zf-md border border-dashed border-border-light bg-zf-tile text-secondary;
+  }
+
+  .zf-dashed-frame--inline {
+    @apply flex items-center gap-2 px-3 py-2.5 text-sm;
+  }
+
+  .zf-dashed-frame--empty {
+    @apply flex flex-col items-center justify-center px-4 py-8 text-center;
+  }
+
+  /* 错误与空态容器；page 和 compact 的最小高度是表格空槽布局契约。 */
+  .zf-state {
+    @apply relative flex select-none flex-col items-center px-4 text-center;
+    animation: zf-state-in 0.4s ease-out both;
+  }
+
+  .zf-state--page {
+    @apply min-h-[50vh] justify-center py-12;
+  }
+
+  .zf-state--compact {
+    @apply justify-center py-8;
+    min-height: max(200px, 30vh);
+  }
+
+  .zf-state__title {
+    @apply mt-4 text-base font-semibold text-regular;
+  }
+
+  .zf-state__desc {
+    @apply mt-1.5 max-w-lg text-sm text-secondary;
+  }
+
+  .zf-state__kbd {
+    @apply mx-0.5 inline-flex min-w-6 items-center justify-center rounded-zf-sm border border-border-light bg-surface px-1.5 font-sans text-xs font-medium leading-5 text-regular shadow-sm;
+  }
+
+  .zf-state__detail {
+    @apply mt-1.5 max-w-lg truncate text-xs text-placeholder;
+  }
+
+  .zf-state__actions {
+    @apply mt-6 flex flex-wrap items-center justify-center gap-2;
+  }
+
+  :where(a).zf-state__btn {
+    @apply inline-flex min-h-10 cursor-pointer select-none items-center gap-1.5 rounded-zf-md border border-border-light bg-surface px-4 py-2 text-sm font-medium text-regular shadow-sm transition-[color,background-color,border-color,transform];
+  }
+
+  .zf-state__btn.el-button {
+    margin-left: 0;
+  }
+
+  :where(a).zf-state__btn:hover {
+    @apply border-zp/40 bg-zf-hover text-zp;
+  }
+
+  :where(a).zf-state__btn:active {
+    @apply scale-98;
+  }
+
+  :where(a).zf-state__btn:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-zp;
+  }
+
+  :where(a).zf-state__btn--primary {
+    @apply border-zp bg-zp text-on-zp;
+  }
+
+  :where(a).zf-state__btn--primary:hover {
+    @apply border-zp/90 bg-zp/90 text-on-zp;
+  }
+
+  .zf-state__panel {
+    @apply mx-auto flex w-full max-w-lg flex-col items-center px-6 py-8 sm:px-8;
+  }
+
+  .zf-state__body {
+    @apply flex w-full flex-col items-center;
+  }
+
+  .zf-state__drop {
+    @apply rounded-zf-lg border-2 border-dashed border-zp/45 px-4 pb-7 pt-5 transition-colors;
+  }
+
+  .zf-state__drop:hover {
+    @apply border-zp bg-zp/5;
+  }
+
+  :where(a).zf-state__btn--ghost {
+    @apply border-transparent bg-transparent shadow-none;
+  }
+
+  .zf-state__steps {
+    @apply mt-5 grid w-full grid-cols-1 gap-2 text-left sm:grid-cols-3;
+  }
+
+  .zf-state__step {
+    @apply flex flex-col gap-0.5 rounded-zf-md border border-border bg-surface px-3 py-2 text-sm text-regular;
+  }
+
+  .zf-state__step-index {
+    @apply mb-1 inline-grid h-5 w-5 place-items-center rounded-full bg-zp/15 text-xs font-semibold text-zp;
+  }
+
+  .zf-state__step-hint {
+    @apply text-xs text-placeholder;
+  }
+
+  .zf-state__chips {
+    @apply mt-4 flex flex-wrap items-center justify-center gap-2;
+  }
+
+  .zf-state__chip {
+    @apply cursor-pointer rounded-full border border-border bg-surface px-3 py-1 text-sm text-regular transition-colors;
+  }
+
+  .zf-state__chip:hover {
+    @apply border-zp text-zp;
+  }
+
+  .zf-state__chip:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-zp;
+  }
+
+  @media (max-width: 500px) {
+    .zf-state__actions {
+      @apply flex-col items-stretch;
+    }
+
+    .zf-state__btn {
+      @apply w-full justify-center;
+    }
+  }
+
+  .zf-state__caret {
+    @apply h-4 w-4 opacity-70;
+  }
+
+  .zf-btn-mini {
+    @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-zf-md border border-border-light bg-transparent px-3 py-1.5 text-xs text-regular transition-colors;
+  }
+
+  .zf-btn-mini:hover {
+    @apply border-zp/40 text-zp;
+  }
+
+  .zf-btn-hero {
+    @apply h-12 w-full rounded-zf-md text-base font-semibold tracking-wide transition-[color,background-color,border-color,box-shadow];
+
+    &:active:not(:disabled, .is-disabled, .is-loading) {
+      box-shadow: inset 0 0 0 1px rgb(var(--zf-text-zp-rgb) / 0.65);
+    }
+  }
+
+  .zf-spinner {
+    @apply box-border inline-block shrink-0 animate-spin rounded-full border-2 border-zp/25 border-t-zp motion-reduce:animate-none motion-reduce:border-zp/60;
+  }
+
+  .zf-progress-indeterminate {
+    @apply absolute inset-y-0 left-0 w-1/3 rounded-[inherit] bg-zp motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-60;
+    animation: zf-progress-indeterminate 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .zf-progress-countdown {
+    @apply block h-full w-full origin-left motion-reduce:animate-none;
+    animation: zf-progress-countdown 3s linear forwards;
+  }
+
+  .zf-shimmer {
+    @apply overflow-hidden;
+
+    &::after {
+      content: '';
+      @apply pointer-events-none absolute inset-0;
+      background: linear-gradient(
+        100deg,
+        transparent 25%,
+        rgb(var(--zf-surface-rgb) / 0.5) 50%,
+        transparent 75%
+      );
+      transform: translateX(-100%);
+      animation: zf-shimmer 2.4s ease-in-out infinite;
+    }
+  }
+
+  .zf-flash-ring {
+    animation: zf-flash-ring 1.1s ease-out 2;
+  }
+
+  .zf-flash-bg {
+    animation: zf-flash-bg 1.1s ease-out 2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .zf-shimmer::after {
+      display: none;
+    }
+
+    .zf-flash-ring {
+      animation: none;
+      box-shadow: 0 0 0 2px var(--el-color-primary-light-5);
+    }
+
+    .zf-flash-bg {
+      animation: none;
+      background-color: var(--el-color-primary-light-8);
+    }
+  }
+
+  .zf-btn-row .el-button + .el-button,
+  .zf-btn-row .el-dropdown + .el-button,
+  .zf-btn-row .el-button + .el-dropdown {
+    margin-left: 0;
+  }
+
+  .zf-kv-row {
+    @apply flex items-center justify-between gap-3 text-xs;
+  }
+
+  .zf-kv-row__label {
+    @apply text-placeholder;
+  }
+
+  .zf-kv-row__value {
+    @apply min-w-0 truncate font-mono text-regular;
+  }
+
+  .zf-dialog-form {
+    @apply flex w-full flex-col gap-6;
+
+    .el-form-item {
+      margin-bottom: 0;
+    }
+
+    .el-form-item__label {
+      height: auto;
+      padding-bottom: 8px;
+      color: var(--el-text-color-primary);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 20px;
+    }
+  }
+
+  .zf-dialog-form__label {
+    @apply mb-2 block text-sm font-semibold leading-5 text-primary;
+  }
+
+  .zf-preview-stage {
+    @apply bg-zf-tile;
+  }
+
+  html.dark .zf-preview-stage {
+    background-color: #0b0b0c;
+    background-image: radial-gradient(rgb(255 255 255 / 0.065) 1px, transparent 1px);
+    background-size: 14px 14px;
+    border: 1px solid var(--zf-card-edge);
+  }
+}
+
+/* 置于 @layer 外，确保 keyframes 按普通全局 CSS 输出。 */
+@keyframes zf-state-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zf-progress-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes zf-shimmer {
+  70%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes zf-flash-ring {
+  35% {
+    box-shadow: 0 0 0 4px var(--el-color-primary-light-5);
+    border-color: var(--el-color-primary);
+  }
+}
+
+@keyframes zf-flash-bg {
+  35% {
+    background-color: var(--el-color-primary-light-7);
+  }
+}
+
+@keyframes zf-progress-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zf-state {
+    animation: none;
+  }
+}
+
+@layer utilities {
+  .zf-scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .pb-safe-3 {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pb-safe-4 {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottom-safe-4 {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+}

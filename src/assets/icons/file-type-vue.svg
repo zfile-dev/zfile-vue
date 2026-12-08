@@ -1,0 +1,10 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  viewBox="0 0 1024 1024"
+>
+  <g transform="matrix(4.341094 0 0 4.341094 85.878198 143.379721)">
+    <path fill="var(--zf-file-icon-vue-42b883, #42b883)" d="M120.83 0L98.16 39.26 75.49 0H0l98.16 170.02L196.32 0h-75.49z" />
+    <path fill="var(--zf-file-icon-vue-35495e, #35495e)" d="M120.83 0L98.16 39.26 75.49 0H39.26l58.9 102.01L157.06 0h-36.23z" />
+  </g>
+</svg>

@@ -1,73 +1,98 @@
 {
-	"baseUrl": "http://127.0.0.1:8080",
-	"router": {
-		"mode": "history"
-	},
-	"skeleton": {
-		"enable": true,
-		"show": "always",
-		"size": 20
-	},
-	"gallery": {
-		"mobileColumn": 1,
-		"column": 3,
-		"columnSpacing": 50,
-		"rowSpacing": 10,
-		"showInfo": true,
-		"showInfoMode": "hover",
-		"roundedBorder": true,
-		"showBackTop": true
-	},
-	"imagePreview": {
-		"mode": "full",
-		"gallery": true
-	},
-	"officePreview": {},
-	"kkfileview": {
-        "openMode": "iframe"
+  "baseUrl": "",
+  "router": {
+    "mode": "history"
+  },
+  "skeleton": {
+    "enable": true,
+    "show": "first",
+    "size": 20,
+    "delayMs": 200,
+    "minDurationMs": 400,
+    "showAfterFirst": true,
+    "showBasicLoading": false
+  },
+  "animation": {
+    "fileList": {
+      "enable": true,
+      "mode": "light",
+      "durationMs": 140,
+      "maxAnimatedItems": 20
+    }
+  },
+  "breadcrumbSpacing": 8,
+  "gallery": {
+    "contentPadding": 0,
+    "mobileColumn": 1,
+    "column": 3,
+    "columnSpacing": 50,
+    "rowSpacing": 10,
+    "showInfo": true,
+    "showInfoMode": "hover",
+    "roundedBorder": true,
+    "showBackTop": true,
+    "showNonImageFile": false,
+    "cropLongImage": true
+  },
+  "imagePreview": {
+    "mode": "full",
+    "gallery": true,
+    "enableDownload": true,
+    "enableFullscreen": true,
+    "enableKeyboard": true,
+    "showThumbnails": true,
+    "preloadAdjacent": 1
+  },
+  "officePreview": {},
+  "kkfileview": {
+    "openMode": "iframe"
+  },
+  "downloadLog": {
+    "batchSize": 10,
+    "flushInterval": 3000
+  },
+  "admin": {
+    "form": {
+      "mobile": {
+        "size": "small",
+        "labelWidth": "120px",
+        "labelPosition": "top"
+      },
+      "pc": {
+        "size": "default",
+        "labelWidth": "30%",
+        "labelPosition": "left"
+      }
     },
-	"admin": {
-		"form": {
-			"mobile": {
-				"size": "small",
-				"labelWidth": "120px",
-				"labelPosition": "top"
-			},
-			"pc": {
-				"size": "default",
-				"labelWidth": "30%",
-				"labelPosition": "left"
-			}
-		},
-		"search": {
-			"mobile": {
-				"size": "small",
-				"spanSize": 24,
-				"labelPosition": "top"
-			},
-			"pc": {
-				"size": "default",
-				"spanSize": 8,
-				"labelPosition": "right"
-			}
-		},
-		"table": {
-			"mobile": {
-				"size": "small",
-				"pager": {
-					"size": "small",
-					"layout": "prev, pager, next",
-					"pagerCount": 5
-				}
-			},
-			"pc": {
-				"size": "default",
-				"pager": {
-					"size": "default",
-					"layout": "total, sizes, prev, pager, next, jumper",
-					"pagerCount": 7
-				}
-			}
-		}
-	}
+    "search": {
+      "mobile": {
+        "size": "default",
+        "spanSize": 24,
+        "labelPosition": "top"
+      },
+      "pc": {
+        "size": "default",
+        "spanSize": 8,
+        "labelPosition": "right"
+      }
+    },
+    "table": {
+      "mobile": {
+        "size": "small",
+        "pager": {
+          "size": "small",
+          "layout": "prev, pager, next",
+          "pagerCount": 5
+        }
+      },
+      "pc": {
+        "size": "default",
+        "pager": {
+          "size": "default",
+          "layout": "total, sizes, prev, pager, next, jumper",
+          "pagerCount": 7
+        }
+      }
+    }
+  }
 }

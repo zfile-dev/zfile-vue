@@ -1,5 +1,19 @@
-// 声明返回值类型
-export interface ConfirmResult {
-  value: String
-  type: 'cancel' | 'close' | 'confirm'
+export type SelectFolderAction = 'cancel' | 'close' | 'confirm'
+
+export interface SelectFolderCloseResult {
+  value: string
+  type: 'cancel' | 'close'
 }
+
+export interface SelectFolderController {
+  setLoading: (loading: boolean) => void
+  close: () => void
+}
+
+export interface SelectFolderConfirmResult {
+  value: string
+  type: 'confirm'
+  controller: SelectFolderController
+}
+
+export type SelectFolderResult = SelectFolderConfirmResult | SelectFolderCloseResult

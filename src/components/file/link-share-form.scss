@@ -1,0 +1,30 @@
+.zf-link-share-form {
+  :deep(.el-input__suffix-inner) {
+    gap: 0;
+  }
+}
+
+.zf-link-share-form__field-actions {
+  display: flex;
+  align-items: center;
+
+  > button {
+    @apply inline-flex items-center gap-1 whitespace-nowrap px-3 font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp disabled:cursor-not-allowed disabled:text-placeholder;
+  }
+
+  > .zf-link-share-form__field-icon {
+    @apply px-2.5 text-secondary hover:text-zp;
+  }
+
+  > i {
+    width: 1px;
+    height: 20px;
+    background: var(--el-border-color);
+  }
+}
+
+@media (max-width: 540px) {
+  .zf-link-share-form__field-actions > button {
+    @apply px-2.5 text-xs;
+  }
+}

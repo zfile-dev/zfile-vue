@@ -1,0 +1,42 @@
+.zf-input--comfortable {
+  .el-input__wrapper {
+    padding: 1px 12px;
+    height: 38px;
+  }
+
+  .el-input__inner {
+    color: var(--el-text-color-primary);
+    font-size: 15px;
+  }
+
+  input:-internal-autofill-selected,
+  input:-webkit-autofill {
+    -webkit-text-fill-color: var(--el-text-color-primary);
+    transition: background-color 1000s ease-out 0.5s;
+  }
+}
+
+.el-button.zf-email-code-button {
+  flex-shrink: 0;
+  inline-size: 8em;
+  padding-inline: 0;
+}
+
+.zf-checkbox--subtle {
+  &.el-checkbox {
+    --el-checkbox-checked-bg-color: var(--zfile-primary);
+    --el-checkbox-checked-input-border-color: var(--zfile-primary);
+    --el-checkbox-checked-text-color: var(--zfile-primary);
+  }
+
+  .el-checkbox__inner {
+    border-radius: 4px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .el-checkbox__label {
+    color: var(--el-text-color-secondary);
+    font-weight: 400;
+  }
+}

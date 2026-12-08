@@ -1,0 +1,28 @@
+.zf-inline-error {
+  @apply break-all rounded-zf-sm border bg-danger-soft p-2 text-xs text-danger;
+  border-color: var(--el-color-danger-light-7);
+}
+
+.storage-rule-table .success-row {
+  --el-table-tr-bg-color: var(--el-color-success-light-9);
+
+  .cell {
+    @apply font-medium text-success;
+  }
+}
+
+.storage-rule-table .rule-row--inactive {
+  --el-table-tr-bg-color: var(--el-fill-color-lighter);
+
+  .cell {
+    color: var(--el-text-color-secondary);
+  }
+}
+
+html.dark .storage-rule-table .rule-row--inactive {
+  --el-table-tr-bg-color: var(--el-fill-color-darker);
+}
+
+.rule-workbench {
+  @apply rounded-zf-md bg-surface;
+}

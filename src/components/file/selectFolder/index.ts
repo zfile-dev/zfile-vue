@@ -1,50 +1,85 @@
-import { createApp } from "vue";
-import SelectFolder from "./SelectFolder.vue";
-import { ConfirmResult } from "./types";
+import { createApp, h, ref } from 'vue'
+import type {
+  SelectFolderCloseResult,
+  SelectFolderConfirmResult,
+  SelectFolderController,
+} from './types'
 
-const createDialog = (title: string,
-                      storageKey: string,
-                      basePath: string,
-                      onConfirm: Function)=> {
-  const mountNode = document.createElement('div')
-  const Instance = createApp(SelectFolder, {
-    show: true,
-    title,
-    storageKey,
-    basePath,
-    onClose: (res: ConfirmResult) => {
+const createDialog = async (
+  title: string,
+  storageKey: string,
+  basePath: string,
+  context: string
+): Promise<SelectFolderConfirmResult> => {
+  const { default: SelectFolder } = await import('./SelectFolder.vue')
+  return new Promise<SelectFolderConfirmResult>((resolve, reject) => {
+    const mountNode = document.createElement('div')
+    const visible = ref(true)
+    const loading = ref(false)
+    let settled = false
+    let closed = false
 
-      const stopLoading = () => {
-        loading.value = false;
+    const unmountDialog = () => {
+      if (closed) {
+        return
       }
-
-      const closeDialog = () => {
-        Instance.unmount();
-        document.body.removeChild(mountNode);
-      }
-
-      if (res.type === 'confirm') {
-        onConfirm({
-          ...res,
-          callback: {
-            stopLoading,
-            closeDialog
-          }
-        });
-      } else {
-        closeDialog();
-      }
+      closed = true
+      Instance.unmount()
+      document.body.removeChild(mountNode)
     }
+
+    const closeDialog = () => {
+      visible.value = false
+    }
+
+    const setLoading = (value: boolean) => {
+      loading.value = value
+    }
+
+    const controller: SelectFolderController = {
+      setLoading,
+      close: closeDialog,
+    }
+
+    const Instance = createApp({
+      render() {
+        return h(SelectFolder, {
+          modelValue: visible.value,
+          title,
+          context,
+          storageKey,
+          basePath,
+          loading: loading.value,
+          'onUpdate:modelValue': (value: boolean) => {
+            visible.value = value
+          },
+          onConfirm: ({ value }: { value: string }) => {
+            if (settled) {
+              return
+            }
+            settled = true
+            setLoading(true)
+            resolve({
+              value,
+              type: 'confirm',
+              controller,
+            })
+          },
+          onClose: (result: SelectFolderCloseResult) => {
+            visible.value = false
+            if (!settled) {
+              settled = true
+              reject(result)
+            }
+          },
+          onClosed: unmountDialog,
+        })
+      },
+    })
+
+    document.body.appendChild(mountNode)
+    Instance.mount(mountNode)
   })
+}
 
-  // 通过 inject 方法获取 loading 的值
-  const loading = ref(false);
-  Instance.provide("loading", loading);
-
-  document.body.appendChild(mountNode)
-  Instance.mount(mountNode)
-};
-
-
-
-export default createDialog;
+export default createDialog

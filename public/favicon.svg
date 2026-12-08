@@ -1,14 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink"
-     xmlns:svgjs="http://svgjs.dev/svgjs" viewBox="0 0 400 400">
-    <rect width="100%" height="100%" fill="#ffffff"></rect>
-    <path d="M229.8363603067251 101.16750363373555C237.76909666536767 100.90741401378112 393.83189533073227 87.72355865184265 393.9619401407095 95.7863390829543C394.0919849506867 103.84911951406595 232.3968992471548 259.5740834015985 232.52694258211574 267.9836504843212C232.65698591707667 276.39321756704396 388.7197570148957 269.69068514211745 396.652491898522 269.7773821737743 "
-          fill="none" stroke-width="42" stroke="url(&quot;#SvgjsLinearGradient1000&quot;)" stroke-linecap="round"
-          transform="matrix(1.4053111101609537,-6.240835005048922e-16,5.863240848293859e-16,1.4053111101609537,-253.65881195662672,-56.75400421269032)"
-          stroke-dasharray="0 0"></path>
-    <defs>
-        <linearGradient id="SvgjsLinearGradient1000" gradientTransform="rotate(0, 0.5, 0.5)">
-            <stop stop-color="hsl(205, 69%, 60%)" offset="0"></stop>
-            <stop stop-color="hsl(230, 55%, 50%)" offset="1"></stop>
-        </linearGradient>
-    </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" role="img" aria-labelledby="zf-favicon-title zf-favicon-desc">
+  <title id="zf-favicon-title">ZFile</title>
+  <desc id="zf-favicon-desc">浅色圆角底上的蓝色折页 Z 与金色光点。</desc>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#FFFFFF" stroke="#CEDCED"/>
+  <path d="M9 5.5H13.5Q15 5.5 16 7L18 10H7V7.5Q7 5.5 9 5.5Z" fill="#91BFF4"/>
+  <path d="M7 9H23Q25 9 25 11V14L14 23H23Q25 23 25 25Q25 27 23 27H7Q5 27 5 25V22L17 13H5V11Q5 9 7 9Z" fill="#1769D5"/>
+  <path d="M7 9H23Q25 9 25 11V13H5V11Q5 9 7 9Z" fill="#3388EE"/>
+  <circle cx="22.5" cy="25" r="1.8" fill="#F8C64E"/>
 </svg>

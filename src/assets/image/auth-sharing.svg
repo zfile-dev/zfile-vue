@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>文件分享与接收</title>
+  <style>
+    :root { --accent: #377ded; --ground: #3279d3; --line: #80b1f0; --mid: #b3d2fa; --paper: #ffffff; --tint: #d9eaff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --accent: #6ca9ff; --ground: #1f2b40; --line: #82aee1; --mid: #47698e; --paper: #22334b; --tint: #355477; }
+    }
+  </style>
+  <ellipse cx="254" cy="305" rx="156" ry="10" fill="var(--ground)"/>
+  <path d="M126 210c-13-37-3-65 30-73 36-8 36 35 11 35s-13-50 27-67c26-11 40-13 59-14" fill="none" stroke="var(--line)" stroke-width="4" stroke-dasharray="6 9"/>
+  <g transform="rotate(-9 141 229)">
+  <path d="M98 181h56l23 23v65q0 8-8 8H98q-8 0-8-8v-80q0-8 8-8Z" fill="var(--paper)" stroke="var(--line)" stroke-width="4"/>
+  <path d="M154 182v16q0 7 7 7h16" fill="var(--tint)" stroke="var(--line)" stroke-width="3"/>
+  <path d="M105 227h50m-50 12h31m-31 12h36" fill="none" stroke="var(--mid)" stroke-width="4"/>
+  </g>
+  <g transform="rotate(-5 300 106)">
+  <path d="m218 92 152-37q6-1 4 6l-60 116q-3 5-7 0l-26-37-33 19 8-43-38-17q-6-3 0-7Z" fill="var(--paper)" stroke="var(--line)" stroke-width="4"/>
+  <path d="m256 116 99-48-74 72-33 19Z" fill="var(--tint)" stroke="var(--line)" stroke-width="3.5"/>
+  <path d="m282 140 73-72" fill="none" stroke="var(--accent)" stroke-width="3"/>
+  </g>
+  <path d="M369 156q16 19 15 46" fill="none" stroke="var(--mid)" stroke-width="3.5" stroke-dasharray="6 9"/>
+  <g transform="rotate(4 317 239)">
+  <path d="m252 225 23-31q4-6 11-6h70q7 0 10 6l21 31Z" fill="var(--tint)" stroke="var(--line)" stroke-width="4"/>
+  <path d="M251 222h31q5 0 8 4l5 10h39l5-10q2-4 7-4h42v30q0 11-11 11H263q-12 0-12-11Z" fill="var(--paper)" stroke="var(--line)" stroke-width="4"/>
+  <path d="M300 251h28" fill="none" stroke="var(--mid)" stroke-width="4"/>
+  </g>
+</svg>

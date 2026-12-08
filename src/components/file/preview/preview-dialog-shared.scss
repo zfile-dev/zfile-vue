@@ -1,0 +1,46 @@
+:global(.zf-preview-dialog .el-dialog__header) {
+  @apply items-start;
+}
+
+:global(.zf-preview-dialog .zf-dialog__title) {
+  @apply pr-2;
+}
+
+:global(.zf-preview-dialog .zf-dialog__title-btns) {
+  @apply self-start;
+}
+
+.zf-preview-dialog__header {
+  @apply flex min-w-0 flex-1 items-center gap-3;
+}
+
+.zf-preview-dialog__filename {
+  @apply min-w-0 flex-1 truncate font-medium text-primary;
+}
+
+.zf-preview-dialog__toolbar {
+  @apply flex-shrink-0;
+}
+
+@media (max-width: 1023px) {
+  :global(.zf-preview-dialog .el-dialog__header) {
+    @apply relative;
+  }
+
+  :global(.zf-preview-dialog .zf-dialog__title-btns) {
+    @apply absolute right-0 top-2;
+  }
+
+  .zf-preview-dialog__header {
+    @apply flex-wrap gap-x-2 gap-y-1;
+  }
+
+  .zf-preview-dialog__filename {
+    @apply pr-20;
+    flex-basis: 100%;
+  }
+
+  .zf-preview-dialog__toolbar {
+    @apply w-full;
+  }
+}

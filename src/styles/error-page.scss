@@ -1,0 +1,23 @@
+.zf-error__body {
+  @apply flex h-screen flex-wrap items-center justify-around text-center;
+}
+
+.zf-error__code {
+  @apply mb-5 text-7xl;
+}
+
+.zf-error__content {
+  @apply h-10 text-2xl;
+}
+
+.zf-error__cover {
+  @apply mx-24 h-auto max-h-full w-[600px] max-w-full;
+}
+
+.zf-error__desc {
+  @apply w-72 flex-1 font-bold;
+}
+
+.zf-error__btn {
+  @apply mt-8;
+}

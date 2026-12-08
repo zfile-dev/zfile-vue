@@ -1,206 +1,298 @@
 <template>
-  <el-form :model="siteSetting"
-           :rules="formRules"
-           v-if="siteSetting"
-           :label-width="globalConfigStore.adminForm.labelWidth"
-           :label-position="globalConfigStore.adminForm.labelPosition"
-           :size="globalConfigStore.adminForm.size"
-           scroll-to-error
-           status-icon
-           class="z-admin-form"
-           ref="formRef"
-           v-loading="saveLoading">
+  <div class="space-y-6">
+    <AdminSettingSkeleton
+      v-if="loadingConfig"
+      :groups="[
+        { rows: ['input', 'switch', 'switch', 'input'] },
+        { rows: ['block', 'switch', 'input', 'input'] },
+        { rows: 3 },
+      ]"
+      save-bar
+    >
+      <AdminPageHeader :title="PAGE_TITLE" />
+      <AdminSettingAnchorNav :items="anchorNavItems" />
+    </AdminSettingSkeleton>
+    <AdminSettingLayout
+      v-show="!loadingConfig"
+      :show-save-button="!loadingConfig"
+      show-reset-button
+      :save-loading="saving"
+      :save-dirty="dirty"
+      :save-error-count="validation.errorCount.value"
+      save-button-text="保存安全设置"
+      @reset="resetToSaved"
+      @save="handleSave"
+    >
+      <AdminPageHeader :title="PAGE_TITLE" />
 
-    <admin-form-header title="安全设置" sub-title="此处设置可保护您的站点安全" />
+      <AdminSettingAnchorNav :items="anchorNavItems" />
 
-		<el-form-item label="登录安全入口" prop="secureLoginEntry">
-			<el-input v-model.trim="siteSetting.secureLoginEntry"></el-input>
-			<div class="el-form-item-tips">
-				<div>当前登录入口为 <span class="text-blue-400 select-all">{{currentLoginEntry}}</span></div>
-				<div>此功能可保护站点登录入口不被恶意扫描，建议启用。</div>
-				<div>如忘记可在服务启动日志中查看，如："注册安全登录入口成功，当前登录路径为: /login"</div>
-			</div>
-		</el-form-item>
-
-    <el-form-item label="是否显示登录入口">
-      <el-switch v-model="siteSetting.showLogin" :disabled="disableShowLogin"></el-switch>
-      <div class="el-form-item-tips">
-        启用后，会在首页上方工具栏显示后台登录入口，请根据自身情况选择是否启用。(这里只是控制是否显示，直接访问登录页 URL: <span class="text-blue-400">{{currentLocale}}/login</span> 也能访问)
+      <div class="space-y-8">
+        <LoginMethodSection v-model:config="config" class="scroll-mt-16" />
+        <BruteForceSection
+          ref="botDefenseSectionRef"
+          v-model:config="config"
+          :saved-config="savedSecurityConfig"
+          :client-ip="clientIp"
+          class="scroll-mt-16"
+        />
+        <PasswordSessionSection v-model:config="config" class="scroll-mt-16" />
       </div>
-    </el-form-item>
-
-    <el-form-item label="匿名用户首页显示">
-        <el-input type="textarea" :rows="8" v-model="siteSetting.guestIndexHtml"></el-input>
-        <div class="el-form-item-tips">
-          可填写 html 代码，用于强制匿名用户访问首页时显示的内容，留空则显示默认首页内容。<br>
-            如强制跳转到登录页，可填写 <code class="code select-all">&lt;script&gt;location.href = '/login';&lt;/script&gt;</code>
-	        <br>
-	        <span class="text-red-400">注意：如果你网站配置了防火墙，可能会被当成恶意请求拦截而保存失败。</span>
-        </div>
-    </el-form-item>
-
-    <el-form-item label="登录日志模式">
-      <el-radio-group v-model="siteSetting.loginLogMode">
-        <el-radio value="off">关闭</el-radio>
-        <el-radio value="all">全部记录</el-radio>
-        <el-radio value="ignoreSuccessPwd">不记录成功密码</el-radio>
-        <el-radio value="ignoreAllPwd">不记录密码</el-radio>
-      </el-radio-group>
-      <div class="el-form-item-tips">
-        启用图片验证码可以防止批量恶意登录，但将密码设置为高强度才是最有效的防止恶意登录的方法。
-      </div>
-    </el-form-item>
-
-    <el-form-item label="是否启用图片验证码">
-      <el-switch v-model="siteSetting.loginImgVerify"></el-switch>
-      <div class="el-form-item-tips">
-        启用图片验证码可以防止批量恶意登录，但将密码设置为高强度才是最有效的防止恶意登录的方法。
-      </div>
-    </el-form-item>
-
-		<el-form-item label="是否启用管理员双因素认证">
-      <el-switch v-model="siteSetting.adminTwoFactorVerify" @change="adminTwoFactorVerifyOnChange"></el-switch>
-      <div class="el-form-item-tips">
-        双因素认证可完美保护登录认证，可使用任意支持 2FA 认证的软件，如 <b>Google 身份验证器</b>、<b>Microsoft Authenticator</b> 等软件.（仅适用于管理员登录，不影响其他用户登录。）
-      </div>
-			<div class="w-full" v-if="siteSetting.adminTwoFactorVerify && siteSetting.loginVerifySecret">
-				<el-button type="primary" @click="rebind">重新绑定</el-button>
-				<el-button type="primary" @click="cancelBind">取消绑定</el-button>
-				<el-button type="primary" @click="validBind">验证绑定</el-button>
-			</div>
-		</el-form-item>
-
-	  <el-form-item class="admin-from-footer">
-		  <el-button class="ml-auto" type="primary" :icon="CheckBadgeIcon" @click="beforeSave">保存设置</el-button>
-	  </el-form-item>
-	</el-form>
-
-	<two-fa-dialog :visible="twoFaDialogShow" @close="onTwoFaDialogClose" />
+    </AdminSettingLayout>
+  </div>
 </template>
 
-<script setup>
-import { CheckBadgeIcon } from '@heroicons/vue/24/outline'
+<script setup lang="ts">
+import ArrowRightOnRectangleIcon from '~icons/heroicons/arrow-right-on-rectangle'
+import ShieldCheckIcon from '~icons/heroicons/shield-check'
+import KeyIcon from '~icons/heroicons/key'
+import AdminSettingLayout from '~/components/admin/shared/AdminSettingLayout.vue'
+import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
+import AdminPageHeader from '~/components/admin/shared/AdminPageHeader.vue'
+import AdminSettingAnchorNav from '~/components/admin/shared/AdminSettingAnchorNav.vue'
+import LoginMethodSection from './components/LoginMethodSection.vue'
+import BruteForceSection from './components/BruteForceSection.vue'
+import PasswordSessionSection from './components/PasswordSessionSection.vue'
 
-import { updateSecuritySettingReq } from "~/api/admin/admin-setting";
-import { verify2FAInfoReq } from "~/api/admin/admin-2fa";
+import {
+  loadSecurityConfigReq,
+  loadSessionConfigReq,
+  updateSecurityPageReq,
+  getClientIpReq,
+} from '~/api/admin/admin-setting'
+import { getWebAuthnEnvironmentStatus } from '~/utils/webauthn'
+import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
+import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import useSettingFieldChanges from '~/composables/admin/useSettingFieldChanges'
+import useSaveValidation from '~/composables/admin/useSaveValidation'
+import {
+  provideSecurityFieldChanges,
+  SECURITY_ROW_FIELDS,
+  SECURITY_SECTION_HUES,
+  SECURITY_SECTION_ROWS,
+  type SecurityErrorName,
+} from './security-fields'
+import type { SecurityConfigVO, SessionConfigVO, SecurityPageConfig } from '~/types/admin-setting'
 
-import useGlobalConfigStore from "~/stores/global-config";
-const globalConfigStore = useGlobalConfigStore();
+const PAGE_TITLE = '登录安全'
 
-import useAdminSetting from "~/composables/admin/useAdminSetting";
-import TwoFaDialog from "~/pages/admin/security-setting/two-fa-dialog.vue";
+const toast = useToast()
+const passkeyEnvironment = getWebAuthnEnvironmentStatus()
 
-const formRef = ref();
-const formRules = {
-	secureLoginEntry: [
-		{
-			validator: (_, value, callback) => {
-				if (!value) {
-					callback();
-					return;
-				}
-				const trimmedValue = value.trim();
-				if (!/^[A-Za-z0-9_-]+$/.test(trimmedValue)) {
-					callback(new Error("安全登录入口只能包含字母、数字、短横线和下划线"));
-					return;
-				}
-				if (trimmedValue.length > 32) {
-					callback(new Error("安全登录入口长度不能超过 32 个字符"));
-					return;
-				}
-				callback();
-			},
-			trigger: ["change", "blur"]
-		}
-	]
-};
-const { siteSetting, saveData, saveLoading } = useAdminSetting(updateSecuritySettingReq, formRef);
+const loadingConfig = ref(false)
+const saving = ref(false)
+const clientIp = ref('')
 
-watch(() => siteSetting.value?.secureLoginEntry, (newVal) => {
-	if (newVal && siteSetting.value.showLogin) {
-		siteSetting.value.showLogin = false;
-	}
-});
+const botDefenseSectionRef = ref<InstanceType<typeof BruteForceSection>>()
 
-const disableShowLogin = computed(() => {
-	return !!siteSetting.value.secureLoginEntry;
-});
+const anchorItems = [
+  { id: 'security-setting-login', label: '登录入口与方式', icon: ArrowRightOnRectangleIcon },
+  { id: 'security-setting-defense', label: '防暴力破解', icon: ShieldCheckIcon },
+  { id: 'security-setting-password', label: '密码与会话', icon: KeyIcon },
+]
 
-const currentLoginEntry = computed(() => {
-	if (siteSetting.value.secureLoginEntry) {
-		return currentLocale.value + `/login/${siteSetting.value.secureLoginEntry}`;
-	} else {
-		return currentLocale.value + '/login';
-	}
-});
+const config = reactive<SecurityPageConfig>({
+  showLogin: true,
+  secureLoginEntry: '',
+  loginCaptchaMode: 'off',
+  loginCaptchaFailThreshold: 3,
+  loginCaptchaResetWindowMinutes: 10,
+  loginIpLockEnabled: false,
+  loginIpFailThreshold: 5,
+  loginIpFailWindowMinutes: 10,
+  loginIpLockMinutes: 15,
+  loginTurnstileEnable: false,
+  loginTurnstileSiteKey: '',
+  loginTurnstileSecretConfigured: false,
+  loginTurnstileSecretKey: '',
+  clearLoginTurnstileSecretKey: false,
+  loginTurnstileToken: '',
+  passkeyEnable: false,
+  passkeyAutoLogin: false,
+  twoFactorEnable: false,
+  passwordMinStrength: 3,
+  passwordExpireDays: 0,
+  passwordHistoryCount: 3,
+  passwordMinLength: 8,
+  passwordChangeLogoutSessions: true,
+  sessionExpireOptions: [0, 60, 1440, 10080, 43200, -1],
+  sessionExpireDefault: 0,
+})
 
-// 绑定成功后，手动验证双因素认证码.
-const validBind = () => {
-  ElMessageBox.prompt('请输入双因素认证 APP 中的验证码', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    inputValidator(val) {
-      return !!val
-    },
-    inputErrorMessage: '验证码不能为空.'
-  }).then(({value}) => {
-    let validData = {
-      secret: siteSetting.value.loginVerifySecret,
-      code: value
-    }
-    verify2FAInfoReq(validData).then(() => {
-      ElMessage.success('验证成功');
+const savedSecurityConfig = ref<SecurityConfigVO | null>(null)
+const savedSessionConfig = ref<SessionConfigVO | null>(null)
+const { dirty, markSaved, getSaved } = useSnapshotDirty(() => config, {
+  paused: loadingConfig,
+})
+
+const fieldChanges = useSettingFieldChanges(config, getSaved, SECURITY_ROW_FIELDS)
+
+const validation = useSaveValidation<SecurityErrorName>(() => {
+  const errors: Partial<Record<SecurityErrorName, string>> = {}
+  const secureEntry = config.secureLoginEntry?.trim() || ''
+  if (secureEntry && !/^[A-Za-z0-9_-]+$/.test(secureEntry)) {
+    errors.loginEntry = '只能包含字母、数字、短横线和下划线。'
+  } else if (secureEntry.length > 32) {
+    errors.loginEntry = '不能超过 32 个字符。'
+  }
+
+  if (config.loginTurnstileEnable && !config.loginTurnstileSiteKey?.trim()) {
+    errors.turnstileSiteKey = '请输入 Site Key。'
+  }
+  const isSecretRequired =
+    config.loginTurnstileEnable &&
+    (!config.loginTurnstileSecretConfigured || config.clearLoginTurnstileSecretKey)
+  if (isSecretRequired && !config.loginTurnstileSecretKey?.trim()) {
+    errors.turnstileSecret = '请输入 Secret Key。'
+  }
+  if (botDefenseSectionRef.value?.isTurnstileVerificationRequired && !config.loginTurnstileToken) {
+    errors.turnstileVerify = '请先完成验证。'
+  }
+
+  const enablingPasskey = config.passkeyEnable && savedSecurityConfig.value?.passkeyEnable !== true
+  if (enablingPasskey && !passkeyEnvironment.available) {
+    errors.passkey = passkeyEnvironment.message
+  }
+  return errors
+})
+
+const { sectionChanged } = provideSecurityFieldChanges({
+  rowState: fieldChanges.rowBinding,
+  sections: SECURITY_SECTION_ROWS,
+  rowVisible: (name) =>
+    (name !== 'turnstileSiteKey' && name !== 'turnstileSecret') || config.loginTurnstileEnable,
+  rowError: validation.errorOf,
+  errorOf: validation.errorOf,
+})
+
+const anchorNavItems = computed(() =>
+  anchorItems.map((item) => ({
+    ...item,
+    hue: SECURITY_SECTION_HUES[item.id],
+    changed: sectionChanged(item.id) > 0,
+  }))
+)
+
+const loadConfig = async () => {
+  loadingConfig.value = true
+  try {
+    const [secRes, sessionRes] = await Promise.all([
+      loadSecurityConfigReq(),
+      loadSessionConfigReq(),
+    ])
+
+    const secData = secRes.data as SecurityConfigVO
+    const sessionData = sessionRes.data as SessionConfigVO
+
+    Object.assign(config, secData, sessionData, {
+      loginCaptchaMode: secData.loginCaptchaMode || 'off',
+      loginTurnstileSecretKey: '',
+      clearLoginTurnstileSecretKey: false,
+      loginTurnstileToken: '',
     })
-  });
-}
 
-// 重新绑定
-const rebind = () => {
-  siteSetting.value.loginVerifySecret = '';
-	twoFaDialogShow.value = true;
-}
+    savedSecurityConfig.value = JSON.parse(JSON.stringify(secData))
+    savedSessionConfig.value = JSON.parse(JSON.stringify(sessionData))
+    markSaved()
 
-// 取消绑定
-const cancelBind = () => {
-	siteSetting.value.loginVerifySecret = '';
-	siteSetting.value.adminTwoFactorVerify = false;
-}
-
-const adminTwoFactorVerifyOnChange = () => {
-  if (siteSetting.value.adminTwoFactorVerify === false) {
-    siteSetting.value.loginVerifySecret = '';
-  }
-
-  if (siteSetting.value.adminTwoFactorVerify && !siteSetting.value.loginVerifySecret) {
-	  twoFaDialogShow.value = true;
+    console.log('[AdminSecurity] 登录安全与会话配置加载成功')
+  } catch (err) {
+    console.error('[AdminSecurity] 加载安全配置失败:', err)
+  } finally {
+    loadingConfig.value = false
   }
 }
 
-const beforeSave = () => {
-	if (siteSetting.value.adminTwoFactorVerify === false) {
-		siteSetting.value.loginVerifySecret = '';
-	}
+const loadClientIp = async () => {
+  try {
+    const res = await getClientIpReq()
+    clientIp.value = (res.data as string) || ''
+  } catch (err) {
+    console.error('[AdminSecurity] 获取客户端 IP 失败:', err)
+  }
+}
 
-	saveData();
-};
+const resetToSaved = () => {
+  const saved = getSaved()
+  if (!saved) return
+  Object.assign(config, saved, {
+    loginTurnstileToken: '',
+  })
+  botDefenseSectionRef.value?.resetTurnstile?.()
+  validation.reset()
+  toast.info('已恢复为保存前状态')
+  console.log('[AdminSecurity] 回滚至保存前状态快照')
+}
 
-const currentLocale = ref(window.location.origin);
-const twoFaDialogShow = ref(false);
-const onTwoFaDialogClose = (secret) => {
-	if (secret) {
-		siteSetting.value.loginVerifySecret = secret;
-	} else {
-		siteSetting.value.adminTwoFactorVerify = false;
-	}
-	twoFaDialogShow.value = false;
-};
+const handleSave = async () => {
+  if (saving.value) return
+  if (!validation.validate()) return
+
+  saving.value = true
+  try {
+    const securityPayload: Record<string, unknown> = {
+      showLogin: config.showLogin,
+      secureLoginEntry: config.secureLoginEntry?.trim() || '',
+      loginCaptchaMode: config.loginCaptchaMode,
+      loginCaptchaFailThreshold: config.loginCaptchaFailThreshold,
+      loginCaptchaResetWindowMinutes: config.loginCaptchaResetWindowMinutes,
+      loginIpLockEnabled: config.loginIpLockEnabled,
+      loginIpFailThreshold: config.loginIpFailThreshold,
+      loginIpFailWindowMinutes: config.loginIpFailWindowMinutes,
+      loginIpLockMinutes: config.loginIpLockMinutes,
+      loginTurnstileEnable: config.loginTurnstileEnable,
+      loginTurnstileSiteKey: config.loginTurnstileSiteKey?.trim() || '',
+      passkeyEnable: config.passkeyEnable,
+      passkeyAutoLogin: config.passkeyAutoLogin,
+      twoFactorEnable: config.twoFactorEnable,
+      passwordMinStrength: config.passwordMinStrength,
+      passwordExpireDays: config.passwordExpireDays,
+      passwordHistoryCount: config.passwordHistoryCount,
+      passwordMinLength: config.passwordMinLength,
+      passwordChangeLogoutSessions: config.passwordChangeLogoutSessions,
+    }
+
+    const secretValue = config.loginTurnstileSecretKey?.trim() || ''
+    if (config.clearLoginTurnstileSecretKey) {
+      securityPayload.clearLoginTurnstileSecretKey = true
+    } else if (secretValue) {
+      securityPayload.loginTurnstileSecretKey = secretValue
+    }
+
+    if (botDefenseSectionRef.value?.isTurnstileVerificationRequired) {
+      securityPayload.loginTurnstileToken = config.loginTurnstileToken
+    }
+
+    const sessionPayload = {
+      sessionExpireOptions: config.sessionExpireOptions,
+      sessionExpireDefault: config.sessionExpireDefault,
+    }
+
+    await updateSecurityPageReq({ security: securityPayload, session: sessionPayload })
+
+    toast.success('安全设置已保存')
+    await loadConfig()
+  } catch (err) {
+    console.error('[AdminSecurity] 保存安全设置失败:', err)
+    if (botDefenseSectionRef.value?.isTurnstileVerificationRequired) {
+      config.loginTurnstileToken = ''
+      botDefenseSectionRef.value?.resetTurnstile?.()
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+useUnsavedChangesGuard(dirty, { saving: saving, loading: loadingConfig, save: () => handleSave() })
+
+onMounted(() => {
+  loadConfig()
+  loadClientIp()
+})
 </script>
-
-<style lang="scss" scoped>
-</style>
 
 <route lang="yaml">
 meta:
   layout: admin
-  name: 基本设置
+  name: 登录安全
 </route>

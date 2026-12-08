@@ -1,25 +1,49 @@
-// 声明返回值类型
-export interface ConfirmResult {
-  checkbox: Boolean
-  value: String
-  type: 'cancel' | 'close' | 'confirm'
+import type { MessageType } from '../confirm/types'
+
+export declare type PromptAction = 'confirm' | 'cancel' | 'close'
+
+export interface PromptResult<Action extends PromptAction = PromptAction> {
+  checkbox: boolean
+  value: string
+  type: Action
+  action: Action
 }
 
+export type PromptConfirmResult = PromptResult<'confirm'>
 
-// 声明 Options 类型
-export interface Props {
-  title?: String;
-  message?: String;
-  confirmButtonText?: String;
-  cancelButtonText?: String;
-  inputType?: "text" | "password";
-  inputPlaceholder?: String;
-  inputDefault?: String;
-  showPassword?: Boolean;
-  checkbox?: Boolean;
-  checkboxLabel?: String;
-  readonly defaultChecked?: Boolean;
-  inputValidator?: Function;
-  inputErrorMessage?: String;
-  dangerouslyUseHTMLString?: Boolean;
+export interface PromptOptions {
+  type?: MessageType
+  danger?: boolean
+  title?: string
+  message?: string
+  confirmButtonText?: string
+  cancelButtonText?: string
+  inputType?: 'text' | 'password'
+  inputPlaceholder?: string
+  inputDefault?: string
+  inputValue?: string
+  showPassword?: boolean
+  checkbox?: boolean
+  checkboxLabel?: string
+  readonly defaultChecked?: boolean
+  inputValidator?: (value: string) => boolean | string | Promise<boolean | string>
+  inputErrorMessage?: string
+  initialInputErrorMessage?: string
+  dangerouslyUseHTMLString?: boolean
+  showClose?: boolean
+  showCloseButton?: boolean
+  closeOnClickModal?: boolean
+  closeOnPressEscape?: boolean
+  closeOnBack?: boolean
+  distinguishCancelAndClose?: boolean
+  draggable?: boolean
+  callback?: (action: PromptAction, result: PromptResult) => void
 }
+
+export interface PromptMethod {
+  (message: string, title: string, options?: PromptOptions): Promise<PromptConfirmResult>
+  (message: string, options?: PromptOptions): Promise<PromptConfirmResult>
+}
+
+export type ConfirmResult = PromptResult
+export type Props = PromptOptions

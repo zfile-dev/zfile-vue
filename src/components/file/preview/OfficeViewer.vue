@@ -1,108 +1,295 @@
 <template>
-  <div class="zfile-office-viewer">
-    <div id="office-body"></div>
+  <div class="relative h-full w-full">
+    <OfficePreviewSkeleton v-if="previewState === 'loading'" class="absolute inset-0 z-10" />
+    <PreviewErrorState
+      v-if="previewState === 'error'"
+      tone="warning"
+      :title="previewErrorTitle"
+      :description="previewErrorMessage"
+    >
+      <template #actions>
+        <el-button
+          v-if="previewError?.configuration && isAdmin"
+          type="primary"
+          @click="goToOnlyOfficeSettings"
+        >
+          <i-heroicons-cog-6-tooth class="h-4 w-4" />
+          <span>前往设置</span>
+        </el-button>
+        <el-button @click="retryPreview">
+          <i-heroicons-arrow-path class="h-4 w-4" />
+          <span>重试</span>
+        </el-button>
+      </template>
+    </PreviewErrorState>
+    <div v-show="previewState === 'ready'" id="office-body" class="h-full w-full"></div>
   </div>
 </template>
 
-<script setup>
-import useStorageConfigStore from "~/stores/storage-config";
-import { getOnlyOfficeConfigTokenReq, getShareOnlyOfficeConfigTokenReq } from "~/api/home/only-office.js";
-import useRouterData from "~/composables/useRouterData";
-import { concatPath } from "~/utils";
-import useFilePwd from "~/composables/file/useFilePwd";
-import useFileDataStore from "~/stores/file-data";
-import useShareData from "~/composables/share/useShareData";
+<script setup lang="ts">
+import OfficePreviewSkeleton from '~/components/file/preview/OfficePreviewSkeleton.vue'
+import PreviewErrorState from '~/components/file/preview/PreviewErrorState.vue'
+import useStorageConfigStore from '~/stores/storage-config'
+import {
+  getOnlyOfficeConfigTokenReq,
+  getShareOnlyOfficeConfigTokenReq,
+} from '~/api/home/only-office'
+import useRouterData from '~/composables/useRouterData'
+import { concatPath, getParentPath } from '~/utils'
+import { getErrorCode } from '~/utils/http-error'
+import { normalizeRouteValue } from '~/utils/route-value'
+import useFilePwd from '~/composables/file/useFilePwd'
+import useFileDataStore from '~/stores/file-data'
+import useShareData from '~/composables/share/useShareData'
+import { getExtension } from '~/extensions/registry'
 
-let { getPathPwd } = useFilePwd();
-let { sharePassword } = useShareData();
-let storageConfigStore = useStorageConfigStore();
-let fileDataStore = useFileDataStore();
+let { getPathPwd } = useFilePwd()
+let { sharePassword, getShareFolderPassword } = useShareData()
+const storageConfigStore = useStorageConfigStore()
+const fileDataStore = useFileDataStore()
+let route = useRoute()
+let router = useRouter()
 
-let { storageKey, currentPath, routeRef } = useRouterData();
+let { storageKey, currentPath } = useRouterData()
 
-// 组件接收的属性：
-//  fileName:   文件名
 const props = defineProps({
-  fileName: String
-});
+  fileName: {
+    type: String,
+    default: '',
+  },
+})
 
-// 优先使用当前点击行的路径, 兜底取路由中的当前目录, 避免分享场景下 currentPath 失效
-const resolveFilePathAndName = () => {
-  const rowPath = fileDataStore.currentClickRow?.path;
-  if (rowPath) {
-    return concatPath(rowPath, props.fileName);
-  }
-  return concatPath(currentPath.value, props.fileName);
+interface OfficeFileInfo {
+  shareKey?: string
+  storageKey?: string
+  path: string
+  password?: string
+  sharePassword?: string
+  folderPassword?: string
 }
 
-// 分享路由下走分享接口, 否则走普通接口
-const resolveOfficeFileInfo = () => {
-  const filePathAndName = resolveFilePathAndName();
-  const shareKey = routeRef.value?.params?.shareKey;
-  if (shareKey) {
+interface OnlyOfficeDocEditor {
+  refreshHistory: (data: unknown) => void
+  setHistoryData: (data: unknown) => void
+  destroyEditor?: () => void
+}
+
+interface OnlyOfficeEditorConfig {
+  events?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+const previewState = ref('loading')
+const previewError = ref<{ configuration: boolean } | null>(null)
+const isAdmin = computed(() => Boolean(storageConfigStore.loginInfo.isAdmin))
+
+// OnlyOffice 编辑器实例，非响应式（DocEditor 是外部复杂对象，不能交给 Vue 代理）
+let docEditor: OnlyOfficeDocEditor | null = null
+let onlyOfficeScriptPromise: Promise<unknown> | null = null
+let currentOfficeFileInfo: OfficeFileInfo | null = null
+const officeHistory = getExtension('officeHistory')?.({
+  getFileInfo: () => currentOfficeFileInfo,
+  getEditor: () => docEditor,
+  rebuildEditor: () => rebuildEditor(),
+}) ?? { editorEvents: () => ({}) }
+// 构建期间可能换文档或卸载，只接受当前序号的响应。
+let editorBuildSeq = 0
+let isUnmounted = false
+
+const resolveFilePathAndName = () => {
+  const rowPath = fileDataStore.currentClickRow?.path
+  if (rowPath) {
+    return concatPath(rowPath, props.fileName)
+  }
+  return concatPath(currentPath.value, props.fileName)
+}
+
+const resolveOfficeFileInfo = (): OfficeFileInfo | null => {
+  const filePathAndName = resolveFilePathAndName()
+  const fileParentPath = getParentPath(filePathAndName)
+  const routeShareKey = normalizeRouteValue(route.params?.shareKey, '')
+  if (routeShareKey) {
     return {
-      isShare: true,
-      payload: {
-        shareKey,
-        path: filePathAndName,
-        sharePassword: sharePassword?.value || routeRef.value?.query?.pwd || ''
-      }
-    }
-  }
-  return {
-    isShare: false,
-    payload: {
-      storageKey: storageKey.value,
+      shareKey: routeShareKey,
       path: filePathAndName,
-      password: getPathPwd()
+      sharePassword: sharePassword.value || normalizeRouteValue(route.query?.pwd, ''),
+      folderPassword: getShareFolderPassword(fileParentPath),
     }
   }
+
+  const resolvedStorageKey = storageKey.value
+
+  if (!resolvedStorageKey) {
+    console.warn('[office-viewer] 缺少 storageKey，无法请求 OnlyOffice token', {
+      fileName: props.fileName,
+      routePath: route.fullPath,
+      shareKey: route.params?.shareKey,
+    })
+    return null
+  }
+
+  return {
+    storageKey: resolvedStorageKey,
+    path: filePathAndName,
+    password: getPathPwd(fileParentPath),
+  }
+}
+
+const loadOfficeConfig = (fileInfo: OfficeFileInfo) => {
+  if (fileInfo.shareKey) {
+    return getShareOnlyOfficeConfigTokenReq(fileInfo)
+  }
+  return getOnlyOfficeConfigTokenReq(fileInfo)
+}
+
+const previewUnavailableMessage = '文档打开失败，请稍后重试。'
+const previewConfigurationErrorCode = '41072'
+const previewConfigurationMessage = '在线预览服务暂不可用，请稍后重试或联系管理员。'
+const adminPreviewConfigurationMessage = 'OnlyOffice 无法打开该文档，请检查服务配置。'
+
+const previewErrorTitle = computed(() => {
+  if (!previewError.value?.configuration) {
+    return '文件预览失败'
+  }
+  return isAdmin.value ? '在线预览服务不可用' : '文件暂时无法预览'
+})
+const previewErrorMessage = computed(() => {
+  if (!previewError.value?.configuration) {
+    return previewUnavailableMessage
+  }
+  return isAdmin.value ? adminPreviewConfigurationMessage : previewConfigurationMessage
+})
+
+const isPreviewConfigurationError = (error?: unknown) =>
+  getErrorCode(error) === previewConfigurationErrorCode ||
+  (error instanceof Error && error.message === 'OnlyOffice API script load failed')
+
+const showPreviewUnavailable = (error?: unknown) => {
+  destroyEditor()
+  previewError.value = {
+    configuration: isPreviewConfigurationError(error),
+  }
+  previewState.value = 'error'
+}
+
+const goToOnlyOfficeSettings = () => {
+  router.push({
+    path: '/admin/view-setting',
+    query: { tab: 'service' },
+  })
+}
+
+const retryPreview = () => {
+  const fileInfo = resolveOfficeFileInfo()
+  if (!fileInfo) {
+    showPreviewUnavailable()
+    return
+  }
+  loadAndBuildEditor(fileInfo)
+}
+
+const ensureOnlyOfficeScript = () => {
+  if (typeof DocsAPI !== 'undefined') {
+    return Promise.resolve()
+  }
+  if (!onlyOfficeScriptPromise) {
+    const scriptUrl = concatPath(
+      storageConfigStore.globalConfig.onlyOfficeUrl,
+      'web-apps/apps/api/documents/api.js'
+    )
+    onlyOfficeScriptPromise = loadScript(scriptUrl).catch((error) => {
+      onlyOfficeScriptPromise = null
+      throw error
+    })
+  }
+  return onlyOfficeScriptPromise
+}
+
+const buildEditor = (jsonObj: OnlyOfficeEditorConfig) => {
+  jsonObj.events = {
+    ...(jsonObj.events || {}),
+    ...officeHistory.editorEvents(),
+  }
+  docEditor = new DocsAPI.DocEditor('office-body', jsonObj) // eslint-disable-line no-undef
+}
+
+const destroyEditor = () => {
+  if (!docEditor) {
+    return
+  }
+  if (docEditor.destroyEditor) {
+    docEditor.destroyEditor()
+  } else {
+    const el = document.getElementById('office-body')
+    if (el) {
+      el.innerHTML = ''
+    }
+    console.warn('[OnlyOffice] docEditor.destroyEditor 不可用，已清空容器兜底')
+  }
+  docEditor = null
+}
+
+const loadAndBuildEditor = async (fileInfo: OfficeFileInfo) => {
+  currentOfficeFileInfo = fileInfo
+  const seq = ++editorBuildSeq
+  previewError.value = null
+  previewState.value = 'loading'
+  try {
+    const res = await loadOfficeConfig(fileInfo)
+    if (isUnmounted || seq !== editorBuildSeq) {
+      return
+    }
+    await ensureOnlyOfficeScript()
+    if (isUnmounted || seq !== editorBuildSeq) {
+      return
+    }
+    destroyEditor()
+    previewState.value = 'ready'
+    buildEditor(res.data)
+  } catch (error) {
+    if (isUnmounted || seq !== editorBuildSeq) {
+      return
+    }
+    console.warn('[office-viewer] Office 预览初始化失败', { code: getErrorCode(error), error })
+    showPreviewUnavailable(error)
+  }
+}
+
+const rebuildEditor = () => {
+  const fileInfo = resolveOfficeFileInfo()
+  if (!fileInfo) {
+    showPreviewUnavailable()
+    return
+  }
+  loadAndBuildEditor(fileInfo)
 }
 
 onMounted(() => {
-  loadScript(`${storageConfigStore.globalConfig.onlyOfficeUrl}/web-apps/apps/api/documents/api.js`, () => {
-    const fileInfo = resolveOfficeFileInfo();
-    const request = fileInfo.isShare
-      ? getShareOnlyOfficeConfigTokenReq(fileInfo.payload)
-      : getOnlyOfficeConfigTokenReq(fileInfo.payload);
-
-    request.then(res => {
-      let jsonObj = res.data;
-      const docEditor = new DocsAPI.DocEditor("office-body", jsonObj);
-    })
-  })
+  const fileInfo = resolveOfficeFileInfo()
+  if (!fileInfo) {
+    showPreviewUnavailable()
+    return
+  }
+  loadAndBuildEditor(fileInfo)
 })
 
+onUnmounted(() => {
+  isUnmounted = true
+  destroyEditor()
+})
 
-function loadScript(src, callback) {
-  let script = document.createElement('script'),
-      head = document.getElementsByTagName('head')[0];
-  script.type = 'text/javascript';
-  script.charset = 'UTF-8';
-  script.src = src;
-  if (script.addEventListener) {
-    script.addEventListener('load', function () {
-      callback();
-    }, false);
-    script.addEventListener('error', function () {
-      ElMessage.warning("调用在线文档服务失败，请检查在线文档服务是否正常");
-    }, false);
-  } else if (script.attachEvent) {
-    script.attachEvent('onreadystatechange', function () {
-      var target = window.event.srcElement;
-      if (target.readyState === 'loaded') {
-        callback();
-      }
-    });
-  }
-  head.appendChild(script);
+function loadScript(src: string) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    const head = document.getElementsByTagName('head')[0]
+    script.type = 'text/javascript'
+    script.charset = 'UTF-8'
+    script.src = src
+    script.addEventListener('load', resolve, { once: true })
+    script.addEventListener('error', () => reject(new Error('OnlyOffice API script load failed')), {
+      once: true,
+    })
+    head.appendChild(script)
+  })
 }
 </script>
-
-<style scoped>
-
-.zfile-office-viewer, #office-body {
-  height: 100%;
-  width: 100%;
-}
-</style>

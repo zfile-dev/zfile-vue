@@ -1,0 +1,23 @@
+.zf-file-preference {
+  &__panel {
+    @apply text-regular;
+  }
+  &__section + &__section {
+    @apply mt-6 border-t border-border pt-6;
+  }
+  &__heading {
+    @apply mb-4 text-sm font-semibold text-primary;
+  }
+  &__row {
+    @apply flex min-h-16 items-center justify-between gap-3 py-3;
+  }
+  &__info {
+    @apply min-w-0 flex-1;
+  }
+  &__label {
+    @apply block text-sm text-regular;
+  }
+  &__description {
+    @apply mt-1 block text-xs leading-5 text-secondary;
+  }
+}

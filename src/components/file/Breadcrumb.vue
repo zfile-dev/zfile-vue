@@ -1,245 +1,634 @@
 <template>
-  <nav class="flex w-full relative z-breadcrumbs-root" ref="parentEl">
-    <ol role="list" ref="breadcrumbEl" class="z-breadcrumbs">
-      <li v-for="(item, index) in foldBreadcrumb.head" :key="item.index">
-        <div class="z-breadcrumbs__item">
-          <ChevronRightIcon class="z-breadcrumbs__icon" v-if="index !== 0" />
-          <a @click.prevent.stop="clickBreadcrumb(item)" :href="item.href" class="z-breadcrumbs__text">{{ item.name }}</a>
-        </div>
+  <nav
+    ref="rootRef"
+    class="zf-bc"
+    :class="[`zf-bc--${size}`, { 'zf-bc--siblings': siblingsEnabled }]"
+    aria-label="面包屑导航"
+    :style="rootStyle"
+  >
+    <ol v-if="measurable" ref="ghostRef" class="zf-bc__row zf-bc__ghost" aria-hidden="true">
+      <li
+        v-for="(item, index) in items"
+        :key="`ghost-${index}`"
+        class="zf-bc__cell"
+        data-role="item"
+      >
+        <i-heroicons-chevron-right-solid v-if="index > 0" class="zf-bc__sep" />
+        <span class="zf-bc__seg" :class="{ 'zf-bc__seg--current': index === lastIndex }">
+          <i-heroicons-home-solid v-if="index === 0 && leadingIcon" class="zf-bc__seg-icon" />
+          <span class="zf-bc__seg-text">{{ item.name }}</span>
+        </span>
       </li>
-      <li v-if="$slots['breadcrumb-item']">
-        <div class="z-breadcrumbs__item">
-          <a class="ml-3 text-[13px]"><slot name="breadcrumb-item"/></a>
-        </div>
+      <li class="zf-bc__cell" data-role="ellipsis">
+        <i-heroicons-chevron-right-solid class="zf-bc__sep" />
+        <span class="zf-bc__seg zf-bc__seg--more">
+          <i-heroicons-ellipsis-horizontal-solid class="zf-bc__more-icon" />
+        </span>
       </li>
-      <template v-else>
-        <li v-if="foldBreadcrumb.fold?.length > 0" class="z-breadcrumbs__fold">
-          <div class="z-breadcrumbs__item">
-            <ChevronRightIcon class="z-breadcrumbs__icon" v-if="foldBreadcrumb.head.length > 0" />
-            <el-dropdown popper-class="z-breadcrumbs__popper" trigger="click" placement="bottom-start">
-              <span class="el-dropdown-link">
-                <a class="z-breadcrumbs__ellipsis">
-                  ···
-                </a>
-              </span>
-              <template #dropdown>
-                <el-dropdown-menu class="w-48 sm:w-72">
-                  <el-dropdown-item v-for="(item, index) in foldBreadcrumb.fold" :key="item.index" @click.prevent.stop="clickBreadcrumb(item)">
-                    <a :href="item?.href"
-                       :class="[item === props.items[props.items.length - 1] ? 'cursor-not-allowed text-gray-300' : 'text-gray-600 hover:text-gray-700 font-semibold', '  max-w-md overflow-ellipsis overflow-hidden whitespace-nowrap']">
-                      {{ item?.name }}
-                    </a>
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
-        </li>
-        <li v-for="(item, index) in foldBreadcrumb.show" :key="item.name">
-          <div class="z-breadcrumbs__item" @click="debugFn">
-            <ChevronRightIcon class="z-breadcrumbs__icon" v-if="item !== props.items[0]" />
-            <a @click.prevent.stop="clickBreadcrumb(item)" :href="item.href" :class="index === foldBreadcrumb.show.length - 1 ? 'disable' : ''" class="z-breadcrumbs__text">{{ item.name }}</a>
-          </div>
-        </li>
-      </template>
     </ol>
 
-    <!-- 辅助渲染面包屑，用于获取每个子元素的宽度 -->
-    <ol role="list" ref="hideBreadcrumbEl" class="z-breadcrumbs invisible absolute" :aaa="JSON.stringify(props.items)">
-      <li v-for="item in props.items" :key="item.index">
-        <div class="z-breadcrumbs__item">
-          <ChevronRightIcon class="z-breadcrumbs__icon" v-if="item !== props.items[0]" />
-          <a @click.prevent.stop="clickBreadcrumb(item)" :href="item.href" class="z-breadcrumbs__text">{{ item.name }}</a>
-        </div>
+    <ol class="zf-bc__row" role="list">
+      <li
+        v-for="cell in cells"
+        :key="cell.key"
+        class="zf-bc__cell"
+        :class="{
+          'zf-bc__cell--shrink': cell.shrink,
+          'zf-bc__cell--sibling': siblingsEnabled && cell.kind === 'item',
+          'zf-bc__cell--sibling-open': openSiblingKey === cell.key,
+        }"
+      >
+        <i-heroicons-chevron-right-solid v-if="cell.sep" class="zf-bc__sep" />
+
+        <el-dropdown
+          v-if="cell.kind === 'more'"
+          trigger="click"
+          placement="bottom-start"
+          popper-class="zf-bc__popper"
+        >
+          <button
+            type="button"
+            class="zf-bc__seg zf-bc__seg--more"
+            aria-haspopup="menu"
+            aria-label="展开被折叠的路径"
+            title="展开被折叠的路径"
+          >
+            <i-heroicons-ellipsis-horizontal-solid class="zf-bc__more-icon" />
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu class="zf-bc__menu">
+              <el-dropdown-item
+                v-for="(item, index) in collapsed"
+                :key="`${item.href}-${index}`"
+                class="zf-menu-option"
+                @click="clickBreadcrumb(item)"
+              >
+                <span class="zf-bc__menu-text" :title="item.name">{{ item.name }}</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+
+        <template v-else>
+          <a
+            :href="cell.item.href"
+            class="zf-bc__seg"
+            :class="{
+              'zf-bc__seg--current': cell.current,
+              'zf-bc__seg--pending': cell.current && pendingCurrent,
+            }"
+            :title="cell.item.name"
+            :aria-current="cell.current ? 'page' : undefined"
+            @click="onSegmentClick(cell.item, $event)"
+          >
+            <i-heroicons-home-solid v-if="cell.leading && leadingIcon" class="zf-bc__seg-icon" />
+            <span class="zf-bc__seg-text">{{ cell.item.name }}</span>
+            <FileOpeningSpinner v-if="cell.current && pendingCurrent" class="zf-bc__pending" />
+          </a>
+
+          <el-dropdown
+            v-if="siblingsEnabled"
+            class="zf-bc__sibling-dropdown"
+            :class="{ 'zf-bc__sibling-dropdown--open': openSiblingKey === cell.key }"
+            trigger="click"
+            placement="bottom-start"
+            popper-class="zf-bc__popper"
+            @visible-change="onSiblingMenuVisible($event, cell)"
+          >
+            <button
+              type="button"
+              class="zf-bc__caret"
+              aria-haspopup="menu"
+              :aria-label="`切换与「${cell.item.name}」同级的目录`"
+              :title="`切换与「${cell.item.name}」同级的目录`"
+              @click.stop
+            >
+              <i-heroicons-chevron-down-solid class="zf-bc__caret-icon" />
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu class="zf-bc__menu">
+                <el-dropdown-item
+                  v-if="siblingState(cell.key).loading"
+                  class="zf-menu-option"
+                  disabled
+                >
+                  <i-heroicons-arrow-path class="h-3.5 w-3.5 animate-spin text-placeholder" />
+                  <span class="text-sm text-placeholder">正在加载同级目录</span>
+                </el-dropdown-item>
+                <el-dropdown-item
+                  v-else-if="siblingState(cell.key).error"
+                  class="zf-menu-option"
+                  disabled
+                >
+                  <i-heroicons-exclamation-circle class="h-3.5 w-3.5 text-placeholder" />
+                  <span class="text-sm text-placeholder">{{ siblingState(cell.key).error }}</span>
+                </el-dropdown-item>
+                <ZEmptyState
+                  v-else-if="siblingState(cell.key).loaded && !siblingState(cell.key).items.length"
+                  illustration="subfolder"
+                  label="暂无同级目录"
+                  compact
+                  class="zf-bc__menu-empty"
+                />
+                <template v-else>
+                  <el-dropdown-item
+                    v-for="(sibling, index) in siblingState(cell.key).items"
+                    :key="`${sibling.href}-${index}`"
+                    class="zf-menu-option"
+                    :disabled="isCurrentSibling(cell.item, sibling)"
+                    @click="clickSibling(cell.item, sibling)"
+                  >
+                    <i-heroicons-folder class="h-3.5 w-3.5 flex-none text-placeholder" />
+                    <span class="zf-bc__menu-text" :title="sibling.name">{{ sibling.name }}</span>
+                    <i-heroicons-check
+                      v-if="isCurrentSibling(cell.item, sibling)"
+                      class="h-3.5 w-3.5 flex-none text-zp"
+                    />
+                  </el-dropdown-item>
+                </template>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </template>
+      </li>
+
+      <li v-if="hasStatusSlot" class="zf-bc__cell zf-bc__cell--shrink">
+        <i-heroicons-chevron-right-solid v-if="cells.length" class="zf-bc__sep" />
+        <div class="min-w-0 text-sm"><slot name="breadcrumb-item" /></div>
       </li>
     </ol>
-    <a class="z-breadcrumbs__ellipsis invisible absolute" ref="hideBreadcrumbEllipsisEl">
-      ···
-    </a>
+    <div v-if="$slots.trailing" ref="trailingRef" class="zf-bc__trailing">
+      <slot name="trailing" />
+    </div>
   </nav>
 </template>
 
-<script setup>
-import { ChevronRightIcon } from '@heroicons/vue/24/solid'
+<script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
+import type { BreadcrumbItem } from '~/types/breadcrumb'
+import FileOpeningSpinner from '~/components/file/view/FileOpeningSpinner.vue'
 
-// 组件接收的参数
-let props = defineProps({
-  items: {
-    type: Array,
-    default: []
-  },
-  keepShowHeadSize: {
-    type: Number,
-    default: 1
+type BreadcrumbClickItem = Omit<BreadcrumbItem, 'disable'> & { disable: boolean }
+type LoadSiblings = (_item: BreadcrumbItem, _index: number) => Promise<BreadcrumbItem[] | null>
+type BreadcrumbSize = 'sm' | 'md' | 'lg'
+
+interface SiblingState {
+  loading: boolean
+  loaded: boolean
+  error: string
+  items: BreadcrumbItem[]
+}
+
+const props = withDefaults(
+  defineProps<{
+    items?: BreadcrumbItem[]
+    spacing?: number
+    size?: BreadcrumbSize
+    leadingIcon?: boolean
+    loadSiblings?: LoadSiblings
+    statusActive?: boolean
+    pendingCurrent?: boolean
+  }>(),
+  {
+    items: () => [],
+    spacing: undefined,
+    size: 'md',
+    leadingIcon: false,
+    loadSiblings: undefined,
+    statusActive: false,
+    pendingCurrent: false,
   }
+)
+
+const emit = defineEmits<{
+  'breadcrumb-click': [item: BreadcrumbClickItem]
+}>()
+
+const slots = useSlots()
+const toast = useToast()
+
+const clickBreadcrumb = (item: BreadcrumbItem) =>
+  emit('breadcrumb-click', { ...item, disable: Boolean(item.disable) })
+
+const rootStyle = computed(() => {
+  if (props.spacing === undefined) return undefined
+  const spacing = Number(props.spacing)
+  return { '--bc-gap': `${Number.isFinite(spacing) && spacing >= 0 ? spacing : 8}px` }
 })
 
-// 检测到 props.items 变化时，重新给 props.items 中的每个元素添加一个 index 属性
-watch(() => props.items, () => {
-  props.items.forEach((item, index) => {
-    item.index = index;
+const lastIndex = computed(() => props.items.length - 1)
+const hasStatusSlot = computed(() => props.statusActive && !!slots['breadcrumb-item'])
+const measurable = computed(() => !hasStatusSlot.value && props.items.length > 0)
+const siblingsEnabled = computed(() => typeof props.loadSiblings === 'function')
+
+const rootRef = ref<HTMLElement | null>(null)
+const ghostRef = ref<HTMLElement | null>(null)
+
+const trailingRef = ref<HTMLElement | null>(null)
+const trailingWidth = ref(0)
+
+useResizeObserver(trailingRef, ([entry]) => {
+  trailingWidth.value = entry.target.getBoundingClientRect().width
+})
+
+const itemWidths = ref<number[]>([])
+const moreWidth = ref(0)
+const containerWidth = ref(0)
+
+/** 隐藏容器测得的宽度为零，等 ResizeObserver 再测。 */
+const measure = () => {
+  const ghost = ghostRef.value
+  if (!ghost) return
+
+  const widths: number[] = []
+  ghost.querySelectorAll<HTMLElement>('[data-role="item"]').forEach((el) => {
+    widths.push(el.getBoundingClientRect().width)
   })
-}, { immediate: true })
+  if (!widths.length || widths.some((width) => width <= 0)) return
 
-// 组件回调的事件
-// 定义一个面包屑点击事件，允许外部调用
-const emit = defineEmits()
-const clickBreadcrumb = (item) => {
-  emit('breadcrumb-click', item)
+  itemWidths.value = widths
+  const moreEl = ghost.querySelector<HTMLElement>('[data-role="ellipsis"]')
+  moreWidth.value = moreEl ? moreEl.getBoundingClientRect().width : 0
 }
 
+const scheduleMeasure = async () => {
+  await nextTick()
+  measure()
+}
 
-// 面包屑元素和隐藏面包屑元素
-const parentEl = ref(null);
-const breadcrumbEl = ref(null);
-const hideBreadcrumbEl = ref(null);
-const hideBreadcrumbEllipsisEl = ref(null);
+const measured = computed(
+  () => itemWidths.value.length === props.items.length && containerWidth.value > 0
+)
 
-const itemsWidthArr = ref([]);
-const itemsWidthSum = ref(0);
-const parentWidth = ref(0);
+const visibleFrom = computed(() => {
+  const total = props.items.length
+  if (total <= 1 || !measured.value) return 1
 
-// 页面宽度变化时，重新计算面包屑
-useResizeObserver(parentEl, (entries) => {
-  resizeFunction(entries);
+  const widths = itemWidths.value
+  const sum = widths.reduce((acc, width) => acc + width, 0)
+  const availableWidth = containerWidth.value - (trailingRef.value ? trailingWidth.value : 0)
+  if (sum <= availableWidth) return 1
+
+  let used = widths[0] + moreWidth.value
+  let from = total
+  for (let i = total - 1; i >= 1; i--) {
+    if (used + widths[i] > availableWidth) break
+    used += widths[i]
+    from = i
+  }
+  return from
 })
 
-// 面包屑元素宽度变化时，重新计算面包屑
-useMutationObserver(hideBreadcrumbEl, (entries) => {
-  resizeFunction(entries);
-}, {
-  childList: true,
+const collapsed = computed(() =>
+  visibleFrom.value <= 1 ? [] : props.items.slice(1, visibleFrom.value)
+)
+
+interface Cell {
+  key: string
+  index: number
+  kind: 'item' | 'more'
+  item: BreadcrumbItem
+  sep: boolean
+  leading: boolean
+  current: boolean
+  shrink: boolean
+}
+
+const EMPTY_ITEM: BreadcrumbItem = { name: '', href: '' }
+
+const buildCell = (item: BreadcrumbItem, index: number): Cell => ({
+  key: `item-${index}`,
+  index,
+  kind: 'item',
+  item,
+  sep: index > 0,
+  leading: index === 0,
+  current: index === lastIndex.value,
+  shrink: index === lastIndex.value,
 })
 
-const resizeFunction = (entries) => {
-  const target = entries[0].target;
+const cells = computed<Cell[]>(() => {
+  const total = props.items.length
+  if (!total) return []
+  if (hasStatusSlot.value) return [buildCell(props.items[0], 0)]
 
-  let children;
-  if (target.className.includes('z-breadcrumbs-root')) {
-    children = target.children[1].children;
-    parentWidth.value = getElementWidth(target);
-  } else if (target.className.includes('z-breadcrumbs')) {
-    children = target.children;
-    parentWidth.value = getElementWidth(target.parentElement);
-  } else {
-    return;
+  const list: Cell[] = [buildCell(props.items[0], 0)]
+  if (collapsed.value.length) {
+    list.push({
+      key: 'more',
+      index: -1,
+      kind: 'more',
+      item: EMPTY_ITEM,
+      sep: true,
+      leading: false,
+      current: false,
+      shrink: false,
+    })
   }
-
-  // 如果没有子元素，直接返回, 说明面包屑没有数据或还未渲染完成
-  if (children.length === 0) {
-    return;
+  for (let i = visibleFrom.value; i < total; i++) {
+    list.push(buildCell(props.items[i], i))
   }
+  return list
+})
 
-  // 获取每个元素的宽度, 并赋值给面包屑数据
-  itemsWidthSum.value = 0;
-  for (let i = 0; i < children.length; i++) {
-    let element = children[i];
-    itemsWidthArr.value[i] = getElementWidth(element);
-    itemsWidthSum.value += itemsWidthArr.value[i];
-  }
+const isModifiedClick = (event: MouseEvent) =>
+  event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1
 
-  // 计算面包屑折叠数据
-  computeFoldBreadcrumb();
+const onSegmentClick = (item: BreadcrumbItem, event: MouseEvent) => {
+  if (isModifiedClick(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  clickBreadcrumb(item)
 }
 
-// 面包屑折叠和显示的数据列表
-const foldBreadcrumb = ref({
-  head: [],
-  fold: [],
-  show: []
-});
-
-// 根据面包屑数据计算面包屑折叠数据
-const computeFoldBreadcrumb = () => {
-  console.log('[z-breadcrumb] 开始计算面包屑折叠数据');
-  let items = props.items.slice(0);
-
-  let head = [];
-  let fold = [];
-  let show = items.slice(0);
-
-  // 如果需要保留第一个面包屑，就把第一个面包屑放到面包屑头部，然后从面包屑数据中删除第一个面包屑
-  if (props.keepShowHeadSize > 0) {
-    head = items.slice(0, props.keepShowHeadSize);
-    items = items.slice(props.keepShowHeadSize);
-    show = items.slice(0);
-  }
-
-  let baseWidth = 0;
-
-  // 如果所有元素总宽度大于父元素宽度，就需要折叠面包屑，基础宽度需要加上面包屑块的宽度
-  let overflow = itemsWidthSum.value > parentWidth.value;
-  if (overflow) {
-    // 获取面包屑折叠块的宽度
-    let ellipsisWidth = getElementWidth(hideBreadcrumbEllipsisEl.value);
-    baseWidth += ellipsisWidth;
-    console.log(`[z-breadcrumb] 所有面包屑元素宽度和大于父元素宽度，增加基础宽度：${ellipsisWidth}, 总基础宽度：${baseWidth}`);
-  }
-
-  // 如果需要保留第前 N 个面包屑，基础宽度就需要加上前 N 个面包屑的宽度
-  if (props.keepShowHeadSize > 0) {
-    for (let i = 0; i < props.keepShowHeadSize; i++) {
-      baseWidth += itemsWidthArr.value[i];
-      console.log(`[z-breadcrumb] 需要保留第 ${i + 1} 个面包屑，增加基础宽度: ${itemsWidthArr.value[i]}, 总基础宽度 ${baseWidth}`);
-    }
-    if (overflow) {
-      baseWidth += (12 + 20);
-      console.log(`[z-breadcrumb] 所有面包屑元素宽度和大于父元素宽度，增加与前 ${props.keepShowHeadSize} 个保留的面包屑之间的基础宽度：${12 + 20}, 总基础宽度：${baseWidth}`);
-    }
-  }
-  let showWidthSum = baseWidth;
-  // 从后往前遍历，计算出满足页面宽度的面包屑，直到不满足页面宽度，就把剩余的面包屑折叠
-  for (let i = items.length - 1; i >= 0; i--) {
-    let item = items[i];
-    let itemWidth = itemsWidthArr.value[i + head.length];
-    showWidthSum += itemWidth;
-    if (showWidthSum > parentWidth.value) {
-      showWidthSum -= itemWidth;
-      show = items.slice(i + 1);
-      fold = items.slice(0, i + 1);
-      console.log(`[z-breadcrumb] 当前面包屑 ${item.name} 元素宽度：${itemWidth}, 显示总宽度 ${showWidthSum + itemWidth} 已超出父元素宽度：${parentWidth.value}, 将折叠面包屑：${fold.map(item => (item.name + '(' + itemWidth + ')'))}, 折叠后总宽度为:  ${showWidthSum}`);
-      break;
-    } else {
-      console.log(`[z-breadcrumb] 当前面包屑 ${item.name} 元素宽度：${itemWidth}, 父元素宽度：${parentWidth.value}, 显示总宽度: ${showWidthSum}, 无需折叠`);
-    }
-  }
-
-  foldBreadcrumb.value = { head, fold, show };
+const siblingStates = reactive<Record<string, SiblingState>>({})
+const openSiblingKey = ref<string | null>(null)
+const EMPTY_SIBLING_STATE: Readonly<SiblingState> = {
+  loading: false,
+  loaded: false,
+  error: '',
+  items: [],
 }
 
+const siblingState = (key: string): Readonly<SiblingState> =>
+  siblingStates[key] ?? EMPTY_SIBLING_STATE
 
-// 获取元素的实际宽度，包括 margin-left 和 margin-right 值
-const getElementWidth = (element) => {
-  let boundingClientRect = element.getBoundingClientRect();
-  return boundingClientRect.width + parseFloat(getComputedStyle(element).marginLeft) + parseFloat(getComputedStyle(element).marginRight);
+const ensureSiblingState = (key: string): SiblingState => {
+  if (!siblingStates[key]) {
+    siblingStates[key] = { loading: false, loaded: false, error: '', items: [] }
+  }
+  return siblingStates[key]
 }
 
-const debugFn = () => {
-  console.log('foldBreadcrumb', foldBreadcrumb.value);
+const resetSiblingStates = () => {
+  openSiblingKey.value = null
+  Object.keys(siblingStates).forEach((key) => delete siblingStates[key])
 }
+
+const onSiblingMenuVisible = async (visible: boolean, cell: Cell) => {
+  if (!visible) {
+    if (openSiblingKey.value === cell.key) openSiblingKey.value = null
+    return
+  }
+
+  openSiblingKey.value = cell.key
+  if (!props.loadSiblings) return
+
+  const state = ensureSiblingState(cell.key)
+  if (state.loading || state.loaded) return
+
+  state.loading = true
+  state.error = ''
+  try {
+    const items = await props.loadSiblings(cell.item, cell.index)
+    if (items === null) return
+    state.items = items
+    state.loaded = true
+  } catch (error) {
+    console.error('[面包屑] 加载同级目录失败', {
+      item: cell.item,
+      error,
+    })
+    state.error = '同级目录加载失败，请关闭后重试'
+    toast.error('同级目录加载失败')
+  } finally {
+    state.loading = false
+  }
+}
+
+const isCurrentSibling = (item: BreadcrumbItem, sibling: BreadcrumbItem) =>
+  sibling.disable === true || sibling.href === item.href
+
+const clickSibling = (item: BreadcrumbItem, sibling: BreadcrumbItem) => {
+  if (isCurrentSibling(item, sibling)) return
+  clickBreadcrumb(sibling)
+}
+
+useResizeObserver(rootRef, (entries) => {
+  const width = entries[0]?.contentRect.width ?? 0
+  containerWidth.value = width
+  if (width > 0 && itemWidths.value.length !== props.items.length) scheduleMeasure()
+})
+
+watch(
+  () => [props.items, props.spacing, props.size, props.leadingIcon],
+  () => {
+    itemWidths.value = []
+    resetSiblingStates()
+    scheduleMeasure()
+  }
+)
+
+watch(() => props.loadSiblings, resetSiblingStates)
+
+onMounted(() => {
+  scheduleMeasure()
+  document.fonts?.ready.then(() => measure())
+})
 </script>
 
 <style scoped lang="scss">
-.z-breadcrumbs {
-  @apply flex flex-wrap overflow-hidden items-center space-x-3;
+.zf-bc {
+  @apply relative flex w-full min-w-0 items-center;
 
-  .z-breadcrumbs__item {
-    @apply flex items-center;
-  }
-  .z-breadcrumbs__icon {
-    @apply flex-shrink-0 h-3 font-bold w-3 text-gray-500;
-  }
-  .z-breadcrumbs__text {
-    @apply ml-3 text-[13px] font-semibold text-gray-600 hover:text-gray-700;
+  --bc-gap: 8px;
+  --bc-font: 13px;
+  --bc-icon: 12px;
+  --bc-pad-x: 5px;
+  --bc-h: 26px;
+  --bc-hover-spread: 2px;
+}
 
-    &.disable {
-      @apply text-gray-400 pointer-events-none;
-    }
+.zf-bc--sm {
+  --bc-gap: 5px;
+  --bc-font: 12px;
+  --bc-icon: 10px;
+  --bc-pad-x: 3px;
+  --bc-h: 22px;
+  --bc-hover-spread: 1px;
+}
+
+.zf-bc--md {
+  --bc-gap: 7px;
+}
+
+.zf-bc--lg {
+  --bc-gap: 9px;
+  --bc-font: 14px;
+  --bc-icon: 14px;
+  --bc-pad-x: 7px;
+  --bc-h: 30px;
+}
+
+.zf-bc__row {
+  @apply flex min-w-0 items-center;
+  margin-left: calc(var(--bc-pad-x) * -1);
+}
+
+.zf-bc__trailing {
+  @apply flex max-w-[50%] shrink-0 items-center;
+}
+
+.zf-bc__ghost {
+  @apply pointer-events-none invisible absolute left-0 top-0 w-full overflow-hidden;
+}
+
+.zf-bc__cell {
+  @apply relative flex flex-none items-center;
+}
+
+.zf-bc__cell--shrink {
+  @apply min-w-0 shrink;
+}
+
+.zf-bc__sep {
+  @apply flex-none text-placeholder transition-opacity;
+  width: var(--bc-icon);
+  height: var(--bc-icon);
+  margin-inline: var(--bc-gap);
+  opacity: 0.55;
+}
+
+.zf-bc__seg {
+  @apply flex min-w-0 cursor-pointer items-center gap-1 rounded-full font-medium text-secondary no-underline transition-[color,background-color,box-shadow];
+  height: var(--bc-h);
+  padding-inline: var(--bc-pad-x);
+  font-size: var(--bc-font);
+  line-height: 1;
+  white-space: nowrap;
+
+  &:hover {
+    @apply bg-zf-hover text-primary;
+    box-shadow: 0 0 0 var(--bc-hover-spread) var(--zf-hover-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--zfile-primary-rgb));
+    outline-offset: 1px;
   }
 }
 
-.z-breadcrumbs__ellipsis {
-  @apply ml-3 text-sm font-black text-gray-700 hover:text-gray-900;
+.zf-bc__seg--current {
+  @apply font-semibold text-primary;
+}
+
+.zf-bc__seg--pending {
+  @apply font-normal text-secondary;
+}
+
+.zf-bc__pending {
+  @apply flex-none;
+  width: var(--bc-icon);
+  height: var(--bc-icon);
+}
+
+.zf-bc__seg-text {
+  @apply overflow-hidden text-ellipsis;
+}
+
+.zf-bc__seg-icon {
+  @apply flex-none;
+  width: calc(var(--bc-icon) + 2px);
+  height: calc(var(--bc-icon) + 2px);
+}
+
+.zf-bc__seg--more {
+  @apply text-placeholder;
+  padding-inline: calc(var(--bc-pad-x) - 1px);
+}
+
+.zf-bc__more-icon {
+  width: calc(var(--bc-icon) + 4px);
+  height: calc(var(--bc-icon) + 4px);
+}
+
+.zf-bc__sibling-dropdown {
+  @apply absolute z-10 flex items-center justify-center opacity-0 transition-opacity;
+  right: calc(0px - var(--bc-gap) - var(--bc-icon) - 3px);
+  width: calc(var(--bc-icon) + 6px);
+  height: var(--bc-h);
+
+  &::before {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    width: var(--bc-gap);
+    height: 100%;
+    content: '';
+  }
+
+  &:hover,
+  &:has(.zf-bc__caret:focus-visible),
+  &.zf-bc__sibling-dropdown--open {
+    opacity: 1;
+  }
+}
+
+.zf-bc__caret {
+  @apply flex h-full w-full cursor-pointer items-center justify-center rounded-zf-sm text-placeholder;
+
+  &:hover,
+  &:focus-visible {
+    @apply text-primary outline-none;
+  }
+}
+
+.zf-bc__caret-icon {
+  width: calc(var(--bc-icon) - 2px);
+  height: calc(var(--bc-icon) - 2px);
+}
+
+.zf-bc--siblings {
+  padding-right: calc(var(--bc-gap) + var(--bc-icon) + 3px);
+
+  &:has(.zf-bc__trailing:not(:empty)) {
+    padding-right: 0;
+
+    .zf-bc__trailing {
+      padding-inline-start: calc(var(--bc-gap) + var(--bc-icon) + 3px);
+    }
+
+    .zf-bc__cell--sibling:last-child .zf-bc__sibling-dropdown {
+      opacity: 0.65;
+    }
+  }
+
+  .zf-bc__cell--sibling:hover .zf-bc__sibling-dropdown {
+    opacity: 0.6;
+  }
+
+  .zf-bc__cell--sibling:hover + .zf-bc__cell .zf-bc__sep,
+  .zf-bc__cell--sibling:has(.zf-bc__caret:focus-visible) + .zf-bc__cell .zf-bc__sep,
+  .zf-bc__cell--sibling-open + .zf-bc__cell .zf-bc__sep {
+    opacity: 0;
+  }
+}
+
+@media (hover: none) {
+  .zf-bc--siblings {
+    .zf-bc__sibling-dropdown {
+      opacity: 0.65;
+    }
+
+    .zf-bc__cell--sibling + .zf-bc__cell .zf-bc__sep {
+      opacity: 0;
+    }
+  }
+}
+</style>
+
+<style>
+.zf-bc__menu {
+  @apply p-1.5;
+  max-height: 264px;
+  overflow-y: auto;
+}
+
+.el-dropdown-menu.zf-bc__menu .zf-bc__menu-empty {
+  @apply px-6 py-4;
+}
+
+.zf-bc__menu-text {
+  @apply block max-w-72 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium text-regular;
 }
 </style>

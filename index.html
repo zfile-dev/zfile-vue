@@ -1,25 +1,509 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-
-<head>
+  <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="referrer" content="same-origin" >
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <meta name="theme-color" content="#409eff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ZFile" />
+    <meta name="referrer" content="same-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vite App</title>
+    <!-- Critical first-paint fallback before bundled CSS variables are available. -->
+    <style>
+      html,
+      body,
+      #app {
+        background-color: #ffffff;
+      }
+
+      html.dark,
+      html.dark body,
+      html.dark #app {
+        background-color: #141414;
+        color-scheme: dark;
+      }
+
+      :root {
+        --zbs-surface: #ffffff;
+        --zbs-page: #f2f3f5;
+        --zbs-line: #e4e7ed;
+        --zbs-row: #ebeef5;
+        --zbs-head: #f2f3f5;
+        --zbs-sk: #f0f2f5;
+        --zbs-sk-to: #e6e8eb;
+        --zbs-cb: #dcdfe6;
+        --zbs-ann: rgba(64, 158, 255, 0.05);
+        --zbs-ann-line: rgba(64, 158, 255, 0.2);
+      }
+
+      html.dark {
+        --zbs-surface: #141414;
+        --zbs-page: #0a0a0a;
+        --zbs-line: #414243;
+        --zbs-row: #363637;
+        --zbs-head: #0a0a0a;
+        --zbs-sk: #303030;
+        --zbs-sk-to: #424243;
+        --zbs-cb: #4c4d4f;
+        --zbs-ann: rgba(37, 99, 235, 0.05);
+        --zbs-ann-line: rgba(37, 99, 235, 0.2);
+      }
+
+      #zf-boot-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 2999;
+        overflow: hidden;
+        pointer-events: none;
+        background: var(--zbs-surface);
+        transition: opacity 160ms ease-out;
+      }
+
+      #zf-boot-shell.is-leaving {
+        opacity: 0;
+      }
+
+      #zf-boot-shell * {
+        position: absolute;
+        box-sizing: border-box;
+      }
+
+      #zf-boot-shell .zbs-s {
+        background: linear-gradient(
+          90deg,
+          var(--zbs-sk) 25%,
+          var(--zbs-sk-to) 37%,
+          var(--zbs-sk) 63%
+        );
+        background-size: 400% 100%;
+        animation: zbs-skeleton 1.4s ease infinite;
+      }
+
+      #zf-boot-shell .zbs-b {
+        border: 1px solid var(--zbs-line);
+      }
+
+      #zf-boot-shell .zbs-i {
+        object-fit: contain;
+      }
+
+      #zf-boot-shell .zbs-band {
+        left: 0;
+        right: 0;
+      }
+
+      #zf-boot-shell .zbs-line {
+        height: 1px;
+        background: var(--zbs-line);
+      }
+
+      #zf-boot-shell .zbs-row {
+        height: 1px;
+        background: var(--zbs-row);
+      }
+
+      #zf-boot-shell .zbs-cb {
+        border: 1px solid var(--zbs-cb);
+        border-radius: 2px;
+      }
+
+      #zf-boot-shell .zbs-card {
+        border: 1px solid var(--zbs-line);
+        background: var(--zbs-surface);
+      }
+
+      @keyframes zbs-skeleton {
+        from {
+          background-position: 100% 50%;
+        }
+        to {
+          background-position: 0 50%;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #zf-boot-shell .zbs-s {
+          animation: none;
+        }
+      }
+    </style>
     <script>
-        (function () {
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-            const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
-            if (setting === 'dark' || (prefersDark && setting !== 'light'))
-                document.documentElement.classList.toggle('dark', true)
-        })()
+      ;(function () {
+        const prefersDark =
+          window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
+        const root = document.documentElement
+        if (setting === 'dark' || (prefersDark && setting !== 'light')) root.classList.add('dark')
+
+        const themeColor = document.querySelector('meta[name="theme-color"]')
+        const lightColor = themeColor.content
+        const syncThemeColor = () => {
+          themeColor.content = root.classList.contains('dark') ? '#1f1f1f' : lightColor
+        }
+        syncThemeColor()
+        new MutationObserver(syncThemeColor).observe(root, { attributeFilter: ['class'] })
+      })()
     </script>
-</head>
+  </head>
 
-<body>
+  <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-</body>
+    <script>
+      ;(function () {
+        try {
+          const store = JSON.parse(localStorage.getItem('zfile-boot-shell') || 'null')
+          const vw = window.innerWidth
+          const vh = window.innerHeight
+          const mobile = vw < 768
+          const shell = store && store[mobile ? 'mobile' : 'pc']
+          if (!shell || shell.v !== 4) return
+          const segments = location.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+          if (!segments.length || shell.keys.indexOf(segments[0]) < 0) return
 
+          const setting = JSON.parse(
+            localStorage.getItem(
+              mobile ? 'zfile-setting-cache-mobile' : 'zfile-setting-cache-pc'
+            ) || '{}'
+          )
+          const gallerySetting = setting.gallery || {}
+          const galleryMemory = JSON.parse(
+            localStorage.getItem('zfile-gallery-directory-memory') || '[]'
+          )
+          const directoryKey = segments[0] + ':/' + segments.slice(1).join('/')
+          const view =
+            galleryMemory.indexOf(directoryKey) >= 0
+              ? 'gallery'
+              : setting.view && setting.view.type === 'card'
+                ? 'card'
+                : 'table'
+
+          const html = []
+          const rect = (className, x, y, w, h, extra) => {
+            html.push(
+              '<div class="' +
+                className +
+                '" style="left:' +
+                x +
+                'px;top:' +
+                y +
+                'px;width:' +
+                w +
+                'px;height:' +
+                h +
+                'px;' +
+                (extra || '') +
+                '"></div>'
+            )
+          }
+          const band = (className, y, h, extra) => {
+            html.push(
+              '<div class="zbs-band ' +
+                className +
+                '" style="top:' +
+                y +
+                'px;height:' +
+                h +
+                'px;' +
+                (extra || '') +
+                '"></div>'
+            )
+          }
+          const region = (left, top, width, height) => {
+            html.push(
+              '<div style="overflow:hidden;left:' +
+                left +
+                'px;top:' +
+                top +
+                'px;width:' +
+                width +
+                'px;height:' +
+                height +
+                'px">'
+            )
+          }
+          const widthChanged = Math.abs(vw - shell.vw) > 160
+          const themeChanged = shell.dark !== document.documentElement.classList.contains('dark')
+          const block = (item, top) => {
+            if (item.a === 'c' && widthChanged) return
+            const position =
+              item.a === 'l'
+                ? 'left:' + item.x + 'px'
+                : item.a === 'r'
+                  ? 'right:' + item.x + 'px'
+                  : 'left:calc(50% + ' + (item.x - item.w / 2) + 'px)'
+            const style =
+              position +
+              ';top:' +
+              (top + item.y) +
+              'px;width:' +
+              item.w +
+              'px;height:' +
+              item.h +
+              'px;border-radius:' +
+              item.r +
+              'px'
+            if (item.k === 'i' && !themeChanged) {
+              html.push(
+                '<img class="zbs-i" alt="" src="' +
+                  String(item.src).replace(/"/g, '&quot;') +
+                  '" style="' +
+                  style +
+                  '">'
+              )
+            } else {
+              const kind = item.k === 'i' ? 's' : item.k
+              html.push('<div class="zbs-' + kind + '" style="' + style + '"></div>')
+            }
+          }
+
+          let laneWidth = vw
+          let laneLeft = 0
+          if (shell.layout === 'center') {
+            laneWidth = mobile ? vw * 0.875 : Math.min(vw * 0.8, 1152)
+            laneLeft = (vw - laneWidth) / 2
+          } else if (shell.layout === 'card') {
+            laneWidth = Math.min((vw * 11) / 12, 1280)
+            laneLeft = (vw - laneWidth) / 2
+          }
+          const contentBottom = vh - shell.footer
+
+          if (shell.layout === 'card') {
+            band('', shell.header, vh - shell.header, 'background:var(--zbs-page)')
+            rect(
+              'zbs-card',
+              laneLeft,
+              shell.summary[0],
+              laneWidth,
+              view === 'card'
+                ? contentBottom - shell.summary[0] + 12
+                : contentBottom - shell.summary[0] - (mobile ? 16 : 24),
+              'border-radius:12px'
+            )
+          }
+          if (shell.context) {
+            band('zbs-line', shell.context[0], 1)
+            band('zbs-line', shell.context[0] + shell.context[1] - 1, 1)
+          }
+          if (shell.announcement) {
+            const announcement = shell.announcement
+            rect(
+              'zbs-announcement',
+              laneLeft + announcement.inset,
+              announcement.top,
+              laneWidth - announcement.inset * 2,
+              announcement.height,
+              'background:var(--zbs-ann);border:1px solid var(--zbs-ann-line);' +
+                'border-radius:' +
+                announcement.radius +
+                'px;' +
+                (shell.layout === 'full' ? 'border-width:0 0 1px;' : '')
+            )
+          }
+          shell.blocks.forEach((item) => block(item, 0))
+
+          const border = shell.layout === 'card' ? 1 : 0
+          const treeWidth = shell.tree
+            ? vw === shell.vw
+              ? shell.tree.width
+              : Math.min(288, Math.max(228, vw * 0.2))
+            : 0
+          const workspaceBottom =
+            contentBottom -
+            (shell.layout === 'card' && view !== 'card' ? (mobile ? 16 : 24) + border : 0)
+          if (shell.tree) {
+            const height = workspaceBottom - shell.tree.top
+            region(laneLeft + border, shell.tree.top, treeWidth, height)
+            shell.tree.blocks.forEach((item) => block(item, 0))
+            rect('zbs-line', treeWidth - 1, 0, 1, height)
+            html.push('</div>')
+          }
+          const mainWidth = laneWidth - treeWidth - border * 2
+          const mainHeight = workspaceBottom - shell.summary[0]
+          const listTop = shell.summary[1]
+          region(laneLeft + border + treeWidth, shell.summary[0], mainWidth, mainHeight)
+          if (view === 'gallery' && shell.layout !== 'center') {
+            band('', listTop, mainHeight - listTop, 'background:var(--zbs-page)')
+          }
+          shell.summaryBlocks.forEach((item) => block(item, 0))
+          const statsTop = (shell.summary[1] - 14) / 2
+          for (let index = 0; index < 3; index++) {
+            rect('zbs-s', shell.gutter + index * 68, statsTop, 56, 14, 'border-radius:4px')
+          }
+
+          if (view === 'table') {
+            const table = shell.table || {
+              head: 41,
+              row: 46,
+              cb: shell.gutter,
+              name: shell.gutter + 40,
+              time: mobile ? null : 160,
+              timeW: 170,
+              size: mobile ? null : 24,
+              sizeW: 110,
+            }
+            band('', listTop, table.head, 'background:var(--zbs-head)')
+            if (shell.tableBlocks && shell.tableBlocks.length) {
+              shell.tableBlocks.forEach((item) => block(item, listTop))
+            }
+            const nameWidths = [46, 30, 58, 38, 64, 42, 34, 52, 60, 36, 48, 40]
+            const nameRight = table.time !== null ? mainWidth - table.time - 24 : mainWidth - 24
+            const nameWidth = nameRight - (table.name + 32)
+            let y = listTop + table.head
+            for (let index = 0; y < mainHeight; index++, y += table.row) {
+              const middle = y + table.row / 2
+              rect('zbs-cb', table.cb, middle - 7, 14, 14)
+              rect('zbs-s', table.name, middle - 10, 20, 20, 'border-radius:6px')
+              rect(
+                'zbs-s',
+                table.name + 32,
+                middle - 6.5,
+                Math.round((nameWidth * nameWidths[index % nameWidths.length]) / 100),
+                13,
+                'border-radius:4px'
+              )
+              if (table.time !== null) {
+                rect(
+                  'zbs-s',
+                  mainWidth - table.time,
+                  middle - 8.5,
+                  Math.min(128, (table.timeW - 24) * 0.8),
+                  13,
+                  'border-radius:4px'
+                )
+              }
+              if (table.size !== null) {
+                const sizeInner = table.sizeW - 12 - table.size
+                const sizeWidth = Math.round((sizeInner * (36 + ((index * 13) % 28))) / 100)
+                rect(
+                  'zbs-s',
+                  mainWidth - table.size - sizeWidth,
+                  middle - 8,
+                  sizeWidth,
+                  13,
+                  'border-radius:4px'
+                )
+              }
+              rect('zbs-row', 0, y + table.row - 1, mainWidth, 1)
+            }
+          } else if (view === 'card') {
+            const metrics = {
+              small: { min: 100, gap: 12, h: 102, pt: 12, icon: 40, info: 48, r: 12 },
+              large: { min: 180, gap: 24, h: 194, pt: 32, icon: 96, info: 64, r: 16 },
+            }[shell.tableSize] || { min: 140, gap: 16, h: 142, pt: 20, icon: 64, info: 56, r: 16 }
+            const innerLeft = shell.cardInsets[0]
+            const innerWidth = mainWidth - shell.cardInsets[0] - shell.cardInsets[1]
+            const columns = Math.max(
+              1,
+              Math.floor((innerWidth + metrics.gap) / (metrics.min + metrics.gap))
+            )
+            const cardWidth = (innerWidth - metrics.gap * (columns - 1)) / columns
+            let index = 0
+            for (let y = listTop + 8; y < mainHeight; y += metrics.h + metrics.gap) {
+              for (let column = 0; column < columns; column++, index++) {
+                const x = innerLeft + column * (cardWidth + metrics.gap)
+                rect(
+                  'zbs-card',
+                  x,
+                  y,
+                  cardWidth,
+                  metrics.h,
+                  'border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0 / 5%)'
+                )
+                const iconTop =
+                  y +
+                  1 +
+                  metrics.pt +
+                  (metrics.h - 2 - metrics.pt - metrics.info - metrics.icon) / 2
+                rect(
+                  'zbs-s',
+                  x + (cardWidth - metrics.icon) / 2,
+                  iconTop,
+                  metrics.icon,
+                  metrics.icon,
+                  'border-radius:' + metrics.r + 'px'
+                )
+                const textWidth = ((cardWidth - 24) * (48 + ((index * 17) % 32))) / 100
+                rect(
+                  'zbs-s',
+                  x + (cardWidth - textWidth) / 2,
+                  y + metrics.h - 1 - metrics.info + 4,
+                  textWidth,
+                  13,
+                  'border-radius:4px'
+                )
+              }
+            }
+          } else {
+            const columns = Math.max(1, Number(gallerySetting.column) || 3)
+            const gap = Number(gallerySetting.columnSpacing)
+            const columnGap = Number.isNaN(gap) ? 16 : gap
+            const rowGap = Number(gallerySetting.rowSpacing) || 0
+            const frame = Number(gallerySetting.frameWidth) || 0
+            const padding = Math.max(Number(gallerySetting.contentPadding) || 0, 16)
+            const rounded = gallerySetting.roundedBorder !== false
+            const gridRatio = { square: 1, landscape: 4 / 3, portrait: 3 / 4 }[
+              gallerySetting.gridRatio
+            ]
+            const masonry = [3 / 2, 2 / 3, 4 / 3, 3 / 2, 1, 3 / 4]
+            const columnWidth = (mainWidth - padding * 2 - columnGap * (columns - 1)) / columns
+            for (let column = 0; column < columns; column++) {
+              let y = listTop + padding
+              for (let item = 0; item < 3 && y < mainHeight; item++) {
+                const ratio =
+                  gallerySetting.layout === 'grid'
+                    ? gridRatio || 4 / 3
+                    : gallerySetting.layout === 'rows'
+                      ? 3 / 2
+                      : masonry[(column * 2 + item) % masonry.length]
+                const mediaWidth = columnWidth - 2 - frame * 2
+                const height = mediaWidth / ratio + frame * 2 + 2
+                const x = padding + column * (columnWidth + columnGap)
+                rect(
+                  'zbs-card',
+                  x,
+                  y,
+                  columnWidth,
+                  height,
+                  'border-radius:' + (rounded ? 12 : 0) + 'px'
+                )
+                rect(
+                  'zbs-s',
+                  x + 1 + frame,
+                  y + 1 + frame,
+                  mediaWidth,
+                  mediaWidth / ratio,
+                  'border-radius:' + (rounded ? 8 : 0) + 'px'
+                )
+                y += height + rowGap
+              }
+            }
+          }
+
+          html.push('</div>')
+
+          if (shell.footer) {
+            band('', contentBottom, shell.footer, 'background:var(--zbs-surface)')
+            band('zbs-line', contentBottom, 1)
+            shell.footerBlocks.forEach((item) => block(item, contentBottom))
+          }
+
+          const element = document.createElement('div')
+          element.id = 'zf-boot-shell'
+          element.setAttribute('aria-hidden', 'true')
+          element.innerHTML = html.join('')
+          document.body.appendChild(element)
+          window.setTimeout(() => element.remove(), 15000)
+        } catch (error) {
+          document.getElementById('zf-boot-shell')?.remove()
+        }
+      })()
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

@@ -1,0 +1,42 @@
+.zf-file-card.zf-file-list--light {
+  animation: zfile-file-list-fade var(--zfile-file-list-duration, 140ms) cubic-bezier(0.2, 0, 0, 1)
+    both;
+}
+
+.el-table.zf-file-list--light .el-table__body-wrapper {
+  animation: zfile-file-list-fade var(--zfile-file-list-duration, 140ms) cubic-bezier(0.2, 0, 0, 1)
+    both;
+}
+
+.el-table.zf-file-list--stagger .el-table__body tr,
+.zf-file-card.zf-file-list--stagger > .zf-file-card__item {
+  animation: zfile-file-list-fade 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: 168ms;
+}
+
+@for $index from 1 through 12 {
+  .el-table.zf-file-list--stagger .el-table__body tr:nth-child(#{$index}),
+  .zf-file-card.zf-file-list--stagger > .zf-file-card__item:nth-child(#{$index}) {
+    animation-delay: ($index - 1) * 14ms;
+  }
+}
+
+@keyframes zfile-file-list-fade {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 768px), (prefers-reduced-motion: reduce) {
+  .zf-file-card.zf-file-list--light,
+  .el-table.zf-file-list--light .el-table__body-wrapper,
+  .el-table.zf-file-list--stagger .el-table__body tr,
+  .zf-file-card.zf-file-list--stagger > .zf-file-card__item {
+    animation: none !important;
+  }
+}

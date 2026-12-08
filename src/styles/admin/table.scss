@@ -1,0 +1,228 @@
+// :where() 使页面样式能覆盖默认规则，文件列表另行控制行密度。
+.el-table:where(:not(#ListTable)) {
+  --el-table-border-color: var(--el-border-color-extra-light);
+  --el-table-header-text-color: var(--el-text-color-secondary);
+  --el-table-row-hover-bg-color: var(--zf-tile-bg);
+
+  th.el-table__cell {
+    font-size: 12px;
+    font-weight: 500;
+    border-bottom-color: var(--el-border-color-light);
+  }
+}
+
+.el-table--default:where(:not(#ListTable)) .el-table__cell {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+// 不能用 transparent：fixed 列靠不透明底色遮挡横向滚动内容。
+.zf-admin-layout .el-table:where(:not(#ListTable)) {
+  --el-table-bg-color: rgb(var(--zf-surface-rgb));
+  --el-table-tr-bg-color: rgb(var(--zf-surface-rgb));
+  --el-table-header-bg-color: rgb(var(--zf-surface-rgb));
+}
+
+.el-table--border:where(:not(#ListTable)) {
+  &::before,
+  &::after,
+  .el-table__inner-wrapper::after,
+  .el-table__border-left-patch,
+  .el-table__border-bottom-patch,
+  .el-table__border-right-patch {
+    display: none;
+  }
+
+  .el-table__cell,
+  th.el-table__cell {
+    border-right: none;
+  }
+}
+
+.zf-admin-table-page__frame {
+  @apply overflow-hidden rounded-zf-lg border border-zf-edge shadow-zf-frame;
+}
+
+.zf-admin-table-page__frame .el-table:where(:not(#ListTable)) {
+  --el-table-header-bg-color: var(--zf-tile-bg);
+}
+
+.zf-admin-table-page__frame .zf-admin-table-skeleton__head {
+  @apply bg-zf-tile;
+}
+
+.zf-admin-table-page__frame:not(.zf-admin-table-page__frame--footer)
+  .el-table__body
+  tr:last-child
+  > td.el-table__cell {
+  border-bottom: none;
+}
+
+.zf-admin-table-page__frame .el-table:where(:not(#ListTable)) {
+  &.is-scrolling-left,
+  &.is-scrolling-middle,
+  &.is-scrolling-right {
+    > .el-table__inner-wrapper::before,
+    > .el-table__inner-wrapper::after {
+      @apply pointer-events-none absolute inset-y-0 w-10 opacity-0 transition-opacity duration-200;
+      content: '';
+      display: block;
+      height: auto;
+      background-color: transparent;
+      z-index: calc(var(--el-table-index) + 3);
+    }
+
+    > .el-table__inner-wrapper::before {
+      left: 0;
+      background-image: linear-gradient(to right, var(--el-table-tr-bg-color), transparent);
+      box-shadow: var(--el-table-fixed-left-column);
+    }
+
+    > .el-table__inner-wrapper::after {
+      right: 0;
+      left: auto;
+      background-image: linear-gradient(to left, var(--el-table-tr-bg-color), transparent);
+      box-shadow: var(--el-table-fixed-right-column);
+    }
+  }
+
+  &.is-scrolling-left > .el-table__inner-wrapper::after,
+  &.is-scrolling-middle > .el-table__inner-wrapper::before,
+  &.is-scrolling-middle > .el-table__inner-wrapper::after,
+  &.is-scrolling-right > .el-table__inner-wrapper::before {
+    @apply opacity-100;
+  }
+}
+
+.zf-admin-table-page__frame--embedded {
+  @apply flex min-h-0 flex-1 flex-col;
+
+  .zf-admin-table-page__pagination {
+    @apply flex-none;
+  }
+}
+
+.zf-admin-table-page__pagination {
+  @apply px-4 py-3 max-sm:px-3;
+}
+
+.zf-admin-table-page__table .el-table:where(:not(#ListTable)) {
+  .el-table__inner-wrapper::before {
+    display: none;
+  }
+
+  .el-table__body tr.el-table__row--selected > td.el-table__cell,
+  .el-table__body tr.current-row > td.el-table__cell {
+    background-color: rgb(var(--zfile-primary-rgb) / 0.05);
+  }
+}
+
+.zf-admin-cell-stack {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+
+.zf-admin-cell-main {
+  @apply flex min-w-0 items-center gap-1.5 truncate font-medium leading-5 text-primary;
+}
+
+.zf-admin-cell-main--plain {
+  @apply font-normal;
+}
+
+.zf-admin-cell-sub {
+  @apply truncate text-xs leading-4 text-secondary;
+}
+
+.zf-admin-cell-sub--link {
+  @apply max-w-full self-start text-zp no-underline hover:underline focus-visible:underline;
+}
+
+.zf-admin-cell-identity {
+  @apply flex min-w-0 items-center gap-2.5;
+}
+
+.zf-admin-cell-trigger {
+  @apply -mx-1.5 -my-1 flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-zf-md border-0 bg-transparent px-1.5 py-1 text-left text-inherit transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp;
+}
+
+.zf-admin-status {
+  @apply inline-flex max-w-full items-center gap-1.5 whitespace-nowrap text-regular;
+
+  > span {
+    @apply min-w-0 truncate;
+  }
+
+  &::before {
+    @apply h-1.5 w-1.5 shrink-0 rounded-full bg-info;
+    content: '';
+  }
+}
+
+.zf-admin-status--success::before {
+  @apply bg-success;
+}
+
+.zf-admin-status--danger {
+  @apply text-danger;
+
+  &::before {
+    @apply bg-danger;
+  }
+}
+
+.zf-admin-status--warning {
+  @apply text-warning;
+
+  &::before {
+    @apply bg-warning;
+  }
+}
+
+.zf-admin-status--neutral {
+  @apply text-secondary;
+
+  &::before {
+    @apply bg-border-dark;
+  }
+}
+
+.zf-admin-row-actions {
+  @apply flex items-center justify-end gap-0.5;
+}
+
+.zf-admin-cell-tools {
+  @apply inline-flex shrink-0 items-center;
+}
+
+.zf-admin-table-page__table .zf-admin-cell-tools .zf-admin-cell-tool {
+  @apply h-6 w-6 rounded-zf-md;
+
+  svg {
+    @apply h-3.5 w-3.5;
+  }
+}
+
+@media (hover: hover) {
+  .zf-admin-table-page__table .el-table__row .zf-admin-cell-tools {
+    max-width: 0;
+    @apply overflow-hidden opacity-0 transition-opacity;
+  }
+
+  .zf-admin-table-page__table .el-table__row:hover .zf-admin-cell-tools,
+  .zf-admin-table-page__table .el-table__row--selected .zf-admin-cell-tools,
+  .zf-admin-table-page__table .zf-admin-cell-tools:focus-within,
+  .zf-admin-table-page__table .zf-admin-cell-tools--active {
+    max-width: none;
+    @apply overflow-visible opacity-100;
+  }
+
+  .zf-admin-table-page__table .el-table__row .zf-admin-row-actions--hover {
+    @apply opacity-0 transition-opacity;
+  }
+
+  .zf-admin-table-page__table .el-table__row:hover .zf-admin-row-actions--hover,
+  .zf-admin-table-page__table .el-table__row--selected .zf-admin-row-actions--hover,
+  .zf-admin-table-page__table .zf-admin-row-actions--hover:focus-within {
+    @apply opacity-100;
+  }
+}

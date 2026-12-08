@@ -1,0 +1,110 @@
+@use 'sass:map';
+
+$zf-button-theme-map: (
+  primary: (
+    text-bg: true,
+  ),
+  danger: (
+    text-bg: true,
+  ),
+  success: (
+    text-bg: true,
+  ),
+  warning: (
+    text-bg: true,
+  ),
+  info: (
+    text-bg: true,
+  ),
+);
+
+@mixin zf-button-solid($name) {
+  --el-button-bg-color: var(--zf-btn-#{$name}-solid-bg);
+  --el-button-border-color: var(--zf-btn-#{$name}-solid-border);
+  --el-button-text-color: var(--zf-btn-#{$name}-solid-text);
+  --el-button-hover-bg-color: var(--zf-btn-#{$name}-solid-hover-bg);
+  --el-button-hover-border-color: var(--zf-btn-#{$name}-solid-hover-border);
+  --el-button-hover-text-color: var(--zf-btn-#{$name}-solid-text);
+  --el-button-active-bg-color: var(--zf-btn-#{$name}-solid-active-bg);
+  --el-button-active-border-color: var(--zf-btn-#{$name}-solid-active-border);
+}
+
+@mixin zf-button-plain($name) {
+  --el-button-bg-color: var(--zf-btn-#{$name}-plain-bg);
+  --el-button-border-color: var(--zf-btn-#{$name}-plain-border);
+  --el-button-text-color: var(--zf-btn-#{$name}-plain-text);
+  --el-button-hover-bg-color: var(--zf-btn-#{$name}-plain-hover-bg);
+  --el-button-hover-border-color: var(--zf-btn-#{$name}-plain-hover-border);
+  --el-button-hover-text-color: var(--zf-btn-#{$name}-plain-text);
+  --el-button-active-bg-color: var(--zf-btn-#{$name}-plain-active-bg);
+  --el-button-active-border-color: var(--zf-btn-#{$name}-plain-active-border);
+}
+
+@mixin zf-button-text-bg($name) {
+  --el-button-bg-color: var(--zf-btn-#{$name}-plain-bg);
+  --el-button-text-color: var(--zf-btn-#{$name}-plain-text);
+  --el-button-hover-bg-color: var(--zf-btn-#{$name}-plain-hover-bg);
+  --el-button-hover-text-color: var(--zf-btn-#{$name}-plain-text);
+  --el-button-active-bg-color: var(--zf-btn-#{$name}-plain-active-bg);
+}
+
+.el-button {
+  --el-button-font-weight: 500;
+  border-radius: var(--zf-radius-md);
+}
+
+.el-button:not(
+  .el-button--primary,
+  .el-button--success,
+  .el-button--warning,
+  .el-button--danger,
+  .el-button--info,
+  .is-link,
+  .is-text
+) {
+  --el-button-bg-color: var(--zf-btn-default-bg);
+  --el-button-border-color: var(--zf-btn-default-border);
+  --el-button-hover-text-color: rgb(var(--zf-text-zp-rgb));
+  --el-button-hover-bg-color: var(--zf-hover-bg);
+  --el-button-hover-border-color: rgb(var(--zf-text-zp-rgb));
+  --el-button-active-text-color: rgb(var(--zf-text-zp-rgb));
+  --el-button-active-bg-color: var(--el-fill-color);
+  --el-button-active-border-color: rgb(var(--zf-text-zp-rgb));
+}
+
+.el-button:focus-visible:not(.is-disabled) {
+  outline: 2px solid rgb(var(--zf-text-zp-rgb));
+  outline-offset: 2px;
+}
+
+.el-button--primary.is-link {
+  --el-button-text-color: rgb(var(--zf-text-zp-rgb));
+  --el-button-hover-link-text-color: rgb(var(--zf-text-zp-rgb) / 0.75);
+  --el-button-active-color: rgb(var(--zf-text-zp-rgb));
+}
+
+html:not(.dark) .el-button--warning.is-link {
+  --el-button-text-color: rgb(var(--zf-text-warning-rgb));
+  --el-button-hover-link-text-color: rgb(var(--zf-text-warning-rgb));
+  --el-button-active-color: rgb(var(--zf-text-warning-rgb));
+}
+
+.el-button--warning.is-link:hover:not(.is-disabled) {
+  text-decoration: underline;
+}
+
+@each $name, $config in $zf-button-theme-map {
+  .el-button--#{$name}:not(.is-plain):not(.is-link):not(.is-text) {
+    @include zf-button-solid($name);
+  }
+
+  .el-button--#{$name}.is-plain {
+    @include zf-button-plain($name);
+  }
+
+  @if map.get($config, text-bg) {
+    .el-button--#{$name}.is-text.is-has-bg {
+      @include zf-button-text-bg($name);
+    }
+  }
+}

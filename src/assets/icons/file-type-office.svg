@@ -1,1 +1,93 @@
-<svg t="1643426061268" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4223" width="200" height="200"><path d="M605.959068 243.242814l-0.928851 563.812461-411.538976-57.00822c9.404615-9.462668 21.363569-11.842848 34.948013-17.241794 11.726742-4.644254 20.899144-8.185498 32.451726-12.771699 22.46658-8.882136 45.745904-20.028346 66.761154-25.833664l0.058054-384.544249 278.24888-66.412835z m-420.943591 501.811668s3.599297 4.179829 7.140541 6.501955c3.947616 2.55434 5.050626 2.670446 9.462668 4.528148 6.618062 2.728499 13.52639 4.93452 20.608878 7.430807 14.223029 4.876467 26.240036 9.694881 40.579171 15.093826l243.823346 90.098532c108.211123 37.966778 77.036567 44.352628 167.135098 17.299847l129.284427-37.850672c23.279324-6.908328 33.43863-5.166733 35.934917-16.138783V191.923805c-4.702307-9.810987-2.322127-6.618062-16.893475-10.855944l-64.903452-18.693123c-28.446057-8.069392-56.892114-16.545156-86.150916-25.253132-31.290663-9.288508-56.717955-22.931005-85.744543-11.030104L185.015477 275.8687v469.185782z" fill="#d94b24" p-id="4224"></path></svg>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  viewBox="0 0 1024 1024"
+>
+  <g transform="matrix(22.062617 0 0 22.062617 -17.502807 -17.502807)">
+    <defs>
+      <linearGradient
+        id="zf-file-office-a"
+        x1="32.625"
+        y1="1.738"
+        x2="32.625"
+        y2="41.186"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0" stop-color="var(--zf-file-icon-office-ffb900, #ffb900)" />
+        <stop offset="0.166" stop-color="var(--zf-file-icon-office-ef8400, #ef8400)" />
+        <stop offset="0.313" stop-color="var(--zf-file-icon-office-e25c01, #e25c01)" />
+        <stop offset="0.429" stop-color="var(--zf-file-icon-office-db4401, #db4401)" />
+        <stop offset="0.5" stop-color="var(--zf-file-icon-office-d83b01, #d83b01)" />
+      </linearGradient>
+      <linearGradient
+        id="zf-file-office-b"
+        x1="25.676"
+        y1="3.393"
+        x2="4.558"
+        y2="33.553"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0" stop-color="var(--zf-file-icon-office-800600, #800600)" />
+        <stop offset="0.6" stop-color="var(--zf-file-icon-office-c72127, #c72127)" />
+        <stop offset="0.728" stop-color="var(--zf-file-icon-office-c13959, #c13959)" />
+        <stop offset="0.847" stop-color="var(--zf-file-icon-office-bc4b81, #bc4b81)" />
+        <stop offset="0.942" stop-color="var(--zf-file-icon-office-b95799, #b95799)" />
+        <stop offset="1" stop-color="var(--zf-file-icon-office-b85ba2, #b85ba2)" />
+      </linearGradient>
+      <linearGradient
+        id="zf-file-office-c"
+        x1="14.968"
+        y1="40.063"
+        x2="40.993"
+        y2="40.063"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0" stop-color="var(--zf-file-icon-office-f32b44, #f32b44)" />
+        <stop offset="0.6" stop-color="var(--zf-file-icon-office-a4070a, #a4070a)" />
+      </linearGradient>
+      <linearGradient
+        id="zf-file-office-d"
+        x1="26.108"
+        y1="2.776"
+        x2="21.636"
+        y2="9.163"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0" stop-opacity="0.4" />
+        <stop offset="1" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient
+        id="zf-file-office-e"
+        x1="32.675"
+        y1="40.639"
+        x2="21.002"
+        y2="39.618"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0" stop-opacity="0.4" />
+        <stop offset="1" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M25.251,4.01,28,11.25V36l-2.684,7.992,11.879-3.3A3.831,3.831,0,0,0,40,37V11a3.831,3.831,0,0,0-2.81-3.692Z"
+      fill="url(#zf-file-office-a)"
+    />
+    <path
+      d="M14.519,33.816,10.982,35.75A2.015,2.015,0,0,1,8,33.982V14.84a3.824,3.824,0,0,1,1.921-3.317L22.383,4.372a3.761,3.761,0,0,1,1.867-.5h0A3.746,3.746,0,0,1,28,7.625V11.25L17.872,14.942A2.848,2.848,0,0,0,16,17.618v13.7A2.849,2.849,0,0,1,14.519,33.816Z"
+      fill="url(#zf-file-office-b)"
+    />
+    <path
+      d="M28,36v4.457a3.662,3.662,0,0,1-3.668,3.668h0a3.664,3.664,0,0,1-1.792-.468L14.729,39.28A1.752,1.752,0,0,1,15.586,36Z"
+      fill="url(#zf-file-office-c)"
+    />
+    <path
+      d="M14.519,33.816,10.982,35.75A2.015,2.015,0,0,1,8,33.982V14.84a3.824,3.824,0,0,1,1.921-3.317L22.383,4.372a3.761,3.761,0,0,1,1.867-.5h0A3.746,3.746,0,0,1,28,7.625V11.25L17.872,14.942A2.848,2.848,0,0,0,16,17.618v13.7A2.849,2.849,0,0,1,14.519,33.816Z"
+      fill="url(#zf-file-office-d)"
+    />
+    <path
+      d="M28,36v4.457a3.662,3.662,0,0,1-3.668,3.668h0a3.664,3.664,0,0,1-1.792-.468L14.729,39.28A1.752,1.752,0,0,1,15.586,36Z"
+      fill="url(#zf-file-office-e)"
+    />
+    <rect width="48" height="48" fill="none" />
+  </g>
+</svg>

@@ -1,50 +1,77 @@
 <template>
-  <z-dialog
+  <ZDialog
     v-model="visible"
-    draggable
-    top="5vh"
-    width="90%"
-    class="zfile-video-player-dialog"
-    :title="name"
-    :showFooter="false"
+    :close-on-press-escape="false"
+    layout="canvas"
+    dialog-class="zf-video-player-dialog__dialog zf-dialog-content-flex-col"
+    :show-header="false"
+    :show-footer="false"
   >
-    <video-player v-if="visible" />
-  </z-dialog>
+    <div class="zf-video-player-dialog__layout">
+      <VideoPlayer v-if="visible" v-model:sidebar-visible="showSidebar" :video-name="name" />
+    </div>
+  </ZDialog>
 </template>
 
-<script setup>
-import ZDialog from "~/components/common/dialog/ZDialog.vue";
-import VideoPlayerAsyncLoading from "~/components/file/preview/VideoPlayerAsyncLoading.vue";
+<script setup lang="ts">
+import ZDialog from '~/components/common/dialog/ZDialog.vue'
+import VideoPlayerDialogAsyncLoading from '~/components/file/preview/VideoPlayerDialogAsyncLoading.vue'
+import useVideoPlayerDialog from '~/composables/file/useVideoPlayerDialog'
+import { registerUserPreference } from '~/composables/user-preference/useUserPreferenceSync'
 
 const VideoPlayer = defineAsyncComponent({
-  loader: () => import("~/components/file/preview/VideoPlayer.vue"),
-  loadingComponent: VideoPlayerAsyncLoading
+  loader: () => import('~/components/file/preview/VideoPlayer.vue'),
+  loadingComponent: VideoPlayerDialogAsyncLoading,
 })
 
-import useVideoPlayerDialog from "~/composables/file/useVideoPlayerDialog";
-const { visible, name } = useVideoPlayerDialog();
+const { visible, name } = useVideoPlayerDialog()
+
+// 侧栏偏好挂在弹窗层，避免播放器随开关反复卸载导致重复注册。
+const showSidebar = useStorage<boolean>('zfile-video-sidebar-visible', true)
+registerUserPreference({ key: 'zfile-video-sidebar-visible', ref: showSidebar })
 </script>
 
-<style scoped lang="scss">
-:deep(.el-dialog) {
-  // 视频无边框
-  @apply p-0;
+<style scoped>
+:global(.zf-video-player-dialog__dialog) {
+  @apply overflow-hidden;
+}
 
-  // 标题有边框
-  .el-dialog__header {
-    @apply p-2;
+.zf-video-player-dialog__layout {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+@media (min-width: 768px) {
+  :global(.zf-video-player-dialog__dialog) {
+    width: 90%;
+    margin-top: 4vh;
   }
 
-  // 全屏时，视频播放器高度 90vh
-  &.is-fullscreen {
-    .artplayer-app {
-      @apply h-[50vh] md:h-[80vh];
-    }
+  .zf-video-player-dialog__layout {
+    flex: none;
+    height: 92vh;
+    height: 92dvh;
+  }
+}
+
+@media (min-width: 1024px) {
+  :global(.zf-video-player-dialog__dialog) {
+    width: 90%;
+    max-width: 1600px;
+    margin-top: 3vh;
   }
 
-  // 隐藏底部按钮
-  .el-dialog__footer {
-    display: none;
+  .zf-video-player-dialog__layout {
+    height: 94vh;
+    height: 94dvh;
+  }
+}
+
+@media (min-width: 1280px) {
+  :global(.zf-video-player-dialog__dialog) {
+    width: 85%;
+    max-width: 1800px;
   }
 }
 </style>

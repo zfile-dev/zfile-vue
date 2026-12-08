@@ -1,30 +1,34 @@
 {
-	"compilerOptions": {
-		"strict": true,
-		"jsx": "preserve",
-		"target": "es2015",
-		"module": "es2015",
-		"sourceMap": true,
-		"skipLibCheck": true,
-		"isolatedModules": true,
-		"esModuleInterop": true,
-		"lib": ["esnext", "dom"],
-		"resolveJsonModule": true,
-		"moduleResolution": "node",
-		"useDefineForClassFields": true,
-		"baseUrl": ".",
-		"paths": {
-			"~/*": ["src/*"]
-		}
-	},
-	"include": [
-		"presets",
-		"src/**/*.js",
-		"src/**/*.ts",
-		"src/**/*.d.ts",
-		"src/**/*.tsx",
-		"src/**/*.vue",
-		"./vite.config.ts"
-	],
-	"exclude": ["node_modules", "dist"]
+  "compilerOptions": {
+    "strict": true,
+    "jsx": "preserve",
+    "target": "es2015",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "sourceMap": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["esnext", "dom"],
+    "resolveJsonModule": true,
+    "useDefineForClassFields": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "~/*": ["src/*"]
+    }
+  },
+  "include": [
+    "presets",
+    "src/**/*.js",
+    "src/**/*.ts",
+    "src/**/*.d.ts",
+    "src/**/*.tsx",
+    "src/**/*.vue",
+    "./vite.config.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
 }

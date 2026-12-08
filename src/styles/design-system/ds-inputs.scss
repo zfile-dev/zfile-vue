@@ -1,0 +1,86 @@
+.el-input,
+.el-textarea {
+  --el-input-border-color: var(--el-border-color-light);
+  --el-input-hover-border-color: var(--el-border-color);
+  --el-input-focus-border-color: var(--zfile-primary);
+  --el-input-border-radius: var(--zf-radius-md);
+  --el-input-bg-color: transparent;
+}
+
+html.dark .el-input,
+html.dark .el-textarea {
+  --el-input-focus-border-color: rgb(var(--zfile-primary-light-rgb));
+}
+
+.el-form-item.is-error {
+  --zf-input-focus-halo: rgba(var(--el-color-danger-rgb), 0.22);
+}
+
+.el-input__wrapper,
+.el-textarea__inner {
+  box-shadow:
+    0 0 0 1px var(--el-input-border-color) inset,
+    var(--zf-input-shadow);
+}
+
+.el-input__wrapper:hover,
+.el-textarea__inner:hover {
+  box-shadow:
+    0 0 0 1px var(--el-input-hover-border-color) inset,
+    var(--zf-input-shadow-hover);
+}
+
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus {
+  box-shadow:
+    0 0 0 1px var(--el-input-focus-border-color) inset,
+    0 0 0 3px var(--zf-input-focus-halo);
+}
+
+.el-input.is-disabled .el-input__wrapper,
+.el-textarea.is-disabled .el-textarea__inner {
+  box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
+}
+
+.el-form-item.is-error .el-form-item__content .el-input__wrapper.is-focus,
+.el-form-item.is-error .el-form-item__content .el-textarea__inner:focus,
+.el-form-item.is-error .el-form-item__content .el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px var(--el-color-danger) inset,
+    0 0 0 3px var(--zf-input-focus-halo);
+}
+
+.el-select__wrapper {
+  border-radius: var(--zf-radius-md);
+  background-color: transparent;
+  box-shadow:
+    0 0 0 1px var(--el-border-color-light) inset,
+    var(--zf-input-shadow);
+}
+
+.el-select__wrapper.is-disabled {
+  box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
+}
+
+.el-select__wrapper.is-hovering:not(.is-focused):not(.is-disabled) {
+  box-shadow:
+    0 0 0 1px var(--el-border-color) inset,
+    var(--zf-input-shadow-hover);
+}
+
+.el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px var(--zfile-primary) inset,
+    0 0 0 3px var(--zf-input-focus-halo);
+}
+
+html.dark .el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px rgb(var(--zfile-primary-light-rgb)) inset,
+    0 0 0 3px var(--zf-input-focus-halo);
+}
+
+.el-input-number {
+  --el-border-radius-base: var(--zf-radius-md);
+  border-radius: var(--zf-radius-md);
+}

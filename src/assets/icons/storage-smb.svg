@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.9 -1.9 67.8 67.8">
+  <style>
+    :root { --ink-1: #F97316; }
+    @media (prefers-color-scheme: dark) {
+      :root { --ink-1: #582d12; --rim: #ff9a4e; }
+    }
+  </style>
+  <rect width="64" height="64" rx="16" fill="var(--ink-1)" />
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="var(--rim, none)" stroke-width="2"/>
+  <text x="32" y="39" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="20" fill="white" text-anchor="middle" style="letter-spacing: 1px;">SMB</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  viewBox="0 0 1024 1024"
+>
+  <g transform="matrix(1.034396 0 0 1.034396 -17.610857 -17.610857)">
+    <path
+      d="M862 902c0 16.569-13.431 30-30 30H192c-16.569 0-30-13.431-30-30V122c0-16.569 13.431-30 30-30h476l194 194v616z"
+      fill="var(--zf-file-icon-csv-2ba245, #2ba245)"
+      p-id="7593"
+    ></path>
+    <path
+      d="M862 286H698c-16.569 0-30-13.431-30-30V92"
+      fill="var(--zf-file-icon-csv-ffffff, #FFFFFF)"
+      fill-opacity=".296"
+      p-id="7594"
+    ></path>
+    <text
+      x="512"
+      y="555"
+      transform="scale(1 1.2)"
+      text-anchor="middle"
+      fill="var(--zf-file-icon-csv-ffffff, #FFFFFF)"
+      font-family="Arial, sans-serif"
+      font-weight="bold"
+      font-size="300"
+    >CSV</text>
+  </g>
+</svg>

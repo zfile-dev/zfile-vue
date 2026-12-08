@@ -1,0 +1,322 @@
+/** 控件覆盖视频画面，明暗主题下都使用固定底色和前景色。 */
+
+.zf-video-player__stage {
+  --zf-vp-on-stage: 255 255 255;
+  --zf-vp-glass: 16 16 20;
+
+  :deep(.art-video-player) {
+    --art-theme: rgb(var(--zfile-primary-rgb));
+    --art-font-color: rgb(var(--zf-vp-on-stage));
+    --art-background-color: transparent;
+
+    --art-padding: 16px;
+    --art-border-radius: 10px;
+    --art-transition-duration: 0.18s;
+
+    --art-bottom-height: 92px;
+    --art-bottom-offset: 14px;
+    --art-bottom-gap: 8px;
+    --art-control-height: 44px;
+    --art-control-icon-size: 22px;
+    --art-control-opacity: 0.82;
+
+    --art-progress-height: 6px;
+    --art-progress-color: rgb(var(--zf-vp-on-stage) / 0.26);
+    --art-loaded-color: rgb(var(--zf-vp-on-stage) / 0.42);
+    --art-hover-color: rgb(var(--zf-vp-on-stage) / 0.3);
+    --art-highlight-color: rgb(var(--zf-vp-on-stage) / 0.65);
+    --art-indicator-size: 13px;
+
+    --art-state-size: 66px;
+    --art-state-opacity: 1;
+    --art-lock-size: 40px;
+
+    --art-widget-background: rgb(var(--zf-vp-glass) / 0.94);
+    --art-tip-background: rgb(var(--zf-vp-glass) / 0.92);
+    --art-text-shadow-color: rgb(0 0 0 / 0.45);
+
+    --art-settings-max-height: min(300px, calc(100% - var(--art-control-height) - 16px));
+    --art-selector-max-height: min(300px, calc(100% - var(--art-control-height) - 16px));
+    --art-scrollbar-size: 4px;
+    --art-scrollbar-background: rgb(var(--zf-vp-on-stage) / 0.22);
+    --art-scrollbar-background-hover: rgb(var(--zf-vp-on-stage) / 0.4);
+
+    --art-subtitle-bottom: 8%;
+    font-family: inherit;
+  }
+
+  :deep(.art-video-player.art-fullscreen-web) {
+    --art-background-color: #000;
+  }
+
+  :deep(.art-bottom) {
+    background-image: linear-gradient(
+      to top,
+      rgb(0 0 0 / 0.82) 0%,
+      rgb(0 0 0 / 0.58) 34%,
+      rgb(0 0 0 / 0.24) 66%,
+      transparent 100%
+    );
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  :deep(.art-control-progress-inner) {
+    border-radius: 999px;
+    overflow: visible;
+  }
+
+  :deep(.art-progress-loaded),
+  :deep(.art-progress-played),
+  :deep(.art-progress-hover) {
+    border-radius: 999px;
+  }
+
+  :deep(.art-progress-played) {
+    box-shadow: 0 0 10px rgb(var(--zfile-primary-rgb) / 0.45);
+  }
+
+  :deep(.art-progress-indicator) {
+    background-color: rgb(var(--zf-vp-on-stage));
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.12),
+      0 2px 8px rgb(0 0 0 / 0.45);
+  }
+
+  :deep(.art-progress-tip) {
+    border: 1px solid rgb(var(--zf-vp-on-stage) / 0.1);
+    padding: 5px 8px;
+    font-variant-numeric: tabular-nums;
+    backdrop-filter: blur(12px);
+  }
+
+  :deep(.art-controls) {
+    padding: 0 4px;
+  }
+
+  :deep(.art-controls-left),
+  :deep(.art-controls-right) {
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  /* 弹幕插件的固定输入框宽度会挤出播放控件；弹幕区域必须承担收缩，确保投屏和全屏按钮可见。 */
+  :deep(.art-controls-center) {
+    min-width: 0;
+    padding: 0 6px;
+  }
+
+  :deep(.artplayer-plugin-danmuku) {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  // 选择器写长是为了压过插件自带的 .art-fullscreen .artplayer-plugin-danmuku .apd-emitter
+  :deep(.art-video-player .artplayer-plugin-danmuku .apd-emitter) {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 400px;
+  }
+
+  :deep(.art-control) {
+    border-radius: var(--art-border-radius);
+    transition:
+      background-color var(--art-transition-duration) ease,
+      opacity var(--art-transition-duration) ease;
+
+    &:hover {
+      background-color: rgb(var(--zf-vp-on-stage) / 0.12);
+    }
+
+    &:active {
+      background-color: rgb(var(--zf-vp-on-stage) / 0.18);
+    }
+  }
+
+  :deep(.art-control-progress),
+  :deep(.art-control-time),
+  :deep(.art-control-volume) {
+    &:hover,
+    &:active {
+      background-color: transparent;
+    }
+  }
+
+  :deep(.art-control-time) {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.2px;
+    opacity: 0.85;
+    padding: 0 6px;
+  }
+
+  :deep(.art-control.is-disabled) {
+    opacity: 0.28;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  :deep(.art-state) {
+    filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.5));
+    transition: transform var(--art-transition-duration) ease;
+
+    &:hover {
+      transform: scale(1.06);
+    }
+  }
+
+  :deep(.art-settings),
+  :deep(.art-contextmenus),
+  :deep(.art-info) {
+    border-radius: 14px;
+    border: 1px solid rgb(var(--zf-vp-on-stage) / 0.1);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(20px);
+  }
+
+  :deep(.art-settings),
+  :deep(.art-selector-list) {
+    overscroll-behavior: contain;
+  }
+
+  :deep(.art-settings),
+  :deep(.art-selector-list),
+  :deep(.art-contextmenus) {
+    z-index: 100;
+  }
+
+  :deep(.art-setting-item),
+  :deep(.art-selector-item),
+  :deep(.art-contextmenu) {
+    border-radius: 8px;
+    margin: 2px 4px;
+    transition: background-color var(--art-transition-duration) ease;
+
+    &:hover {
+      background-color: rgb(var(--zf-vp-on-stage) / 0.1);
+    }
+  }
+
+  :deep(.art-notice-inner) {
+    border-radius: 999px;
+    border: 1px solid rgb(var(--zf-vp-on-stage) / 0.12);
+    padding: 7px 14px;
+    font-size: 13px;
+    backdrop-filter: blur(12px);
+  }
+
+  :deep(.resume-toast) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px;
+    border-radius: 999px;
+    border: 1px solid rgb(var(--zf-vp-on-stage) / 0.12);
+    background-color: rgb(var(--zf-vp-glass) / 0.9);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    color: rgb(var(--zf-vp-on-stage));
+    font-size: 13px;
+    transition: opacity 0.3s;
+
+    .restart-btn {
+      color: rgb(var(--zfile-primary-light-rgb));
+      cursor: pointer;
+      white-space: nowrap;
+      font-weight: 500;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  :deep(.art-subtitle) {
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 0.9),
+      0 0 12px rgb(0 0 0 / 0.6);
+    font-weight: 500;
+  }
+
+  &.zf-video-player__stage--mobile {
+    container-type: inline-size;
+
+    @container (max-width: 520px) {
+      :deep(.art-controls) {
+        padding-inline: 0;
+      }
+
+      :deep(.art-controls-left),
+      :deep(.art-controls-right) {
+        gap: 0;
+      }
+
+      :deep(.art-controls-center) {
+        flex: 1 0 auto;
+        padding-inline: 2px;
+      }
+
+      :deep(.art-control) {
+        min-width: 0;
+        padding-inline: 4px;
+      }
+
+      :deep(.art-control-time) {
+        max-width: 100px;
+        font-size: 12px;
+        line-height: 1.2;
+        letter-spacing: normal;
+        text-align: center;
+        white-space: normal;
+      }
+
+      :deep(.art-control-volume),
+      :deep(.art-control-document-pip),
+      :deep(.art-control-pip),
+      :deep(.art-control-fullscreenWeb),
+      :deep(.art-video-player .artplayer-plugin-danmuku .apd-emitter) {
+        display: none;
+      }
+    }
+
+    :deep(.art-video-player) {
+      --art-padding: 10px;
+      --art-bottom-height: 78px;
+      --art-control-height: 42px;
+      --art-control-icon-size: 24px;
+      --art-control-opacity: 0.92;
+      --art-state-size: 58px;
+      --art-indicator-size: 15px;
+
+      --art-settings-icon-size: 20px;
+    }
+
+    :deep(.art-setting-item) {
+      min-height: 38px;
+    }
+
+    :deep(.art-video-player:not(.art-fullscreen):not(.art-fullscreen-web) .apd-emitter) {
+      display: none;
+    }
+
+    :deep(
+      .art-video-player:not(.art-fullscreen):not(.art-fullscreen-web):has(.artplayer-plugin-danmuku)
+    ) {
+      .art-control-prev-video,
+      .art-control-next-video {
+        display: none;
+      }
+    }
+  }
+
+  @media (pointer: coarse) {
+    :deep(.art-control-volume),
+    :deep(.art-control-pip),
+    :deep(.art-control-document-pip),
+    :deep(.art-control-flip),
+    :deep(.art-control-aspectRatio),
+    :deep(.art-control-fullscreenWeb) {
+      display: none;
+    }
+  }
+}

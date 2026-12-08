@@ -1,0 +1,23 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  viewBox="0 0 1024 1024"
+>
+  <g transform="matrix(2.802704 0 0 2.802704 91.594474 91.594474)">
+    <title>SVG Logo</title>
+
+    <g stroke-width="38.0086" stroke="var(--zf-file-icon-svg-000000, #000)">
+      <g id="zf-file-svg-svgstar" transform="translate(150, 150)">
+        <path
+          id="zf-file-svg-svgbar"
+          fill="var(--zf-file-icon-svg-ffb13b, #ffb13b)"
+          d="M-84.1487,-15.8513 a22.4171,22.4171 0 1 0 0,31.7026 h168.2974 a22.4171,22.4171 0 1 0 0,-31.7026 Z"
+        />
+        <use xlink:href="#zf-file-svg-svgbar" transform="rotate(45)" />
+        <use xlink:href="#zf-file-svg-svgbar" transform="rotate(90)" />
+        <use xlink:href="#zf-file-svg-svgbar" transform="rotate(135)" />
+      </g>
+    </g>
+    <use xlink:href="#zf-file-svg-svgstar" />
+  </g>
+</svg>

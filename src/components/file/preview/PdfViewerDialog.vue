@@ -1,41 +1,75 @@
 <template>
-  <z-dialog
+  <ZDialog
     v-model="visible"
-    draggable
+    show-full-btn
+    dialog-class="zf-preview-dialog zf-pdf-viewer-dialog__dialog"
+    body-class="zf-pdf-viewer-dialog__body"
     top="5vh"
-    class="zfile-pdf-viewer-dialog"
+    layout="canvas"
+    class="zf-dialog-content-flex-col"
     :title="name"
-    :showFooter="false"
+    :show-footer="false"
   >
-    <pdf-viewer v-if="visible" :file-name="name" :file-url="url" />
-  </z-dialog>
+    <template #header>
+      <div class="zf-preview-dialog__header">
+        <span class="zf-preview-dialog__filename" :title="name">{{ name }}</span>
+        <PdfViewerToolbar
+          v-if="pdfViewerRef"
+          class="zf-preview-dialog__toolbar"
+          :is-loading="pdfViewerRef.isLoading"
+          :show-all-pages="pdfViewerRef.showAllPages"
+          :page="pdfViewerRef.currentPage"
+          :navigation-open="pdfViewerRef.navigationOpen"
+          :page-count="pdfViewerRef.pageCount"
+          :temp-page="pdfViewerRef.tempPage"
+          :zoom-percent="pdfViewerRef.zoomPercent"
+          @toggle-navigation="pdfViewerRef.toggleNavigation"
+          @update:show-all-pages="pdfViewerRef.setShowAllPages"
+          @update:temp-page="pdfViewerRef.setTempPage"
+          @update:page="pdfViewerRef.setPage"
+          @jump-to-page="pdfViewerRef.jumpToPage"
+          @update-zoom="pdfViewerRef.updateZoom"
+          @set-zoom="pdfViewerRef.setZoomPercent"
+        />
+      </div>
+    </template>
+    <PdfViewer v-if="visible" ref="pdfViewerRef" :file-name="name" :file-url="url" />
+  </ZDialog>
 </template>
 
-<script setup>
-import ZDialog from "~/components/common/dialog/ZDialog.vue";
-import MarkdownViewerDialogAsyncLoading from "~/components/file/preview/MarkdownViewerDialogAsyncLoading.vue";
+<script setup lang="ts">
+import ZDialog from '~/components/common/dialog/ZDialog.vue'
+import PreviewDialogSkeleton from '~/components/file/preview/PreviewDialogSkeleton.vue'
+import type PdfViewerComponent from '~/components/file/preview/PdfViewer.vue'
 
+const loadPdfViewerToolbar = () => import('~/components/file/preview/PdfViewerToolbar.vue')
+const PdfViewerToolbar = defineAsyncComponent(loadPdfViewerToolbar)
 const PdfViewer = defineAsyncComponent({
-  loader: () => import("~/components/file/preview/PdfViewer.vue"),
-  loadingComponent: MarkdownViewerDialogAsyncLoading
+  loader: () => {
+    void loadPdfViewerToolbar()
+    return import('~/components/file/preview/PdfViewer.vue')
+  },
+  loadingComponent: PreviewDialogSkeleton,
 })
 
-import usePdfViewerDialog from "~/composables/file/usePdfViewerDialog";
-const { visible, name, url } = usePdfViewerDialog();
+import usePdfViewerDialog from '~/composables/file/usePdfViewerDialog'
+const { visible, name, url } = usePdfViewerDialog()
+const pdfViewerRef = ref<InstanceType<typeof PdfViewerComponent> | null>(null)
 </script>
 
 <style scoped lang="scss">
-:deep(.zfile-pdf-viewer-dialog) {
-  @apply min-w-[90%] sm:min-w-[80%] md:min-w-[70%] lg:min-w-[60%] xl:min-w-[50%];
+@use './preview-dialog-shared.scss' as *;
 
-  .el-dialog__body {
-    @apply h-[80vh] overflow-auto;
-  }
+:global(.zf-pdf-viewer-dialog__dialog) {
+  @apply overflow-hidden;
+  width: min(1200px, 92vw);
+}
 
-  &.is-fullscreen {
-    .el-dialog__body {
-      height: calc(100vh - 49px - 16px);
-    }
-  }
+:global(.zf-pdf-viewer-dialog__body) {
+  @apply flex h-[80vh] min-h-0 flex-col;
+}
+
+:global(.zf-pdf-viewer-dialog__dialog.zf-dialog--fullscreen .zf-pdf-viewer-dialog__body) {
+  height: auto;
 }
 </style>

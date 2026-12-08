@@ -1,260 +1,303 @@
 <template>
-	<div class="zfile-index-body">
-		<template v-if="shareInvalid || !shareVerified">
-			<div class="share-wrapper">
+  <div class="zf-file-index__body h-full" data-file-surface @contextmenu="showFileMenu">
+    <template v-if="heroVisible">
+      <ShareHeroShell>
+        <div
+          v-if="openingCardVisible"
+          class="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 text-center"
+          role="status"
+          aria-live="polite"
+        >
+          <el-icon class="is-loading text-zp" :size="32" aria-hidden="true">
+            <i-mdi-loading />
+          </el-icon>
+          <AuthHeading title="正在打开分享" />
+        </div>
 
-				<!-- 无效分享：左文案右插画，宽屏横排，移动端纵向堆叠 -->
-				<div v-if="shareInvalid" class="share-hero-panel">
-					<div class="share-hero-left">
-						<h2 class="hero-title">分享链接不可用</h2>
-						<p class="hero-desc">{{ shareErrorMsg || '该分享链接不存在、已过期或被删除' }}</p>
-						<div class="hero-actions">
-							<el-button type="primary" @click="goHome">
-								返回首页
-							</el-button>
-						</div>
-					</div>
-					<div class="share-hero-right share-illustration">
-						<svg-icon name="404" />
-					</div>
-				</div>
+        <ShareInvalidPanel
+          v-else-if="shareError"
+          :error="shareError"
+          :share-key="normalizeRouteValue(route.params.shareKey, '')"
+          @action="editShareCode"
+        />
 
-				<!-- 密码验证：左信息右插画 -->
-				<div v-else class="share-hero-panel">
-					<div class="share-hero-left">
-						<h2 class="hero-title">🔗 文件分享</h2>
-						<p class="hero-desc">此分享受密码保护，请输入访问密码</p>
-						<el-form @submit.prevent="verifyPassword" class="password-form">
-							<el-form-item>
-								<el-input
-									v-model="passwordInput"
-									type="password"
-									placeholder="请输入访问密码"
-									show-password
-									size="large"
-									class="password-input"
-									@keyup.enter="verifyPassword"
-								/>
-							</el-form-item>
-							<el-form-item>
-								<el-button
-									type="primary"
-									size="large"
-									:loading="verifying"
-									@click="verifyPassword"
-									class="verify-btn"
-								>
-									{{ verifying ? '验证中...' : '访问' }}
-								</el-button>
-							</el-form-item>
-						</el-form>
-					</div>
-					<div class="share-hero-right share-illustration">
-						<svg-icon name="401" />
-					</div>
-				</div>
-			</div>
-		</template>
+        <ShareAccessPanel
+          v-else
+          title="访问受限"
+          description="此分享受密码保护，请输入访问密码"
+          :submit-text="verifying ? '验证中…' : '查看文件'"
+          :loading="verifying"
+          @submit="verifyPassword"
+        >
+          <SharePasswordField ref="passwordInputRef" v-model="passwordInput" />
+        </ShareAccessPanel>
+      </ShareHeroShell>
+    </template>
 
-		<!-- 通过验证后文件列表 -->
-		<div
-			v-else
-			:class="'zfile-index-table-' + (isMobile ? storageConfigStore.globalConfig?.mobileLayout : storageConfigStore.globalConfig?.layout)"
-			ref="fileIndexBodyRef"
-			@contextmenu="showFileMenu"
-		>
-			<table-file-view :share-mode="true" class="z-file-view" v-if="zfileSettingCache.view.type === 'table'"/>
-			<card-file-view :share-mode="true" class="z-file-view" v-if="zfileSettingCache.view.type === 'card'"/>
+    <div
+      v-else-if="shareVerified"
+      ref="fileIndexBodyRef"
+      :class="
+        'zf-file-index__table--' +
+        (isMobile
+          ? storageConfigStore.globalConfig?.mobileLayout
+          : storageConfigStore.globalConfig?.layout)
+      "
+    >
+      <FileListSummary />
 
-			<!-- 右键菜单（简化版，只保留查看和下载） -->
-			<share-contextmenu />
+      <TableFileView
+        v-if="!galleryActive && zfileSettingCache.view.type === 'table'"
+        :share-mode="true"
+        class="zf-file-view"
+        data-file-view
+      />
+      <CardFileView
+        v-if="!galleryActive && zfileSettingCache.view.type === 'card'"
+        :share-mode="true"
+        class="zf-file-view"
+        data-file-view
+      />
+      <FileGallery v-if="galleryActive" :share-mode="true" class="zf-file-view" data-file-view />
 
-			<!-- 文本编辑器 -->
-			<text-viewer-dialog />
+      <BaseContextMenu mode="share" />
 
-			<!-- pdf 在线预览 -->
-			<pdf-viewer-dialog />
+      <TextViewerDialog />
 
-			<!-- 视频播放器 -->
-			<video-player-dialog />
+      <PdfViewerDialog />
 
-			<!-- office 在线预览 -->
-			<office-viewer-dialog />
+      <VideoPlayerDialog />
 
-			<!-- kkfileview 在线预览 -->
-			<KkFileViewerDialog />
+      <OfficeViewerDialog />
 
-			<!-- 3d 在线预览 -->
-			<three3d-preview-dialog />
+      <KkFileViewerDialog />
 
-			<!-- 音频播放器 -->
-			<audio-player />
+      <ThreeDPreviewDialog />
 
-			<!-- 回到顶部 -->
-			<back-top v-show="globalConfigStore.zfileConfig.gallery.showBackTop" />
-		</div>
-	</div>
+      <ImagePreviewDialog />
+
+      <AudioPlayer />
+
+      <BackTop v-show="globalConfigStore.zfileConfig.gallery.showBackTop" />
+
+      <MobileActionBar v-if="toolbarEnabled" mode="share" />
+      <SelectionStatsChip v-else />
+    </div>
+  </div>
 </template>
 
-<script setup>
-import { isMobile } from "~/utils";
-import TableFileView from "~/components/file/view/TableFileView.vue";
-import CardFileView from "~/components/file/view/CardFileView.vue";
+<script setup lang="ts">
+import { isMobile } from '~/utils'
+import { normalizeRouteValue } from '~/utils/route-value'
+import TableFileView from '~/components/file/view/TableFileView.vue'
+import CardFileView from '~/components/file/view/CardFileView.vue'
+import FileListSummary from '~/components/file/FileListSummary.vue'
+import useFileDataStore from '~/stores/file-data'
+const FileGallery = defineAsyncComponent(() => import('~/components/file/preview/FileGallery.vue'))
+import MobileActionBar from '~/components/file/MobileActionBar.vue'
+import SelectionStatsChip from '~/components/file/SelectionStatsChip.vue'
+import ShareHeroShell from '~/components/share/ShareHeroShell.vue'
+import ShareInvalidPanel from '~/components/share/ShareInvalidPanel.vue'
+import AuthHeading from '~/components/auth/AuthHeading.vue'
+import ShareAccessPanel from '~/components/auth/ShareAccessPanel.vue'
+import SharePasswordField from '~/components/auth/SharePasswordField.vue'
 
-import useShareData from "~/composables/share/useShareData";
-const { shareVerified, sharePassword, initShare, verifySharePassword, loadShareFiles, shareInvalid, shareErrorMsg } = useShareData();
+import useFileInteractionConfig from '~/composables/file/useFileInteractionConfig'
 
-import useStorageConfigStore from "~/stores/storage-config";
-let storageConfigStore = useStorageConfigStore();
+const toast = useToast()
+const { toolbarEnabled } = useFileInteractionConfig()
+import useFileViewHotkeys from '~/composables/file/useFileViewHotkeys'
+useFileViewHotkeys()
 
-import useGlobalConfigStore from "~/stores/global-config";
-let globalConfigStore = useGlobalConfigStore();
+import useShareData from '~/composables/share/useShareData'
+const {
+  shareInitializing,
+  shareVerified,
+  sharePassword,
+  initShare,
+  verifySharePassword,
+  loadShareFiles,
+  shareError,
+  clearShareRuntime,
+} = useShareData()
 
-// 右键菜单相关
-import useFileContextMenu from "~/composables/file/useFileContextMenu";
-const { showFileMenu } = useFileContextMenu();
-const fileIndexBodyRef = ref();
-import useFileLongPressEvent from "~/composables/file/useFileLongPressEvent";
-useFileLongPressEvent(fileIndexBodyRef);
+import useStorageConfigStore from '~/stores/storage-config'
+const storageConfigStore = useStorageConfigStore()
 
-// 文件数据相关
-import useSetting from "~/composables/header/useSetting";
-const { zfileSettingCache } = useSetting();
+import useGlobalConfigStore from '~/stores/global-config'
+const globalConfigStore = useGlobalConfigStore()
 
-const route = useRoute();
-const router = useRouter();
+import useFileContextMenu from '~/composables/file/useFileContextMenu'
+const { showFileMenu } = useFileContextMenu()
+const fileIndexBodyRef = ref()
+import useFileLongPressEvent from '~/composables/file/useFileLongPressEvent'
+useFileLongPressEvent(fileIndexBodyRef)
 
-const passwordInput = ref('');
-const verifying = ref(false);
+import useSetting from '~/composables/header/useSetting'
+const { zfileSettingCache } = useSetting()
 
-// 初始化分享页面
-onBeforeMount(async () => {
-  if (route.query.pwd) passwordInput.value = String(route.query.pwd);
-  await initShare();
-});
+const route = useRoute()
+const router = useRouter()
 
-// 验证密码
-const verifyPassword = async () => {
-	if (!passwordInput.value.trim()) {
-		ElMessage.warning('请输入访问密码');
-		return;
-	}
+const fileDataStore = useFileDataStore()
+const galleryActive = computed(
+  () => fileDataStore.imgMode && !!storageConfigStore.folderConfig?.permission?.preview
+)
 
-	verifying.value = true;
-	try {
-		const verified = await verifySharePassword(passwordInput.value);
-        if (verified) {
-            sharePassword.value = passwordInput.value;
-            shareVerified.value = true;
-            // 将密码写入当前 URL 的 query，确保后续下载始终携带 password
-            await router.replace({
-							path: route.path,
-							query: { ...(route.query || {}), pwd: passwordInput.value }
-						});
-            await loadShareFiles(route.query.path || '/');
-        } else {
-			ElMessage.error('密码错误，请重新输入');
-		}
-	} finally {
-		verifying.value = false;
-	}
-};
+const OPENING_CARD_DELAY_MS = 200
+const OPENING_CARD_MIN_VISIBLE_MS = 400
+const openingCardVisible = ref(false)
+let openingCardShownAt = 0
+let openingCardTimer: ReturnType<typeof setTimeout> | undefined
 
-// 监听路径变化
-watch(() => route.query.path, (newPath) => {
-    if (shareVerified.value) {
-        loadShareFiles(newPath || '/');
-    }
-});
-
-const goHome = () => window.location.href='/';
-</script>
-
-<style lang="scss" scoped>
-// 通用左右分栏面板（随文件页布局宽度自适应）
-.share-wrapper {
-  @apply flex items-center justify-center w-full bg-gray-100;
-  min-height: calc(100vh - 88px); /* 48(header)+40(footer) */
-  padding-top: 40px;
-  padding-bottom: 40px;
-}
-
-.share-hero-panel {
-  @apply w-full max-w-7xl border-t border-t-gray-100 bg-white rounded-xl shadow-lg overflow-hidden grid grid-cols-1 md:grid-cols-2 mx-auto;
-  min-height: 420px;
-}
-
-.share-hero-left {
-  @apply p-6 md:p-10 flex flex-col justify-center;
-}
-
-.share-hero-right {
-  @apply hidden md:flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100;
-}
-
-.hero-title { @apply text-2xl md:text-3xl font-bold text-gray-800 mb-3; }
-.hero-desc { @apply text-gray-600 mb-6; }
-.hero-actions { @apply flex gap-3 mb-4; }
-.hero-footnote { @apply text-sm text-gray-400 mt-2; }
-
-.share-illustration {
-  @apply p-6;
-  :deep(.icon) {
-    width: min(420px, 60vw);
-    height: min(320px, 45vw);
-    color: #94a3b8; /* slate-400 */
+const clearOpeningCardTimer = () => {
+  if (openingCardTimer) {
+    clearTimeout(openingCardTimer)
+    openingCardTimer = undefined
   }
 }
 
-// 分享密码验证页面样式
-.password-form {
-  .password-input { @apply w-full; }
-  .verify-btn { @apply w-full md:w-auto; }
+watch(
+  () => shareInitializing.value && !shareVerified.value && !shareError.value,
+  (opening) => {
+    clearOpeningCardTimer()
+    if (opening) {
+      openingCardTimer = setTimeout(() => {
+        openingCardVisible.value = true
+        openingCardShownAt = Date.now()
+      }, OPENING_CARD_DELAY_MS)
+      return
+    }
+    if (!openingCardVisible.value) {
+      return
+    }
+    const remaining = OPENING_CARD_MIN_VISIBLE_MS - (Date.now() - openingCardShownAt)
+    if (remaining <= 0) {
+      openingCardVisible.value = false
+      return
+    }
+    openingCardTimer = setTimeout(() => {
+      openingCardVisible.value = false
+    }, remaining)
+  },
+  { immediate: true }
+)
+
+const heroVisible = computed(
+  () =>
+    openingCardVisible.value ||
+    shareError.value ||
+    (!shareVerified.value && !shareInitializing.value)
+)
+
+const passwordInput = ref('')
+const passwordInputRef = ref<InstanceType<typeof SharePasswordField>>()
+const verifying = ref(false)
+
+onBeforeMount(async () => {
+  fileDataStore.imgMode = false
+  if (route.query.pwd) passwordInput.value = String(route.query.pwd)
+  await initShare()
+
+  nextTick(() => {
+    if (!shareVerified.value && !shareError.value) {
+      passwordInputRef.value?.focus()
+    }
+  })
+})
+
+const verifyPassword = async () => {
+  if (!passwordInput.value.trim()) {
+    toast.warning('请输入访问密码')
+    return
+  }
+
+  verifying.value = true
+  try {
+    const verified = await verifySharePassword(passwordInput.value)
+    if (verified) {
+      sharePassword.value = passwordInput.value
+      shareVerified.value = true
+      await router.replace({
+        path: route.path,
+        query: { ...(route.query || {}), pwd: passwordInput.value },
+      })
+      await loadShareFiles(normalizeRouteValue(route.query.path) || '/')
+    } else if (!shareError.value) {
+      toast.error('密码错误，请重新输入')
+    }
+  } finally {
+    verifying.value = false
+  }
 }
 
-// 复用 file.vue 的样式
-.zfile-index-body {
-	@apply h-full;
+watch(
+  () => route.query.path,
+  (newPath) => {
+    if (shareVerified.value) {
+      loadShareFiles(normalizeRouteValue(newPath) || '/')
+    }
+  }
+)
+
+const editShareCode = () =>
+  router.push({
+    path: '/share',
+    query: shareError.value?.editCode
+      ? { code: normalizeRouteValue(route.params.shareKey, '') }
+      : {},
+  })
+
+onBeforeUnmount(() => {
+  clearOpeningCardTimer()
+  clearShareRuntime('share-page-unmount')
+})
+</script>
+
+<style lang="scss" scoped>
+.zf-file-index__body > div:has(.zf-file-table--empty),
+.zf-file-index__body > div:has(.zf-file-table--only-back),
+.zf-file-index__body > div:has(.zf-gallery__body--empty),
+.zf-file-index__body > div:has(.zf-file-card) {
+  @apply flex h-full min-h-0 flex-col;
 }
 
-.zfile-index-body > div:has(.zfile-table-empty) {
-	@apply h-full;
+.zf-file-index__body > div:has(.zf-file-table--empty) > .zf-file-view,
+.zf-file-index__body > div:has(.zf-file-table--only-back) > .zf-file-view,
+.zf-file-index__body > div:has(.zf-gallery__body--empty) > .zf-file-view,
+.zf-file-index__body > div:has(.zf-file-card) > .zf-file-view {
+  @apply min-h-0 flex-1;
 }
 
-// 分享面包屑样式
-.share-breadcrumb {
-	@apply px-4 py-3 bg-gray-50 border-b border-gray-200;
-
-	.el-breadcrumb-item.is-link {
-		@apply cursor-pointer;
-
-		&:hover {
-			@apply text-blue-600;
-		}
-	}
+.zf-file-index__body :deep(.zf-file-table--empty .el-scrollbar__view) {
+  @apply h-full;
 }
 
-// 居中模式
-.zfile-index-table-center {
-	@apply w-[80%] mx-auto;
+.zf-file-index__table--center {
+  @apply mx-auto w-4/5;
+
+  @media (width < 768px) {
+    width: 87.5%;
+    --zf-file-gutter: 0.5rem;
+  }
 }
 
-// 卡片模式
-.zfile-index-table-card {
-	@apply w-11/12 max-w-7xl mx-auto;
+.zf-file-index__table--card {
+  @apply mx-auto w-11/12 max-w-7xl;
 
-	&::after {
-		content: "";
-		@apply top-2 h-2.5 block relative;
-	}
+  &::after {
+    content: '';
+    @apply relative top-2 block h-2.5;
+  }
 
-	.z-file-view {
-		@apply my-5 p-5 rounded-lg shadow-lg;
-	}
+  .zf-file-view {
+    @apply my-5 rounded-zf-md bg-surface p-5 shadow-lg;
+  }
 }
 </style>
 
 <route lang="yaml">
 meta:
   layout: file
+  guestScene: share
 </route>

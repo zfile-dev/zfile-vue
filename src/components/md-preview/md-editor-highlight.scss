@@ -1,0 +1,5 @@
+@use 'sass:meta';
+
+.md-editor {
+  @include meta.load-css('highlight.js/styles/atom-one-dark');
+}

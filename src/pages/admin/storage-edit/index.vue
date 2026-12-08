@@ -1,832 +1,617 @@
 <template>
-  <el-form :model="storageItem"
-          :label-width="globalConfigStore.adminForm.labelWidth"
-          :label-position="globalConfigStore.adminForm.labelPosition"
-          :size="globalConfigStore.adminForm.size"
-          scroll-to-error
-          status-icon
-          class="zfile-storage-edit z-admin-form"
-          :rules="rules" ref="storageEditForm">
-
-    <cancel title="存储源信息" to="/admin/storage-list">
-      请维护您的存储源信息，可参考
-      <a class="link" target="_blank" href="https://docs.zfile.vip/category/%E5%AD%98%E5%82%A8%E6%BA%90%E7%A4%BA%E4%BE%8B%E9%85%8D%E7%BD%AE">ZFile 存储源配置文档</a>
-    </cancel>
-
-    <el-form-item label="存储源名称" prop="name">
-      <el-input v-model="storageItem.name"/>
-    </el-form-item>
-
-    <el-form-item label="存储源别名" prop="key">
-      <el-input v-model="storageItem.key"/>
-      <div class="el-form-item-tips">
-        存储源别名，用于 URL 中展示, 如 {{ concatPath(serverAddress, storageItem.key || "{存储源别名}") }}
-      </div>
-    </el-form-item>
-
-    <el-form-item label="存储源备注">
-      <el-input type="textarea" :rows="3"
-                placeholder="请输入存储源备注" v-model="storageItem.remark"/>
-      <div class="el-form-item-tips">
-        存储源备注信息, 用于辅助管理员区分不同的存储源, 此字段仅管理员可见
-      </div>
-    </el-form-item>
-
-    <el-form-item label="存储策略" prop="type">
-      <el-select :disabled="isEditMode" :filterable="isNotMobile" v-model="storageItem.type" placeholder="请选择存储策略">
-        <el-option :key="item.key"
-                   v-for="(item) in supportStorageType"
-                   :label="item.description"
-                   :value="item.key">
-        </el-option>
-      </el-select>
-    </el-form-item>
-
-    <el-form-item label="是否启用">
-      <el-switch v-model="storageItem.enable"/>
-      <div class="el-form-item-tips">
-        如不启用，则在前台不显示，且不可访问.
-      </div>
-    </el-form-item>
-
-    <el-form-item label="是否默认打开画廊模式">
-      <el-switch v-model="storageItem.defaultSwitchToImgMode"/>
-      <div class="el-form-item-tips">
-        启用后，每次切换到此存储源，将自动打开画廊模式（适用于纯图片的存储源）
-      </div>
-    </el-form-item>
-
-    <div v-for="(item) in storageSourceParamList" :key="item.key">
-      <el-form-item
-        v-if="fieldShowMap[item.key]"
-        :label="item.name"
-        :required="item.required"
-        :prop="'storageSourceAllParam.' + item.key">
-
-        <template #label v-if="item.pro">
-          {{item.name}}
-          <span class="badge-blue">Pro</span>
-        </template>
-
-        <!-- Endpoint -->
-        <el-select :filterable="isNotMobile" allow-create default-first-option
-                   v-if="item.key === 'endPoint' && constant.region.hasOwnProperty(storageItem.type)"
-                   style="width: 100%"
-                   v-model="storageItem.storageSourceAllParam.endPoint">
-          <el-option v-for="endPoint in constant.region[storageItem.type]" :label="endPoint.name" :value="endPoint.val" :key="endPoint.name">
-            <span style="float: left">{{ endPoint.name }}</span>
-            <span style="float: right; color: #8492a6; font-size: 13px">{{endPoint.val}}</span>
-          </el-option>
-        </el-select>
-
-        <!-- sharepoint 网站列表 -->
-        <el-select :filterable="isNotMobile"
-                   v-else-if="item.key === 'siteId' && isSharePoint(storageItem.type)"
-                   placeholder="请选择站点列表"
-                   v-model="storageItem.storageSourceAllParam.siteId" class="input-with-select">
-          <el-option v-for="option in sharepointSites" :key="option.id" :label="option.displayName" :value="option.id">
-					<span style="float: left">
-						{{ option.displayName }}
-						<el-tag type="success" v-if="option.displayName === 'Communication site'">默认网站</el-tag>
-					</span>
-            <el-popover
-              placement="right"
-              width="400"
-              trigger="hover"
-              :content="option.webUrl"
+  <div class="flex h-full flex-col">
+    <el-form
+      :key="String(route.params.storageId || '')"
+      ref="storageEditForm"
+      :model="storageItem"
+      :label-width="globalConfigStore.adminForm.labelWidth"
+      :label-position="globalConfigStore.adminForm.labelPosition"
+      :size="globalConfigStore.adminForm.size"
+      scroll-to-error
+      status-icon
+      class="zf-storage-edit zf-admin-form flex min-h-0 flex-1 flex-col"
+      :rules="rules"
+      :validate-on-rule-change="false"
+    >
+      <AdminSettingLayout>
+        <AdminPageHeader title="存储源信息" back-to="/admin/storage-list">
+          <template #action>
+            <a
+              class="link text-sm"
+              target="_blank"
+              href="https://docs.zfile.vip/category/%E5%AD%98%E5%82%A8%E6%BA%90%E7%A4%BA%E4%BE%8B%E9%85%8D%E7%BD%AE"
+              >ZFile 存储源配置文档</a
             >
-              <template #reference>
-                <el-link target="_blank" :icon="LinkIcon" :href="option.webUrl" :underline="false" class="float-right" type="primary">查看网站</el-link>
-              </template>
-            </el-popover>
-          </el-option>
-        </el-select>
+          </template>
+        </AdminPageHeader>
 
-        <!-- sharepoint 网站子目录 -->
-        <el-select :filterable="isNotMobile"
-                   v-else-if="item.key === 'listId' && isSharePoint(storageItem.type)"
-                   placeholder="请选择网站子目录"
-                   v-model="storageItem.storageSourceAllParam.listId" class="input-with-select">
-          <el-option v-for="option in sharepointSiteLists" :key="option.id" :label="option.displayName" :value="option.id">
-					<span style="float: left">
-						{{ option.displayName }}
-						<el-tag type="success" v-if="option.displayName === 'Communication site'">默认网站</el-tag>
-					</span>
-            <el-popover
-              placement="right"
-              width="400"
-              trigger="hover"
-              :content="option.webUrl"
+        <ZInfoCard
+          v-if="createBlockedByQuota && createQuotaNotice"
+          type="warning"
+          :title="createQuotaNotice.title"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span>{{ createQuotaNotice.description }}</span>
+            <el-button
+              v-if="isProEdition"
+              type="primary"
+              link
+              size="small"
+              @click="router.push('/admin/license')"
             >
-              <template #reference>
-                <el-link target="_blank" :icon="Link" :href="option.webUrl" :underline="false" class="float-right" type="primary">查看网站</el-link>
-              </template>
-            </el-popover>
-          </el-option>
-        </el-select>
-
-        <!-- gd 网盘选择 -->
-        <el-select :filterable="isNotMobile"
-                   v-else-if="item.key === 'driveId' && drivesList?.length > 0"
-                   placeholder="请选择驱动器列表"
-                   v-model="storageItem.storageSourceAllParam.driveId" class="input-with-select">
-          <el-option value="" label="默认空间">
-					<span class="float-left">
-            默认空间
-					</span>
-            <span class="float-right">
-            <el-tag type="primary" class="float-right">
-              个人盘
-            </el-tag>
-          </span>
-          </el-option>
-          <el-option v-for="option in drivesList" :key="option.id" :label="option.name" :value="option.id">
-					<span class="float-left">
-						{{ option.name }}
-					</span>
-            <el-popover
-              placement="left"
-              width="400"
-              trigger="hover"
-              :content="option.id"
-            >
-              <template #reference>
-                <el-tag type="success" class="float-right">
-                  团队盘
-                </el-tag>
-              </template>
-            </el-popover>
-          </el-option>
-        </el-select>
-
-        <!-- s3 存储器列表 -->
-        <el-select
-					allow-create
-          :filterable="isNotMobile"
-          v-else-if="item.key === 'bucketName' && bucketList?.length > 0"
-          placeholder="请选择存储器列表"
-          v-model="storageItem.storageSourceAllParam.bucketName" class="input-with-select">
-          <el-option v-for="option in bucketList" :key="option.name"
-                     :label="option.name" :value="option.name">
-					<span class="float-left">
-						{{ option.name }}
-					</span>
-            <span class="float-right">
-            {{ option.date }}
-          </span>
-          </el-option>
-        </el-select>
-
-        <!-- s3 跨域配置列表 -->
-        <div class="w-full" v-else-if="item.key === 'corsConfigList'">
-          <Cors v-model="storageItem.storageSourceAllParam['corsConfigList']" />
-          <div class="text-sm text-gray-400" v-html="corsTips">
+              前往授权管理
+            </el-button>
           </div>
-        </div>
+        </ZInfoCard>
 
-        <!-- 通用下拉选择 -->
-        <template v-else-if="item.type === 'select'">
-          <el-select :allow-create="item.optionAllowCreate" :filterable="isNotMobile" default-first-option v-model="storageItem.storageSourceAllParam[item.key]">
-            <el-option v-for="option in item.options" :label="option.label" :value="option.value"></el-option>
-          </el-select>
-        </template>
-
-        <!-- 通用 switch 开关 -->
-        <template v-else-if="item.type === 'switch'">
-          <el-switch v-model="storageItem.storageSourceAllParam[item.key]" />
-        </template>
-
-        <!-- 通用 input -->
-        <template v-else-if="item.type === 'input'">
-          <el-input v-if="trimInputFields.includes(item.key)" v-model.trim="storageItem.storageSourceAllParam[item.key]" :disabled="inputIsReadOnly(item.key)" />
-          <el-input v-else v-model="storageItem.storageSourceAllParam[item.key]"/>
-        </template>
-
-	      <!-- 通用 input-number -->
-	      <template v-else-if="item.type === 'number'">
-		      <el-input-number v-model="storageItem.storageSourceAllParam[item.key]"/>
-	      </template>
-
-        <!-- 通用 textarea -->
-        <template v-else-if="item.type === 'textarea'">
-          <el-input type="textarea" v-model="storageItem.storageSourceAllParam[item.key]" />
-        </template>
-
-        <div v-else>
-          服务端配置错误, 字段 {{ item.key }} 类型为 {{ item.type }}, 不支持此类型的渲染.
-        </div>
-
-        <div class="el-form-item-tips">
-          <!-- 通用链接 -->
-          <div v-if="item.link">
-            <span v-if="item.key === 'accessToken'" class="flex items-center">
-              <el-link target="_blank" :icon="LinkIcon" type="info"
-                       :href="item.link + '?clientId=' + encodeURIComponent(storageItem.storageSourceAllParam['clientId'])
-                            + '&clientSecret=' + encodeURIComponent(storageItem.storageSourceAllParam['clientSecret'])
-                            + '&redirectUri=' + encodeURIComponent(storageItem.storageSourceAllParam['redirectUri'])">
-                {{ item.linkName }}
-              </el-link>
-              <i-ic-baseline-content-copy @click="copyText(item.link + '?clientId=' + encodeURIComponent(storageItem.storageSourceAllParam['clientId'])
-                                      + '&clientSecret=' + encodeURIComponent(storageItem.storageSourceAllParam['clientSecret'])
-                                      + '&redirectUri=' + encodeURIComponent(storageItem.storageSourceAllParam['redirectUri']))"
-                                          class="inline cursor-pointer ml-2 w-4 text-lg relative" />
+        <ol
+          v-if="pageLoading"
+          class="zf-storage-edit__wizard-steps animate-pulse"
+          aria-hidden="true"
+        >
+          <li v-for="i in 3" :key="i" class="zf-storage-edit__wizard-step">
+            <span class="wizard-step__connector wizard-step__connector--left" />
+            <span class="wizard-step__connector wizard-step__connector--right" />
+            <span class="wizard-step__badge" />
+            <span class="wizard-step__title">
+              <span class="inline-block h-3 w-14 rounded-zf-sm bg-border align-middle" />
             </span>
-            <el-link v-else target="_blank" :icon="LinkIcon" :href="item.link">{{ item.linkName }}</el-link>
-          </div>
+          </li>
+        </ol>
+        <ol v-else ref="stepsRef" class="zf-storage-edit__wizard-steps">
+          <li
+            v-for="(step, idx) in renderSteps"
+            :key="step.key"
+            class="zf-storage-edit__wizard-step"
+            :class="{
+              'is-active': idx === currentStepIndex,
+              'is-done': isStepDone(idx),
+              'is-clickable': canClickStep(idx),
+              'next-is-done': idx + 1 < renderSteps.length && isStepDone(idx + 1),
+            }"
+            :role="canClickStep(idx) ? 'button' : undefined"
+            :tabindex="canClickStep(idx) ? 0 : undefined"
+            :aria-current="idx === currentStepIndex ? 'step' : undefined"
+            @click="onStepClick(idx)"
+            @keydown.enter.prevent="onStepClick(idx)"
+            @keydown.space.prevent="onStepClick(idx)"
+          >
+            <span class="wizard-step__connector wizard-step__connector--left" />
+            <span class="wizard-step__connector wizard-step__connector--right" />
 
-          <!-- 通用描述信息 -->
-          <div v-if="item.description" v-html="item.description">
-          </div>
+            <span class="wizard-step__badge">
+              <CheckIcon v-if="isStepDone(idx)" class="wizard-step__glyph" />
+              <component :is="step.icon" v-else class="wizard-step__glyph" />
+            </span>
 
-          <div class="font-bold" v-if="item.key === 'domain' && storageItem.storageSourceAllParam['domain']">
-            注意:
-            <ul>
-              <li v-show="showSchemaTips"
-                  class="text-red-500">如果你的 zfile 是 https，则该存储源的下载域名也应是 https，否则可能会影响打包下载和批量下载!</li>
-              <li>需域名支持跨域访问，否则可能会导致下载/预览失败.</li>
-            </ul>
-          </div>
-          <!--  onedrive 动态地址提示 -->
-          <div v-if="item.key === 'redirectUri' && item.description && ['onedrive', 'sharepoint'].includes(storageItem.type)">
-            如：{{ concatPath(serverAddress, 'onedrive/callback') }}
-            <i-ic-baseline-content-copy @click="copyText(concatPath(serverAddress, 'onedrive/callback'))" class="inline cursor-pointer ml-1" />
-          </div>
-          <div v-if="item.key === 'redirectUri' && item.description && ['onedrive-china', 'sharepoint-china'].includes(storageItem.type)">
-            如：{{ concatPath(serverAddress, 'onedrive/china-callback') }}
-            <i-ic-baseline-content-copy @click="copyText(concatPath(serverAddress, 'onedrive/china-callback'))" class="inline cursor-pointer ml-1" />
-          </div>
-          <div v-if="item.key === 'redirectUri' && item.description && storageItem.type === 'google-drive'">
-            如：{{ concatPath(serverAddress, 'gd/callback') }}
-            <i-ic-baseline-content-copy @click="copyText(concatPath(serverAddress, 'gd/callback'))" class="inline cursor-pointer ml-1" />
-          </div>
-          <div v-if="item.key === 'accessToken' && storageItem.type === 'open115'">
-            <open115-login :app-id="storageItem.storageSourceAllParam.clientId" @success="onOpen115LoginSuccess" />
-          </div>
+            <span class="wizard-step__title">{{ step.title }}</span>
+          </li>
+        </ol>
+
+        <AdminSettingSkeleton
+          v-if="pageLoading"
+          embedded
+          :groups="[
+            { header: false, rows: ['input', 'input', 'block', 'input'] },
+            { header: false, rows: ['switch', 'input', 'input'] },
+          ]"
+        />
+        <div v-else class="storage-edit-step-panel">
+          <StorageEditStep
+            v-model:storage-item="storageItem"
+            :step="currentStep"
+            :support-storage-type="supportStorageType"
+            :is-edit-mode="isEditMode"
+            :field-show-map="fieldShowMap"
+            :bucket-list="bucketList"
+            :drives-list="drivesList"
+            :sharepoint-sites="sharepointSites"
+            :sharepoint-site-lists="sharepointSiteLists"
+            :cors-tips="corsTips"
+            :bucket-region-tip="bucketRegionTip"
+            :show-schema-tips="showSchemaTips"
+            :server-address="serverAddress"
+            :webdav-copy-probe-loading="webdavCopyProbeLoading"
+            :webdav-copy-probe-disabled="pageLoading || connectionTestLoading"
+            @open115-login="onOpen115LoginSuccess"
+            @baidu-netdisk-login="onBaiduNetdiskLoginSuccess"
+            @probe-webdav-copy-capability="probeWebdavCopyCapability"
+          />
         </div>
-      </el-form-item>
-    </div>
+      </AdminSettingLayout>
+    </el-form>
 
-    <el-form-item :label-width="globalConfigStore.adminForm.labelWidth" class="admin-from-footer">
-      <el-button class="ml-auto" type="primary" :icon="CheckBadgeIcon" :loading="loading" @click="submitForm">保存设置</el-button>
-    </el-form-item>
+    <el-tour
+      v-model="fieldTourVisible"
+      :close-on-press-escape="false"
+      :scroll-into-view-options="{ behavior: 'instant', block: 'center' }"
+      :content-style="{ width: 'min(320px, calc(100vw - 32px))' }"
+    >
+      <el-tour-step
+        :target="fieldTourTarget"
+        :title="fieldTour?.title"
+        :description="fieldTour?.description"
+        :next-button-props="{ children: '知道了' }"
+      />
+      <template #indicators><span /></template>
+    </el-tour>
 
-  </el-form>
+    <Teleport defer to="main">
+      <StorageEditFooter
+        :loading="pageLoading"
+        :is-first-step="isFirstStep"
+        :is-last-step="isLastStep"
+        :is-edit-mode="isEditMode"
+        :show-connection-test="showFooterConnectionTest"
+        :connection-test-loading="connectionTestLoading"
+        :connection-test-state="connectionTestState"
+        :connection-test-result="connectionTestResult"
+        :webdav-copy-probe-loading="webdavCopyProbeLoading"
+        :save-disabled="createBlockedByQuota"
+        @prev="goPrev"
+        @next="goNext"
+        @submit="handleSubmit"
+        @test-connection="testConnection"
+        @clear-connection-test="resetConnectionTest"
+      />
+    </Teleport>
+  </div>
 </template>
 
-<script setup>
-import {CheckBadgeIcon, LinkIcon} from '@heroicons/vue/24/solid'
-
-import useAdminSetting from "~/composables/admin/useAdminSetting";
-const { siteSetting } = useAdminSetting();
-
-import useGlobalConfigStore from "~/stores/global-config";
-let globalConfigStore = useGlobalConfigStore();
-
+<script setup lang="ts">
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
+import type { FormInstance } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
+import CheckIcon from '~icons/heroicons/check-20-solid'
+import { loadSiteConfigReq } from '~/api/admin/admin-setting'
+import { loadStorageListReq } from '~/api/admin/admin-storage'
+import ZInfoCard from '~/components/ZInfoCard.vue'
+import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
+import useEdition from '~/composables/useEdition'
 import {
-  loadStorageItemReq,
-  loadSupportStorageReq,
-  storageParamsReq,
-  saveStorageSettingReq, existStorageKeyReq
-} from "~/api/admin/admin-storage";
-import {ElMessageBox} from "element-plus";
-import {loadSharePointSiteListsReq, loadSharePointSitesReq} from "~/api/tools/tools-sharepoint";
-import { loadS3BucketsReq, loadS3CorsConfigReq } from "~/api/tools/tools-s3";
-import { loadGDDrivesReq } from "~/api/tools/tools-gd";
-import { toClipboard } from "@soerenmartius/vue3-clipboard";
-import { concatPath, convertStr, isNotMobile } from "~/utils";
+  buildQuotaLimitTooltip,
+  buildResourceQuotaNotice,
+  isQuotaReached,
+} from '~/utils/resource-quota'
+import useGlobalConfigStore from '~/stores/global-config'
+import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
+import { useModalLayerRegistration } from '~/composables/useModalLayer'
+import StorageEditFooter from './components/StorageEditFooter.vue'
+import StorageEditStep from './components/StorageEditStep.vue'
+import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
+import { useStorageEditData } from './composables/useStorageEditData'
+import { useStorageEditRules } from './composables/useStorageEditRules'
+import { useStorageEditSubmit } from './composables/useStorageEditSubmit'
+import { useStorageEditWizard } from './composables/useStorageEditWizard'
+import { useStorageProviderTools } from './composables/useStorageProviderTools'
+import { useStorageSourceParams } from './composables/useStorageSourceParams'
+import { useWebdavCopyCapabilityProbe } from './composables/useWebdavCopyCapabilityProbe'
+import {
+  useStorageTestConnection,
+  isConnectionProbeUnsupported,
+} from './composables/useStorageTestConnection'
 
-let router = useRouter();
-let route = useRoute();
+const { configData: siteSetting } = useAdminConfigPage(loadSiteConfigReq, undefined, undefined, {
+  cacheKey: 'admin-config-site',
+})
+const globalConfigStore = useGlobalConfigStore()
+const toast = useToast()
+const router = useRouter()
+const route = useRoute()
+const storageEditForm = ref<FormInstance>()
+const { isProEdition, licenseMaxStorages } = useEdition()
 
-// 当前正在编辑的存储源 key
-let currentEditStorageKey = null;
-
-let storageEditForm = ref();
-const submitForm = () => {
-  storageEditForm.value.validate(checked => {
-    if (checked) {
-      loading.value = true;
-      saveStorageSettingReq(storageItem.value).then((res) => {
-				let saveId = res.data;
-				if (!isEditMode.value) {
-					router.replace(`/admin/storage-edit/${saveId}`);
-				}
-        let saveMsg = '保存成功, 是否前往用户管理配置权限（不配置将无法访问该存储源）？';
-
-        isEditMode.value = true;
-        ElMessageBox.confirm(saveMsg, '提示', {
-          confirmButtonText: '前往用户管理设置',
-          cancelButtonText: '返回存储源列表',
-          closeOnClickModal: false,
-          closeOnPressEscape: false,
-          showClose: false,
-          type: 'success',
-          callback: action => {
-            if (action === 'confirm') {
-              router.push('/admin/user-list');
-            } else {
-              router.push('/admin/storage-list');
-            }
-          }
-        });
-      }).finally(() => {
-        loading.value = false;
-      })
-    } else {
-      ElMessage.warning('表单验证失败, 请检查表单数据是否填写正确');
-      return false;
+const { storageItem, supportStorageType, loading, initialized, isEditMode, currentEditStorageKey } =
+  useStorageEditData(route)
+const existingStorageCount = ref<number | null>(null)
+const createBlockedByQuota = computed(
+  () => !isEditMode.value && isQuotaReached(existingStorageCount.value, licenseMaxStorages.value)
+)
+const createQuotaNotice = computed(() => {
+  if (existingStorageCount.value == null || licenseMaxStorages.value == null) return null
+  return buildResourceQuotaNotice('存储源', existingStorageCount.value, licenseMaxStorages.value)
+})
+const createQuotaTooltip = computed(() =>
+  licenseMaxStorages.value != null
+    ? buildQuotaLimitTooltip('存储源', licenseMaxStorages.value, '新增')
+    : ''
+)
+watch(
+  [isEditMode, licenseMaxStorages],
+  async ([editing, maxStorages]) => {
+    if (editing || maxStorages == null) {
+      existingStorageCount.value = null
+      return
     }
-  })
-}
-
-/**
- * 初始化支持的存储源列表和存储源数据
- */
-let useInitData = () => {
-  // 存储源数据
-  let storageItem = ref({
-    orderNum: null,
-    name: '',
-    type: '',
-    remark: '',
-    alias: '',
-    defaultSwitchToImgMode: false,
-    enable: true,
-    enableFileOperator: true,
-    enableFileAnnoOperator: false,
-    enableCache: false,
-    autoRefreshCache: false,
-    storageSourceAllParam: {
-      endPoint: '',
-      pathStyle: '',
-      isPrivate: false,
-      accessKey: null,
-      secretKey: null,
-      bucketName: null,
-      host: null,
-      port: null,
-      filePath: null,
-      accessToken: null,
-      refreshToken: null,
-      secretId: null,
-      username: null,
-      password: null,
-      privateKey: null,
-      passphrase: null,
-      basePath: "",
-      domain: "",
-      listId: "",
-      redirectUri: "",
-      siteId: "",
-      proxyDomain: '',
-      downloadLinkType: '',
-      clientId: '',
-      clientSecret: '',
-      region: '',
-      autoConfigCors: false,
-      driveId: ''
-    },
-  });
-
-  // 加载指定存储源的数据
-  const loadStorageItem = (storageId) => {
-    loadStorageItemReq(storageId).then((res) => {
-      res.data.type = res.data.type.key;
-      storageItem.value = res.data;
-      currentEditStorageKey = res.data.key;
-    })
-  }
-
-  let isEditMode = ref(false);
-
-  // 支持的所有存储策略
-  let supportStorageType = ref([]);
-  onMounted(() => {
-    // 获取支持的所有存储引擎
-    loadSupportStorageReq().then((response) => {
-      supportStorageType.value = response.data;
-    });
-
-    // 获取 url 参数中的存储源 id, 如果没 id, 表示是新增, 不初始化加载数据
-    let storageId = route.params.storageId;
-    if (storageId) {
-      isEditMode.value = true;
-      loadStorageItem(storageId);
+    try {
+      const res = await loadStorageListReq({} as Record<string, never>)
+      existingStorageCount.value = Array.isArray(res.data) ? res.data.length : 0
+    } catch {
+      existingStorageCount.value = null
     }
-  })
+  },
+  { immediate: true }
+)
+const { storageSourceParamList, fieldShowMap, paramsLoading } = useStorageSourceParams(
+  storageItem,
+  isEditMode
+)
+const baselineReady = ref(false)
+const { dirty, markSaved } = useSnapshotDirty(() => storageItem.value, {
+  paused: () => !baselineReady.value,
+})
+const pageLoading = computed(() => loading.value || (initialized.value && !baselineReady.value))
+watch(
+  () => route.params.storageId,
+  () => {
+    baselineReady.value = false
+  },
+  { flush: 'sync' }
+)
+watch(
+  [initialized, paramsLoading],
+  async () => {
+    await nextTick()
+    if (!initialized.value || paramsLoading.value || baselineReady.value) return
+    markSaved()
+    baselineReady.value = true
+  },
+  { immediate: true }
+)
+useUnsavedChangesGuard(dirty, { loading, saving: loading })
+const stepsRef = ref<HTMLElement | null>(null)
+const { rules } = useStorageEditRules(currentEditStorageKey, storageSourceParamList)
+const {
+  bucketList,
+  corsTips,
+  bucketRegionTip,
+  drivesList,
+  sharepointSites,
+  sharepointSiteLists,
+  showSchemaTips,
+  onOpen115LoginSuccess,
+  onBaiduNetdiskLoginSuccess,
+} = useStorageProviderTools(storageItem)
 
-  // loading
-  let loading = ref(false);
-  // 表单校验规则
-  let rules = ref({
-    name: [{required: true, message: '请输入存储源名称'}],
-    key: [
-      {
-        validator: (rule, value, callback) => {
-          if (value === undefined || value === null || value === '') {
-            callback();
-            return;
-          }
-
-          if (constant.systemNames.includes(value)) {
-            callback(new Error('不可占用系统级名称，请修改。'));
-            return;
-          }
-
-
-          let reg = /^[\w\-]+$/;
-          if (!reg.test(value)) {
-            callback(new Error('只允许使用字母、数字、下划线、横杠。'));
-            return;
-          }
-
-          if (currentEditStorageKey === value) {
-            callback();
-            return;
-          }
-          existStorageKeyReq({storageKey: value}).then((res) => {
-            if (res.data) {
-              callback(new Error('该存储源别名已存在，请修改。'));
-            } else {
-              callback();
-            }
-          })
-        },
-      }
-    ],
-    type: [{required: true, message: '存储策略不能为空'}],
-    'storageSourceAllParam.url': [
-      {
-        type: 'url', message: '请输入正确的地址，需以 http:// 或 https:// 开头'
-      },
-    ],
-    'storageSourceAllParam.domain': [
-      {
-        type: 'url', message: '请输入正确的域名，需以 http:// 或 https:// 开头'
-      },
-      {
-        validator: (rule, value, callback) => {
-          if (value === undefined || value === null || value === '') {
-            callback();
-            return;
-          }
-
-          if (window.location.protocol === 'https:' && value.indexOf('http://') === 0) {
-            callback(new Error('检测到当前 ZFile 站点是 https 协议, 受浏览器限制, 此处也必须是 https 协议, 否则可能无法正常使用.'));
-            return;
-          }
-
-          callback();
-        },
-      }
-    ],
-    'storageSourceAllParam.endPointScheme': [
-      {
-        validator: (rule, value, callback) => {
-          if (value === undefined || value === null || value === '') {
-            callback();
-            return;
-          }
-
-          if (window.location.protocol === 'https:' && value === 'http') {
-            callback(new Error('检测到当前 ZFile 站点是 https 协议, 受浏览器限制, 此处也必须是 https 协议, 否则可能无法正常使用.'));
-            return;
-          }
-
-          callback();
-        },
-      }
-    ],
-    'storageSourceAllParam.filePath': [
-      {
-        validator: (rule, value, callback) => {
-          if (value === undefined || value === null || value === '') {
-            callback(new Error('本地存储路径不能为空'));
-            return;
-          }
-
-          let isLinuxAbsolutePath = /^\/.*/.test(value);
-          let isWindowsAbsolutePath = /^[a-zA-Z]+:.*/.test(value);
-          console.log(isLinuxAbsolutePath, isWindowsAbsolutePath);
-          if (!isLinuxAbsolutePath && !isWindowsAbsolutePath) {
-            callback(new Error('本地存储路径必须是绝对路径，Linux 以 / 开头，Windows 以盘符开头'));
-            return;
-          }
-
-          callback();
-        },
-      }
-    ],
-    'storageSourceAllParam.bucketName': [
-      {
-        required: true, message: '请选择存储器列表'
-      }
-    ]
-  })
-
-  return { storageItem, supportStorageType, loading, rules, isEditMode }
-}
-let { storageItem, supportStorageType, loading, rules, isEditMode } = useInitData();
-
-let useS3Util = () => {
-  let bucketList = ref([]);
-  let corsTips = ref('');
-
-  let s3Credentials = computed(() => {
-    return {
-      accessKey: storageItem.value.storageSourceAllParam.accessKey || storageItem.value.storageSourceAllParam.secretId,
-      secretKey: storageItem.value.storageSourceAllParam.secretKey,
-      endPoint: storageItem.value.storageSourceAllParam.endPoint,
-      region: storageItem.value.storageSourceAllParam.region,
-      bucketName: storageItem.value.storageSourceAllParam.bucketName,
-    }
-  })
-
-  watch(() => s3Credentials.value, (val) => {
-    if (!constant.storageType.s3Type.includes(storageItem.value.type)) {
-      return;
-    }
-    if (val.accessKey && val.secretKey && val.endPoint) {
-      loadS3BucketList(val);
-
-      if (val.bucketName) {
-        loadCorsConfig(val);
-      }
-    }
-  })
-
-  const loadS3BucketList = (s3Credentials) => {
-    loadS3BucketsReq(s3Credentials).then((res) => {
-      bucketList.value = res.data;
-    }).catch((e) => {
-      bucketList.value = [];
-    })
-  }
-
-  const loadCorsConfig = (s3Credentials) => {
-    loadS3CorsConfigReq(s3Credentials).then((res) => {
-      storageItem.value.storageSourceAllParam['corsConfigList'] = res.data;
-      corsTips.value = '以上是自动获取到的跨域配置，如未正确配置跨域，可能会导致在线预览和上传失败。';
-    }).catch((e) => {
-      corsTips.value = '自动获取跨域配置失败，可能是存储源不支持/无需跨域配置，或者没有权限获取跨域配置或其他原因。<br>报错信息：' + e.response.data.msg;
-    })
-  }
-
-  return { bucketList, corsTips }
-}
-
-let { bucketList, corsTips } = useS3Util();
-
-
-let useGDUtil = () => {
-  let drivesList = ref([]);
-
-  let param = computed(() => {
-    return {
-      accessToken: storageItem.value.storageSourceAllParam.accessToken,
-    }
-  })
-
-  watch(() => param.value, (val) => {
-    if (storageItem.value.type !== 'google-drive') {
-      return;
-    }
-    loadDrives(val);
-  })
-
-  const loadDrives = (param) => {
-    loadGDDrivesReq(param).then((res) => {
-      drivesList.value = res.data;
-    }).catch((e) => {
-      drivesList.value = [];
-    })
-  }
-
-  return { drivesList }
-}
-
-let { drivesList } = useGDUtil();
-
-
-/**
- * sharepoint 工具
- */
-let useSharePointUtil = () => {
-  let sharepointSites = ref([]);
-  let sharepointSiteLists = ref([]);
-
-  const isSharePoint = (type) => {
-    return type.indexOf('sharepoint') !== -1;
-  }
-
-  const getSharePointType = (storageType) => {
-    return storageType === 'sharepoint' ? 'Standard' : 'China';
-  }
-
-  watch(() => storageItem.value.storageSourceAllParam.accessToken, (newVal) => {
-    if (newVal) {
-      loadSharePointSites();
-    }
-  })
-
-  const loadSharePointSites = () => {
-    let storageType = storageItem.value.type;
-    if (isSharePoint(storageType)) {
-      let param = {
-        type: getSharePointType(storageType),
-        accessToken: storageItem.value.storageSourceAllParam.accessToken
-      }
-
-      loadSharePointSitesReq(param).then((res) => {
-        sharepointSites.value = res.data;
-      })
-    }
-  }
-
-  watch(() => storageItem.value.storageSourceAllParam.siteId, (newVal) => {
-    if (newVal) {
-      loadSharePointSiteLists();
-    }
-  })
-
-  const loadSharePointSiteLists = () => {
-    let storageType = storageItem.value.type;
-    if (isSharePoint(storageType)) {
-      let param = {
-        type: getSharePointType(storageType),
-        accessToken: storageItem.value.storageSourceAllParam.accessToken,
-        siteId: storageItem.value.storageSourceAllParam.siteId
-      }
-
-      loadSharePointSiteListsReq(param).then((res) => {
-        sharepointSiteLists.value = res.data;
-      })
-    }
-  }
-
-  return { sharepointSites, sharepointSiteLists, isSharePoint }
-}
-let { sharepointSites, sharepointSiteLists, isSharePoint } = useSharePointUtil();
-
-/**
- * 获取存储策略的参数列表, 及监听切换存储策略时, 自动重新加载参数列表.
- */
-let useLoadStorageSourceParamList = () => {
-  // 监听切换存储策略
-  watch(() => storageItem.value.type, (newVal) => {
-    loadStorageSourceParamList(newVal);
-  })
-
-  // 获取指定存储策略的所有参数
-  let storageSourceParamList = ref([]);
-  let fieldShowMap = ref({});
-
-  const loadStorageSourceParamList = (storageType) => {
-    if (!storageType) {
-      return;
-    }
-    storageParamsReq({storageType}).then((res) => {
-      storageSourceParamList.value = res.data;
-      for (let storageSourceParam of storageSourceParamList.value) {
-        // 如果不是编辑状态，且有默认值，则设置默认值
-        if (!isEditMode.value && storageSourceParam.defaultValue) {
-          storageSourceParam.defaultValue = convertStr(storageSourceParam.defaultValue);
-          storageItem.value.storageSourceAllParam[storageSourceParam.key] = storageSourceParam.defaultValue;
-        } else if (storageSourceParam.key === 'redirectUri' && !storageItem.value.storageSourceAllParam[storageSourceParam.key]) { // 如果是 redirectUri, 且没有值, 则设置默认值
-          storageItem.value.storageSourceAllParam[storageSourceParam.key] = storageSourceParam.defaultValue;
-        }
-
-        if (storageSourceParam.hidden === true) {
-          fieldShowMap.value[storageSourceParam.key] = false;
-          continue;
-        }
-        if (storageSourceParam.condition === "") {
-          fieldShowMap.value[storageSourceParam.key] = true;
-        } else {
-          fieldShowMap.value[storageSourceParam.key] = computed(() => {
-            const predicate = (conditionField, conditionValue, conditionSymbol) => {
-              // 如果依赖的字段不显示, 则不用判断条件，直接返回 false，如果字段以 ? 结尾，则表示不用判断关联字段是否显示
-              let ignoreRelatedField = conditionField.endsWith("?");
-              if (ignoreRelatedField) {
-                conditionField = conditionField.replace("?", "");
-              }
-              if (!ignoreRelatedField && fieldShowMap.value[conditionField] === false) {
-                return false;
-              }
-
-              conditionValue = convertStr(conditionValue);
-
-              if (conditionSymbol === '==') {
-								if (conditionValue === '') {
-									return storageItem.value.storageSourceAllParam[conditionField] === conditionValue || storageItem.value.storageSourceAllParam[conditionField] === null;
-								}
-                return storageItem.value.storageSourceAllParam[conditionField] === conditionValue;
-              } else if (conditionSymbol === '!=') {
-                return storageItem.value.storageSourceAllParam[conditionField] !== conditionValue;
-              } else {
-                return true;
-              }
-            }
-            const parseConditionItem = (item) => {
-              let conditionSymbol;
-              if (item.indexOf("==") !== -1) {
-                conditionSymbol = '==';
-              } else if (item.indexOf("!=") !== -1) {
-                conditionSymbol = '!=';
-              } else {
-                alert(`不支持的表达式 ${item}`);
-              }
-
-              let [conditionField, conditionValue] = item.split(conditionSymbol);
-              return predicate(conditionField, conditionValue, conditionSymbol);
-            }
-
-            // 如 'enableProxyDownload==true||token!=null'
-            let condition = storageSourceParam.condition;
-
-            // 如果是 || 条件，只要有一个条件满足即可，但这里要不能短路，要全部判断，因为涉及到依赖字段的显示隐藏(如判断条件依赖的字段是隐藏状态，那么当前字段也应该隐藏)
-            if (condition.indexOf("||") !== -1) {
-              return condition.split("||").some(item => parseConditionItem(item))
-            } else if (condition.indexOf("&&") !== -1) {  // 如果是 && 条件
-              return condition.split("&&").every(item => parseConditionItem(item))
-            } else {
-              return parseConditionItem(condition);
-            }
-          });
-        }
-      }
-    })
-  }
-
-  return { storageSourceParamList, fieldShowMap }
-}
-let { storageSourceParamList, fieldShowMap } = useLoadStorageSourceParamList();
-
-watch(() => storageSourceParamList.value, (newVal) => {
-  if (newVal) {
-      rules.value = {
-        ...rules.value,
-        ...newVal.reduce((acc, item) => {
-          if (item.required) {
-            acc[`storageSourceAllParam.${item.key}`] = [{required: true, message: `${item.name}不能为空`}];
-          }
-          return acc;
-        }, {})
-      }
-  }
+const {
+  renderSteps,
+  currentStep,
+  currentStepIndex,
+  isFirstStep,
+  isLastStep,
+  visitedStepKeys,
+  goNext,
+  goPrev,
+  goToStep,
+  handleValidationFailure,
+  findStepIndexByProp,
+} = useStorageEditWizard({
+  storageEditForm,
+  storageSourceParamList,
+  fieldShowMap,
+  storageItem,
+  isEditMode,
 })
 
-
-/**
- *  复制
- */
-let copyText = (text) => {
-  toClipboard(text).then(() => {
-    ElMessage.success('复制成功');
-  });
+interface FieldTour {
+  prop: string
+  title: string
+  description: string
 }
 
-const showSchemaTips = computed(() => {
-  return window.location.protocol === 'https:' && storageItem.value.storageSourceAllParam['domain'].indexOf('http://') === 0
+const FIELD_TOURS: Record<string, FieldTour> = {
+  proxyId: {
+    prop: 'storageSourceAllParam.proxyId',
+    title: '网络代理',
+    description: '在这里更换该存储源使用的网络代理。',
+  },
+  searchEnable: {
+    prop: 'searchEnable',
+    title: '文件搜索',
+    description: '开启后保存，用户在该存储源上的搜索权限才会生效。',
+  },
+}
+
+const routeField = computed(() => {
+  const field = route.query.field
+  return typeof field === 'string' ? field : null
+})
+const fieldTour = computed(() => (routeField.value ? FIELD_TOURS[routeField.value] : undefined))
+
+const routeFieldStepKey = computed(() => {
+  if (!isEditMode.value || !baselineReady.value || !routeField.value) return null
+  const index = findStepIndexByProp(routeField.value)
+  return index < 0 ? null : `${routeField.value}:${index}`
 })
 
+const FIELD_TOUR_WAIT_MS = 3000
 
-const trimInputFields = [
-  'endPoint',
-  'accessKey',
-  'secretKey',
-  'accessToken',
-  'refreshToken',
-  'secretId',
-  'clientId',
-  'clientSecret'
-]
+const waitForFieldElement = async (prop: string, isCancelled: () => boolean) => {
+  const deadline = Date.now() + FIELD_TOUR_WAIT_MS
+  while (!isCancelled() && Date.now() < deadline) {
+    const element = storageEditForm.value?.getField(prop)?.$el
+    if (element instanceof HTMLElement) return element
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+  return undefined
+}
+
+const fieldTourVisible = ref(false)
+const fieldTourTarget = shallowRef<HTMLElement>()
+const closeFieldTour = () => {
+  fieldTourVisible.value = false
+}
+
+useModalLayerRegistration(fieldTourVisible, {
+  source: 'storage-field-tour',
+  onEscape: closeFieldTour,
+})
+useDialogBackClose({ visible: () => fieldTourVisible.value, close: closeFieldTour })
+
+watch(currentStepIndex, closeFieldTour)
+watch(
+  currentStepIndex,
+  () => {
+    stepsRef.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  },
+  { flush: 'post' }
+)
+watch(
+  () => route.params.storageId,
+  () => {
+    closeFieldTour()
+    currentStepIndex.value = 0
+    visitedStepKeys.value.clear()
+  }
+)
+
+watch(routeFieldStepKey, async (key, _previousKey, onCleanup) => {
+  closeFieldTour()
+  if (!key || !routeField.value) return
+  const index = findStepIndexByProp(routeField.value)
+  let cancelled = false
+  onCleanup(() => {
+    cancelled = true
+  })
+  currentStepIndex.value = index
+  visitedStepKeys.value.add(renderSteps.value[index].key)
+  const tour = fieldTour.value
+  if (!tour) return
+  const target = await waitForFieldElement(tour.prop, () => cancelled)
+  if (!cancelled && target) {
+    fieldTourTarget.value = target
+    fieldTourVisible.value = true
+  }
+})
 
 const serverAddress = computed(() => {
-	return siteSetting.value?.forceBackendAddress || globalConfigStore.serverAddress
-});
+  return siteSetting.value?.forceBackendAddress || globalConfigStore.serverAddress
+})
 
-const inputIsReadOnly = (key) => {
-	if (storageItem.value.type === 'open115' && (key === 'accessToken' || key === 'refreshToken') ) {
-		return true;
-	}
-	return false;
+const { submitForm } = useStorageEditSubmit({
+  storageEditForm,
+  storageItem,
+  loading,
+  isEditMode,
+  router,
+  handleValidationFailure,
+  onSaved: () => markSaved(),
+})
+const handleSubmit = () => {
+  if (createBlockedByQuota.value) {
+    toast.warning(createQuotaTooltip.value)
+    return
+  }
+  submitForm()
 }
 
-const onOpen115LoginSuccess = (data) => {
-	storageItem.value.storageSourceAllParam['accessToken'] = data.accessToken;
-	storageItem.value.storageSourceAllParam['refreshToken'] = data.refreshToken;
-	storageItem.value.storageSourceAllParam['refreshTokenExpiredAt'] = data.expiredAt;
+const {
+  testConnection,
+  testLoading: connectionTestLoading,
+  testState: connectionTestState,
+  testResult: connectionTestResult,
+  resetTest: resetConnectionTest,
+} = useStorageTestConnection(storageItem)
+
+const { probeCopyCapability: probeWebdavCopyCapability, probeLoading: webdavCopyProbeLoading } =
+  useWebdavCopyCapabilityProbe(storageItem)
+
+const supportConnectionTest = computed(
+  () => !!storageItem.value.type && !isConnectionProbeUnsupported(storageItem.value.type)
+)
+
+// 本地存储可能跳过连接步骤，测试入口需回退到路径步骤。
+const connectionTestStepKey = computed(() =>
+  renderSteps.value.some((step) => step.key === 'connection') ? 'connection' : 'path'
+)
+const connectionTestStepIndex = computed(() =>
+  renderSteps.value.findIndex((step) => step.key === connectionTestStepKey.value)
+)
+
+const showFooterConnectionTest = computed(
+  () =>
+    supportConnectionTest.value &&
+    (isEditMode.value ||
+      (connectionTestStepIndex.value >= 0 &&
+        currentStepIndex.value >= connectionTestStepIndex.value))
+)
+
+const canClickStep = (index: number) => {
+  if (index <= currentStepIndex.value) return true
+  if (isEditMode.value) return true
+  const targetKey = renderSteps.value[index]?.key
+  return targetKey ? visitedStepKeys.value.has(targetKey) : false
 }
 
+const isStepDone = (index: number) => {
+  if (index === currentStepIndex.value) return false
+  if (isEditMode.value) return true
+  return index < currentStepIndex.value
+}
+
+const onStepClick = (index: number) => {
+  if (!canClickStep(index)) return
+  void goToStep(index)
+}
 </script>
 
 <style scoped>
-
-.zfile-storage-edit >>> .el-form-item-input > .el-select {
+.zf-storage-edit :deep(.el-form-item-input > .el-select) {
   width: 100%;
 }
 
+.zf-storage-edit__wizard-steps {
+  --zf-step-active-bg: var(--el-color-primary);
+  --zf-step-active-border: var(--el-color-primary);
+  --zf-step-active-color: var(--el-color-white);
+  --zf-step-active-ring: var(--el-color-primary-light-8);
+  --zf-step-done-bg: var(--el-color-success);
+  --zf-step-done-border: var(--el-color-success);
+  --zf-step-done-color: var(--el-color-white);
+  --zf-step-done-line: var(--el-color-success);
+  display: flex;
+  align-items: flex-start;
+  list-style: none;
+  margin: 4px 0 24px;
+  padding: 0;
+}
+
+:global(html.dark .zf-storage-edit__wizard-steps) {
+  --zf-step-active-bg: rgb(var(--zfile-primary-rgb) / 0.16);
+  --zf-step-active-border: rgb(var(--zf-text-zp-rgb) / 0.5);
+  --zf-step-active-color: rgb(var(--zf-text-zp-rgb));
+  --zf-step-active-ring: rgb(var(--zfile-primary-rgb) / 0.14);
+  --zf-step-done-bg: rgb(var(--zf-text-success-rgb) / 0.12);
+  --zf-step-done-border: rgb(var(--zf-text-success-rgb) / 0.38);
+  --zf-step-done-color: rgb(var(--zf-text-success-rgb));
+  --zf-step-done-line: rgb(var(--zf-text-success-rgb) / 0.34);
+}
+
+.zf-storage-edit__wizard-step {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 4px;
+  user-select: none;
+}
+
+.zf-storage-edit__wizard-step.is-clickable {
+  cursor: pointer;
+}
+
+.wizard-step__badge {
+  position: relative;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-placeholder);
+  border: 2px solid var(--el-border-color);
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.wizard-step__glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.wizard-step__title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+  letter-spacing: 0.25px;
+  transition: color 0.25s ease;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.wizard-step__connector {
+  position: absolute;
+  top: 25px;
+  height: 2px;
+  background: var(--el-border-color);
+  z-index: 0;
+  transition: background-color 0.3s ease;
+}
+
+.wizard-step__connector--left {
+  left: 0;
+  right: 50%;
+  margin-right: 22px;
+}
+
+.wizard-step__connector--right {
+  left: 50%;
+  right: 0;
+  margin-left: 22px;
+}
+
+.zf-storage-edit__wizard-step:first-child .wizard-step__connector--left,
+.zf-storage-edit__wizard-step:last-child .wizard-step__connector--right {
+  display: none;
+}
+
+.zf-storage-edit__wizard-step.is-active .wizard-step__badge {
+  background: var(--zf-step-active-bg);
+  border-color: var(--zf-step-active-border);
+  color: var(--zf-step-active-color);
+  box-shadow: 0 0 0 4px var(--zf-step-active-ring);
+}
+
+.zf-storage-edit__wizard-step.is-active .wizard-step__title {
+  color: rgb(var(--zf-text-zp-rgb));
+  font-weight: 600;
+}
+
+.zf-storage-edit__wizard-step.is-done .wizard-step__badge {
+  background: var(--zf-step-done-bg);
+  border-color: var(--zf-step-done-border);
+  color: var(--zf-step-done-color);
+}
+
+.zf-storage-edit__wizard-step.is-done .wizard-step__title {
+  color: rgb(var(--zf-text-success-rgb));
+}
+
+.zf-storage-edit__wizard-step.is-done .wizard-step__connector--left,
+.zf-storage-edit__wizard-step.is-done .wizard-step__connector--right,
+.zf-storage-edit__wizard-step.is-active .wizard-step__connector--left,
+.zf-storage-edit__wizard-step.next-is-done .wizard-step__connector--right {
+  background: var(--zf-step-done-line);
+}
+
+.zf-storage-edit__wizard-step.is-clickable:hover .wizard-step__badge {
+  transform: translateY(-1px);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.storage-edit-step-panel {
+  min-height: 320px;
+  padding: 16px 4px;
+}
+
+:deep(.el-form-item) {
+  transition: outline 0.2s ease-in-out;
+}
+
+:deep(.zf-storage-edit--error-flash) {
+  outline: 2px solid var(--el-color-danger);
+  outline-offset: 4px;
+}
 </style>
 
 <route lang="yaml">

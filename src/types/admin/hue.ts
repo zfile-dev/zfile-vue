@@ -1,0 +1,10 @@
+export type AdminHue =
+  | 'blue'
+  | 'sky'
+  | 'teal'
+  | 'emerald'
+  | 'amber'
+  | 'orange'
+  | 'rose'
+  | 'violet'
+  | 'indigo'

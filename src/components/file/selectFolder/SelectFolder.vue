@@ -1,208 +1,231 @@
 <template>
-  <div class="zfile-select-folder-body">
-    <el-dialog width="400px" v-model="props.show" :title="title" @close="handlerClose('cancel')">
-      <div class="zfile-select-folder-breadcrumb h-12">
-        <breadcrumb class="h-12" :items="breadcrumbData" @breadcrumb-click="onClickBreadcrumb" />
-      </div>
-      <div class="zfile-select-folder-body" v-loading="listLoading">
-        <nav class="space-y-1" aria-label="Sidebar">
-          <a v-for="item in fileList"
-             @click="onChangePath(item)"
-             :key="item.name"
-             :href="item.href"
-             :class="['text-gray-600 hover:bg-gray-50 hover:text-gray-900', 'group flex items-center rounded-md px-3 py-2 text-sm font-medium select-none']">
-            <i-custom-file-type-folder name="file-type-folder" class="text-2xl mr-3 h-6 w-6 flex-shrink-0" />
-            <span class="truncate select-none">{{ item.name }}</span>
-          </a>
-          <div v-if="fileList.length === 0">
-            <div class="flex items-center justify-center h-20">
-              <span class="text-gray-500">无文件夹</span>
-            </div>
-          </div>
-        </nav>
-      </div>
-      <div class="zfile-select-folder-footer">
-        <div>
-          <i-lucide-folder-plus class="h-6 w-6 cursor-pointer text-blue-400" v-show="storageConfigStore.permission.newFolder" @click="onNewFolder"/>
-        </div>
-        <div>
-          <el-button type="info" @click="handlerClose('cancel')">取消</el-button>
-          <el-button type="primary" :loading="loading"  @click="handlerClose('confirm')">确认</el-button>
-        </div>
-      </div>
-    </el-dialog>
-  </div>
+  <ResponsivePathPicker
+    v-model="visibleProxy"
+    :title="pickerTitle"
+    :context="context"
+    :current-path="selectPath"
+    :rows="rows"
+    :list-loading="listLoading"
+    :confirm-loading="loading"
+    :confirm-text="confirmText"
+    :direction="direction"
+    :can-create-folder="storageConfigStore.permission.newFolder"
+    :error-message="errorMessage"
+    :empty-description="
+      storageConfigStore.permission.newFolder
+        ? '可新建文件夹作为目标，也可选择当前目录'
+        : '可以选择当前目录'
+    "
+    @row-click="onEnterFolder"
+    @path-click="onChangePath"
+    @create-folder="onNewFolder"
+    @confirm="handleConfirm"
+    @retry="loadFileList()"
+    @close="handleClose"
+    @closed="emit('closed')"
+  />
 </template>
 
-<script setup>
-import { concatPath } from "~/utils";
-import { ElMessage } from "element-plus";
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import ResponsivePathPicker from '~/components/common/path-picker/ResponsivePathPicker.vue'
+import type { PathPickerDirection, PathPickerRow } from '~/components/common/path-picker/types'
+import { concatPath } from '~/utils'
+import { getErrorCode, getErrorMessage } from '~/utils/http-error'
+import { loadFileListReq } from '~/api/home/home'
+import useStorageConfigStore from '~/stores/storage-config'
+import useFilePwd from '~/composables/file/useFilePwd'
+import useFileOperator from '~/composables/file/useFileOperator'
+import type { DialogCloseType } from '~/components/common/dialog/types'
 
-import { inject } from 'vue'
-import { loadFileListReq } from "~/api/home/home";
+interface FolderItem {
+  name: string
+  displayName?: string
+  path: string
+  type: string
+  passwordProtected?: boolean
+}
 
-import useStorageConfigStore from "~/stores/storage-config";
-let storageConfigStore = useStorageConfigStore();
-
-import useFilePwd from "~/composables/file/useFilePwd";
-let { getPathPwd, putPathPwd, popPassword } = useFilePwd();
-
-import useFileOperator from "~/composables/file/useFileOperator";
-const { newFolder } = useFileOperator();
-
-const onNewFolder = () => {
-  newFolder(selectPath.value).then(() => {
-    loadFileList();
-  });
-};
-
-// 组件传参及回写
-const props = defineProps({
-  show: {
-    type: Boolean,
-    default: false
-  },
-  title: {
-    type: String,
-    default: '选择文件夹'
-  },
-  storageKey: {
-    type: String,
-    required: true
-  },
-  basePath: {
-    type: String,
-    default: '/'
-  },
-  onClose: {
-    type: Function,
-    default: () => {}
+const props = withDefaults(
+  defineProps<{
+    modelValue?: boolean
+    title?: string
+    context?: string
+    storageKey: string
+    basePath?: string
+    loading?: boolean
+  }>(),
+  {
+    modelValue: false,
+    title: '选择文件夹',
+    context: '',
+    basePath: '/',
+    loading: false,
   }
-});
+)
 
-const loading = inject('loading');
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  confirm: [result: { value: string; type: 'confirm' }]
+  close: [result: { value: string; type: DialogCloseType }]
+  closed: []
+}>()
 
-const selectPath = ref('');
-const fileList = ref([]);
-const breadcrumbData = computed(() => {
-  let data = [
-    {
-      name: '根目录',
-      href: "/",
-      disable: false
-    }
-  ];
+const toast = useToast()
+const storageConfigStore = useStorageConfigStore()
+const { getPathPwd, putPathPwd, popPassword } = useFilePwd()
+const { newFolder } = useFileOperator()
 
-  let paths = selectPath.value.split('/');
-  if (paths) {
-    // 去除 paths 中所有空白字符
-    paths = paths.filter((item) => {
-      return !!item;
+const visibleProxy = computed({
+  get: () => props.modelValue,
+  set: (value: boolean) => emit('update:modelValue', value),
+})
+const pickerTitle = computed(() =>
+  props.title === '移动' || props.title === '复制' ? `${props.title}到` : props.title
+)
+const confirmText = computed(() =>
+  props.title === '移动' || props.title === '复制' ? `${props.title}到此处` : '选择当前目录'
+)
+const selectPath = ref(props.basePath)
+const fileList = ref<FolderItem[]>([])
+const listLoading = ref(false)
+const errorMessage = ref('')
+const direction = ref<PathPickerDirection>('forward')
+const rows = computed<PathPickerRow[]>(() =>
+  fileList.value.map((item) => ({
+    key: concatPath(item.path, item.name),
+    name: item.displayName || item.name,
+    type: 'FOLDER',
+    passwordProtected: item.passwordProtected,
+  }))
+)
+
+let requestSeq = 0
+
+const loadFileList = async (password?: string, rememberPassword?: boolean) => {
+  const seq = ++requestSeq
+  const path = selectPath.value
+  const requestPassword = password ?? getPathPwd(path, { ignoreTempPassword: true })
+  listLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const response = await loadFileListReq({
+      storageKey: props.storageKey,
+      path,
+      password: requestPassword,
     })
+    if (seq !== requestSeq || !props.modelValue) return
+    const data = response.data as { files: FolderItem[]; passwordPattern?: string }
+    fileList.value = data.files.filter((item) => item.type === 'FOLDER')
+    if (data.passwordPattern && requestPassword) {
+      putPathPwd(data.passwordPattern, requestPassword, rememberPassword)
+    }
+  } catch (error) {
+    if (seq !== requestSeq || !props.modelValue) return
+    const code = getErrorCode(error)
+    const requiresPassword =
+      code === constant.responseCode.INVALID_PASSWORD ||
+      code === constant.responseCode.REQUIRED_PASSWORD
 
-    paths.forEach((item, index, arr) => {
-      let breadcrumbItem = {
-        name: item,
-        href: concatPath('/', arr.slice(0, index + 1).join('/')),
-        disable: index === arr.length - 1
+    if (requiresPassword) {
+      try {
+        const result = await popPassword({
+          title: code === constant.responseCode.INVALID_PASSWORD ? '密码错误' : '提示',
+          message:
+            code === constant.responseCode.INVALID_PASSWORD
+              ? '文件夹密码错误，请重新输入：'
+              : '此文件夹已加密，请输入密码：',
+          defaultValue: getPathPwd(path, { ignoreTempPassword: true }),
+          initialInputErrorMessage:
+            code === constant.responseCode.INVALID_PASSWORD ? '密码错误，请重新输入' : '',
+        })
+        if (seq === requestSeq && props.modelValue) {
+          await loadFileList(result.value, result.checkbox)
+        }
+      } catch (promptError) {
+        if (seq !== requestSeq || !props.modelValue) return
+        if (promptError === 'cancel' || promptError === 'close') {
+          if (path !== '/') {
+            direction.value = 'back'
+            selectPath.value = concatPath(
+              '/',
+              path.split('/').filter(Boolean).slice(0, -1).join('/')
+            )
+            await loadFileList()
+          } else {
+            fileList.value = []
+            errorMessage.value = '需要目录密码才能浏览，请重试'
+          }
+          return
+        }
+        console.error('输入目录密码失败', promptError)
+        fileList.value = []
+        errorMessage.value = '打开目录密码输入框失败，请重试'
       }
-      data.push(breadcrumbItem);
-    })
-  }
-  return data;
-})
-
-onMounted(() => {
-  // 初始化路径
-  selectPath.value = props.basePath;
-  // 加载文件列表
-  loadFileList();
-})
-
-
-const listLoading = ref(false);
-
-const loadFileList = async (password, rememberPassword) => {
-  const param = {
-    storageKey: props.storageKey,
-    path: selectPath.value,
-    password: password || getPathPwd(selectPath.value, true)
-  };
-	listLoading.value = true;
-  loadFileListReq(param).then((res) => {
-    // 过滤所有 type 为 FOLDER 的数据
-    res.data.files = res.data.files.filter((item) => {
-      return item.type === 'FOLDER';
-    });
-
-    let passwordPattern = res.data.passwordPattern;
-    putPathPwd(passwordPattern, param.password, rememberPassword);
-
-    fileList.value = res.data.files;
-  }).catch((error) => {
-    const onConfirm = (password, rememberPassword) => {
-      loadFileList(password, rememberPassword);
-    };
-    let data = error.response.data;
-    // 如果需要密码或密码错误进行提示, 并弹出输入密码的框.
-    if (data.code === constant.responseCode.INVALID_PASSWORD) {
-      ElMessage.warning('密码错误，请重新输入！');
-      popPassword(onConfirm);
-    } else if (data.code === constant.responseCode.REQUIRED_PASSWORD) {
-      popPassword(onConfirm);
     } else {
-      ElMessage.error(data.msg);
+      fileList.value = []
+      errorMessage.value = getErrorMessage(error, '加载目录失败')
+      toast.error(errorMessage.value)
     }
-  }).finally(() => {
-	  listLoading.value = false;
-  });
-};
-
-const onChangePath = (file) => {
-  selectPath.value = concatPath(file.path + '/' + file.name);
-  loadFileList();
-};
-
-const onClickBreadcrumb = (item) => {
-  if (item.href) {
-    selectPath.value = decodeURI(item.href);
-    loadFileList();
+  } finally {
+    if (seq === requestSeq) listLoading.value = false
   }
 }
 
-// 响应关闭事件
-const emit = defineEmits(['update:show'])
-const handlerClose = (type) => {
-  const result = {
-    value: selectPath.value,
-    type
-  }
-
-  if (type === 'confirm') {
-    loading.value = true;
-  }
-
-  emit('update:show', false)
-  props.onClose(result)
+const onEnterFolder = (path: string) => {
+  if (props.loading || path === selectPath.value) return
+  direction.value = 'forward'
+  selectPath.value = path
+  void loadFileList()
 }
+
+const onChangePath = (path: string) => {
+  if (props.loading || path === selectPath.value) return
+  direction.value = 'back'
+  selectPath.value = path
+  void loadFileList()
+}
+
+const onNewFolder = async () => {
+  if (!storageConfigStore.permission.newFolder || props.loading) return
+  const path = selectPath.value
+  try {
+    await newFolder(path)
+    if (props.modelValue && selectPath.value === path) await loadFileList()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') {
+      console.error('新建文件夹失败', error)
+    }
+  }
+}
+
+const handleConfirm = () => {
+  if (props.loading || listLoading.value || errorMessage.value) return
+  emit('confirm', { value: selectPath.value, type: 'confirm' })
+}
+
+const handleClose = (type: DialogCloseType) => {
+  requestSeq++
+  emit('close', { value: selectPath.value, type })
+}
+
+watch(
+  () => [props.modelValue, props.storageKey, props.basePath] as const,
+  ([visible]) => {
+    if (!visible) {
+      requestSeq++
+      return
+    }
+    selectPath.value = props.basePath
+    direction.value = 'forward'
+    fileList.value = []
+    void loadFileList()
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  requestSeq++
+})
 </script>
-
-<style lang="scss" scoped>
-
-.zfile-select-folder-body {
-  @apply h-96 overflow-y-auto;
-
-  :deep(.el-dialog) {
-    @apply w-96;
-  }
-
-  :deep(.el-dialog__body) {
-    @apply py-0;
-  }
-}
-
-.zfile-select-folder-footer {
-  @apply h-20 flex items-center justify-between;
-}
-
-</style>
