@@ -22,6 +22,7 @@ presets/types/components.d.ts
 !/docs/markdown-resources.md
 !/docs/maintenance-scripts.md
 !/docs/dir-cache.md
+!/docs/thumbnail-settings.md
 /plan/
 /.claude/settings.local.json
 
