@@ -12,70 +12,66 @@
     </ZEmptyState>
 
     <div v-else class="mb-3">
-      <div class="overflow-hidden rounded-zf-xl border transition-colors" :class="statusPanelClass">
-        <div class="flex flex-col gap-4 px-4 py-4 sm:px-5">
-          <div class="flex items-start gap-3">
-            <div class="zf-icon-tile zf-icon-tile--base" :class="statusIconWrapperClass">
-              <i-heroicons-shield-check class="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div class="min-w-0 space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <p class="text-sm font-semibold text-primary">
-                  {{ statusTitle }}
-                </p>
-                <ZStatusBadge :type="twoFAStatus.enabled ? 'success' : 'neutral'">
-                  {{ statusBadgeText }}
-                </ZStatusBadge>
-              </div>
-              <p class="text-sm leading-6 text-secondary">
-                {{ statusDescription }}
+      <div class="flex flex-col gap-4">
+        <div class="flex items-start gap-3">
+          <div class="zf-icon-tile zf-icon-tile--base" :class="statusIconWrapperClass">
+            <i-heroicons-shield-check class="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-semibold text-primary">
+                {{ statusTitle }}
               </p>
+              <ZStatusBadge :type="twoFAStatus.enabled ? 'success' : 'neutral'">
+                {{ statusBadgeText }}
+              </ZStatusBadge>
             </div>
+            <p class="text-sm leading-6 text-secondary">
+              {{ statusDescription }}
+            </p>
           </div>
+        </div>
 
-          <div
-            class="flex flex-col gap-2 border-t border-border-light pt-4 sm:flex-row sm:justify-end"
-          >
-            <template v-if="twoFAStatus.enabled">
-              <el-button
-                class="w-full sm:w-auto"
-                :icon="PauseCircleIcon"
-                :loading="actionLoading === 'toggle'"
-                @click="handleToggle2FA(false)"
-              >
-                禁用验证
-              </el-button>
-              <el-button
-                class="!ml-0 w-full sm:w-auto"
-                type="danger"
-                :icon="TrashIcon"
-                :loading="actionLoading === 'delete'"
-                @click="handleDelete2FA"
-              >
-                删除绑定
-              </el-button>
-            </template>
-            <template v-else>
-              <el-button
-                class="w-full sm:w-auto"
-                type="primary"
-                :icon="PlayCircleIcon"
-                :loading="actionLoading === 'toggle'"
-                @click="handleToggle2FA(true)"
-              >
-                重新启用
-              </el-button>
-              <el-button
-                class="!ml-0 w-full sm:w-auto"
-                type="danger"
-                :icon="TrashIcon"
-                :loading="actionLoading === 'delete'"
-                @click="handleDelete2FA"
-              >
-                删除绑定
-              </el-button>
-            </template>
-          </div>
+        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <template v-if="twoFAStatus.enabled">
+            <el-button
+              class="w-full sm:w-auto"
+              :icon="PauseCircleIcon"
+              :loading="actionLoading === 'toggle'"
+              @click="handleToggle2FA(false)"
+            >
+              禁用验证
+            </el-button>
+            <el-button
+              class="!ml-0 w-full sm:w-auto"
+              type="danger"
+              :icon="TrashIcon"
+              :loading="actionLoading === 'delete'"
+              @click="handleDelete2FA"
+            >
+              删除绑定
+            </el-button>
+          </template>
+          <template v-else>
+            <el-button
+              class="w-full sm:w-auto"
+              type="primary"
+              :icon="PlayCircleIcon"
+              :loading="actionLoading === 'toggle'"
+              @click="handleToggle2FA(true)"
+            >
+              重新启用
+            </el-button>
+            <el-button
+              class="!ml-0 w-full sm:w-auto"
+              type="danger"
+              :icon="TrashIcon"
+              :loading="actionLoading === 'delete'"
+              @click="handleDelete2FA"
+            >
+              删除绑定
+            </el-button>
+          </template>
         </div>
       </div>
     </div>
@@ -182,9 +178,6 @@ const statusDescription = computed(() =>
   twoFAStatus.value.enabled
     ? '登录时需要输入验证器动态码。'
     : '验证器配置仍会保留，可随时重新启用，无需重新扫码绑定。'
-)
-const statusPanelClass = computed(() =>
-  twoFAStatus.value.enabled ? 'zf-tone--success' : 'border-border-light bg-zf-tile'
 )
 const statusIconWrapperClass = computed(() =>
   twoFAStatus.value.enabled ? 'zf-icon-tile--success' : 'bg-surface text-placeholder'

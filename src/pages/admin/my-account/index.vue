@@ -10,15 +10,62 @@
   >
     <AdminPageHeader title="我的账户" />
 
+    <DefineRedirectOptions
+      ><el-tabs v-model="redirectPickerTab" class="admin-redirect-picker-tabs">
+        <el-tab-pane label="后台导航" name="admin">
+          <div class="max-h-72 overflow-y-auto pr-1">
+            <div v-for="group in adminRedirectGroups" :key="group.label" class="py-1">
+              <div class="px-2 py-1 text-xs font-medium text-secondary">
+                {{ group.label }}
+              </div>
+              <button
+                v-for="item in group.options"
+                :key="item.value"
+                type="button"
+                class="flex w-full items-center justify-between gap-4 rounded-zf-sm px-2 py-2 text-left text-sm hover:bg-zf-hover"
+                @click="applyRedirectQuickOption(item.value)"
+              >
+                <span class="shrink-0 text-primary">{{ item.label }}</span>
+                <span class="truncate text-xs text-secondary">{{ item.value }}</span>
+              </button>
+            </div>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="存储源列表" name="storage">
+          <div v-if="storageRedirectOptions.length" class="max-h-72 overflow-y-auto pr-1">
+            <button
+              v-for="item in storageRedirectOptions"
+              :key="item.value"
+              type="button"
+              class="flex w-full items-center justify-between gap-4 rounded-zf-sm px-2 py-2 text-left text-sm hover:bg-zf-hover"
+              @click="applyRedirectQuickOption(item.value)"
+            >
+              <span class="flex min-w-0 items-center gap-2 text-primary">
+                <AdminStorageTypeIcon :type="item.type.key" :inactive="item.inactive" />
+                <AdminStorageLabel :name="item.label" :inactive="item.inactive" />
+              </span>
+              <span class="truncate text-xs text-secondary">{{ item.value }}</span>
+            </button>
+          </div>
+          <ZEmptyState v-else illustration="storage" label="暂无存储源" compact />
+        </el-tab-pane> </el-tabs
+    ></DefineRedirectOptions>
     <div class="space-y-8">
-      <AdminSettingGroup variant="card" hue="blue" :icon="UserCircleIcon" title="个人信息">
+      <section data-admin-search-section>
+        <h2 class="mb-4 flex items-center gap-3 text-base font-semibold text-primary">
+          <span
+            class="zf-hue-tile zf-hue--blue flex h-8 w-8 items-center justify-center rounded-zf-md"
+            ><UserCircleIcon class="h-4 w-4" aria-hidden="true" /></span
+          >个人信息
+        </h2>
         <el-form
           ref="profileFormRef"
           :model="profileForm"
           :rules="profileRules"
           label-position="top"
           :size="globalConfigStore.adminForm.size"
-          class="zf-admin-setting-pad"
+          class="min-w-0"
           @submit.prevent
           @keyup.enter="saveProfile"
         >
@@ -58,6 +105,7 @@
                 :password="profileForm.password"
                 :min-level="minStrength"
                 :min-length="minLength"
+                :max-length="ADMIN_PASSWORD_MAX_LENGTH"
               />
             </AdminSettingField>
             <AdminSettingField
@@ -76,69 +124,50 @@
                   >
                 </template>
                 <template #append>
+                  <el-button
+                    v-if="preferPickerSheet"
+                    aria-haspopup="dialog"
+                    @click="redirectPickerVisible = true"
+                    >选择</el-button
+                  >
                   <el-popover
+                    v-else
                     v-model:visible="redirectPickerVisible"
                     placement="bottom-end"
                     trigger="click"
                     :width="380"
+                    @after-enter="focusRedirectPicker"
+                    @after-leave="restoreRedirectFocus"
                   >
                     <template #reference>
-                      <el-button>选择</el-button>
+                      <el-button ref="redirectTrigger">选择</el-button>
                     </template>
-
-                    <el-tabs v-model="redirectPickerTab" class="admin-redirect-picker-tabs">
-                      <el-tab-pane label="后台导航" name="admin">
-                        <div class="max-h-72 overflow-y-auto pr-1">
-                          <div v-for="group in adminRedirectGroups" :key="group.label" class="py-1">
-                            <div class="px-2 py-1 text-xs font-medium text-secondary">
-                              {{ group.label }}
-                            </div>
-                            <button
-                              v-for="item in group.options"
-                              :key="item.value"
-                              type="button"
-                              class="flex w-full items-center justify-between gap-4 rounded-zf-sm px-5 py-1.5 text-left text-sm hover:bg-zf-hover"
-                              @click="applyRedirectQuickOption(item.value)"
-                            >
-                              <span class="text-primary">{{ item.label }}</span>
-                              <span class="truncate text-xs text-secondary">{{ item.value }}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </el-tab-pane>
-
-                      <el-tab-pane label="存储源列表" name="storage">
-                        <div
-                          v-if="storageRedirectOptions.length"
-                          class="max-h-72 overflow-y-auto pr-1"
-                        >
-                          <button
-                            v-for="item in storageRedirectOptions"
-                            :key="item.value"
-                            type="button"
-                            class="flex w-full items-center justify-between gap-4 rounded-zf-sm px-2 py-1.5 text-left text-sm hover:bg-zf-hover"
-                            @click="applyRedirectQuickOption(item.value)"
-                          >
-                            <span class="flex min-w-0 items-center gap-2 text-primary">
-                              <AdminStorageTypeIcon
-                                :type="item.type.key"
-                                :inactive="item.inactive"
-                              />
-                              <AdminStorageLabel :name="item.label" :inactive="item.inactive" />
-                            </span>
-                            <span class="truncate text-xs text-secondary">{{ item.value }}</span>
-                          </button>
-                        </div>
-                        <ZEmptyState v-else illustration="storage" label="暂无存储源" compact />
-                      </el-tab-pane>
-                    </el-tabs>
+                    <div
+                      ref="redirectPanel"
+                      tabindex="-1"
+                      @keydown.esc.stop.prevent="closeRedirectPicker"
+                    >
+                      <RedirectOptions />
+                    </div>
                   </el-popover>
                 </template>
               </el-input>
             </AdminSettingField>
           </AdminSettingFieldRow>
         </el-form>
-      </AdminSettingGroup>
+      </section>
+
+      <ZDrawer
+        v-if="preferPickerSheet"
+        v-model="redirectPickerVisible"
+        title="选择登录后跳转地址"
+        variant="sheet"
+        append-to-body
+        close-on-click-modal
+        @closed="restoreRedirectFocus"
+      >
+        <RedirectOptions />
+      </ZDrawer>
 
       <div class="grid gap-8 lg:grid-cols-2 lg:gap-6">
         <AdminSettingGroup
@@ -228,7 +257,10 @@
 import AdminStorageLabel from '~/components/admin/shared/AdminStorageLabel.vue'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
 import type { StorageSourceAdminItem } from '~/types/admin/storage'
-import type { FormInstance } from 'element-plus'
+import type { ButtonInstance, FormInstance } from 'element-plus'
+import { createReusableTemplate } from '@vueuse/core'
+import { preferPickerSheet } from '~/utils/models/window'
+import ZDrawer from '~/components/common/dialog/ZDrawer.vue'
 import { getUserInfoReq, saveOrUpdateUserReq } from '~/api/admin/admin-user'
 import { loadSecurityConfigReq, updateSecuritySettingReq } from '~/api/admin/admin-setting'
 import { ConfigRefreshError } from '~/api/admin/config-state'
@@ -243,7 +275,7 @@ import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
 
 import useGlobalConfigStore from '~/stores/global-config'
 import usePasswordPolicy from '~/composables/usePasswordPolicy'
-import { createPasswordStrengthRule } from '~/utils/password-strength'
+import { ADMIN_PASSWORD_MAX_LENGTH, createPasswordStrengthRule } from '~/utils/password-strength'
 import { getWebAuthnEnvironmentStatus } from '~/utils/webauthn'
 
 const toast = useToast()
@@ -276,6 +308,29 @@ const fullUserData = ref<Record<string, unknown> | null>(null)
 const storageList = ref<StorageSourceAdminItem[]>([])
 const redirectPickerVisible = ref(false)
 const redirectPickerTab = ref('admin')
+const [DefineRedirectOptions, RedirectOptions] = createReusableTemplate()
+const redirectPanel = ref<HTMLElement>()
+const redirectTrigger = ref<ButtonInstance>()
+const focusRedirectPicker = () => {
+  if (redirectPickerVisible.value)
+    redirectPanel.value
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.focus({ preventScroll: true })
+}
+let returnRedirectFocus = false
+const closeRedirectPicker = () => {
+  returnRedirectFocus = true
+  redirectPickerVisible.value = false
+}
+const restoreRedirectFocus = () => {
+  if (returnRedirectFocus) {
+    redirectTrigger.value?.ref?.focus({ preventScroll: true })
+    document
+      .getElementById('my-account-redirect')
+      ?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }
+  returnRedirectFocus = false
+}
 
 const pickProfileDraft = () => ({
   nickname: profileForm.value.nickname,
@@ -329,10 +384,10 @@ const passkeyEnableBlocked = computed(
 
 const profileRules = {
   password: [
-    { min: 6, max: 255, message: '长度在 6 到 255 个字符', trigger: 'blur' },
     createPasswordStrengthRule(
       () => minStrength.value,
-      () => minLength.value
+      () => minLength.value,
+      ADMIN_PASSWORD_MAX_LENGTH
     ),
   ],
 }
@@ -386,7 +441,7 @@ const applyRedirectQuickOption = (value: string) => {
     return
   }
   profileForm.value.adminLoginRedirect = value
-  redirectPickerVisible.value = false
+  closeRedirectPicker()
 }
 
 const resetProfile = () => {

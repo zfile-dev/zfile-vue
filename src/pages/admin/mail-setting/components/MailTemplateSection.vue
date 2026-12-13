@@ -63,8 +63,10 @@
           class="font-mono text-xs"
         />
         <div class="flex flex-col rounded-zf-md border border-border bg-zf-tile p-2.5">
-          <div class="mb-2 flex items-center justify-between gap-2 text-xs text-secondary">
-            <span>预览（验证码 123456）</span>
+          <div
+            class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-secondary"
+          >
+            <span>邮件原色预览 · {{ previewWidth }}px</span>
             <ZFilterSegment
               v-model="viewMode"
               :options="viewModeOptions"
@@ -72,15 +74,21 @@
               aria-label="切换预览视口"
             />
           </div>
-          <div class="flex min-h-[240px] flex-1 justify-center">
+          <div
+            ref="previewArea"
+            class="relative min-h-[240px] flex-1 overflow-hidden rounded-zf-sm"
+          >
             <iframe
               title="邮件预览"
               sandbox="allow-same-origin"
-              class="h-full w-full rounded-zf-sm border border-border bg-white transition-[max-width] duration-300"
-              :class="{ 'max-w-[375px]': viewMode === 'mobile' }"
+              class="absolute inset-y-0 left-1/2 origin-top-left rounded-zf-sm border border-border bg-white"
+              :style="previewStyle"
               :srcdoc="previewContent"
             ></iframe>
           </div>
+          <span class="mt-2 text-xs text-secondary"
+            >示例验证码 123456 · 缩放 {{ Math.round(previewScale * 100) }}%</span
+          >
         </div>
       </div>
     </AdminSettingRow>
@@ -139,6 +147,18 @@ const templateTypeOptions: ZFilterSegmentOption[] = [
 const formId = useId()
 const htmlInputRef = ref<InputInstance>()
 const viewMode = ref<string | number>('desktop')
+const previewArea = ref<HTMLElement>()
+const { width: availableWidth } = useElementSize(previewArea)
+const previewWidth = computed(() => (viewMode.value === 'mobile' ? 375 : 720))
+const previewScale = computed(() =>
+  availableWidth.value > 0 ? Math.min(1, availableWidth.value / previewWidth.value) : 1
+)
+const previewStyle = computed(() => ({
+  width: previewWidth.value + 'px',
+  maxWidth: 'none',
+  height: 100 / previewScale.value + '%',
+  transform: `scale(${previewScale.value}) translateX(-50%)`,
+}))
 const viewModeOptions: ZFilterSegmentOption[] = [
   { label: '桌面', value: 'desktop', icon: ComputerDesktopIcon },
   { label: '手机', value: 'mobile', icon: DevicePhoneMobileIcon },

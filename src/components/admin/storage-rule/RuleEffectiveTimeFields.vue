@@ -1,19 +1,11 @@
 <template>
   <div class="rule-effective-time">
     <ZFilterSegment
-      v-if="variant === 'segment'"
       :model-value="mode"
       :options="SEGMENT_OPTIONS"
       :responsive="false"
       block
       aria-label="生效时间"
-      @update:model-value="onModeChange"
-    />
-    <RuleOptionCards
-      v-else
-      :model-value="mode"
-      label="生效时间"
-      :options="MODE_OPTIONS"
       @update:model-value="onModeChange"
     />
 
@@ -66,26 +58,16 @@
 </template>
 
 <script setup lang="ts">
-import RuleOptionCards, {
-  type RuleOption,
-} from '~/components/admin/storage-rule/RuleOptionCards.vue'
 import type { ZFilterSegmentOption } from '~/components/ZFilterSegment.vue'
 
 withDefaults(
   defineProps<{
-    variant?: 'cards' | 'segment'
     showPresets?: boolean
   }>(),
   {
-    variant: 'cards',
     showPresets: false,
   }
 )
-
-const MODE_OPTIONS: RuleOption[] = [
-  { value: 'permanent', label: '永久有效' },
-  { value: 'range', label: '自定义区间' },
-]
 
 const SEGMENT_OPTIONS: ZFilterSegmentOption[] = [
   { value: 'permanent', label: '永久有效' },

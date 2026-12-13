@@ -22,17 +22,15 @@
           <el-switch
             aria-label="读取 readme.md"
             :model-value="compatibilityReadme"
-            active-text="是"
-            inline-prompt
-            inactive-text="否"
             @change="changeCompatibilityReadmeStatus"
-          ></el-switch>
+          />
         </div>
       </el-tooltip>
     </template>
 
     <template #aside>
       <StorageFolderRulePreview
+        class="dark:!bg-transparent"
         kind="readme"
         :storage-id="routeStorageId"
         :storage-name="storageItem.name"
@@ -53,6 +51,8 @@
       :confirm-text="isEditMode ? '应用修改' : '添加规则'"
       :is-edit-mode="isEditMode"
       add-button-position="top"
+      rule-title="文档规则"
+      :rule-icon="DocumentTextIcon"
       :rule-count="list.length"
       empty-text="尚未配置任何目录文档规则"
       @dialog-opened="focusFirstInput"
@@ -89,7 +89,7 @@
           }"
         >
           <StorageRuleTableColumns
-            :actions-width="180"
+            :actions-width="224"
             @edit="(index) => openEditor(list[index]!, index)"
             @copy="(index) => copyRule(list[index]!, index)"
             @delete="handleDelete"
@@ -97,42 +97,40 @@
             <template #actions-before="{ index }">
               <el-tooltip content="编辑文档内容" placement="top">
                 <el-button
-                  type="success"
+                  type="primary"
                   link
                   :icon="DocumentTextIcon"
                   aria-label="编辑文档内容"
                   @click="openReadmeEditor(list[index]!)"
-                />
+                  >文档</el-button
+                >
               </el-tooltip>
-              <el-divider direction="vertical" />
             </template>
-            <el-table-column label="匹配规则" min-width="260">
-              <template #default="{ row }">
-                <div class="flex min-w-0 items-center gap-2">
-                  <el-tag
-                    :type="getMatchModeTagType(row)"
-                    size="small"
-                    effect="light"
-                    class="shrink-0"
-                  >
-                    {{ getMatchModeLabel(row) }}
-                  </el-tag>
-                  <el-tooltip
-                    :content="'完整表达式：' + (row.expression || '未设置')"
-                    placement="top"
-                    :show-after="200"
-                  >
-                    <code class="zf-code-chip zf-code-chip--truncate">
-                      {{ getRuleSummary(row) || '未设置' }}
-                    </code>
-                  </el-tooltip>
-                </div>
-              </template>
-            </el-table-column>
+            <template #mode="{ index }"
+              ><el-tag
+                :type="getMatchModeTagType(list[index]!)"
+                size="small"
+                effect="light"
+                class="shrink-0"
+              >
+                {{ getMatchModeLabel(list[index]!) }}
+              </el-tag></template
+            >
+            <template #path="{ index }"
+              ><el-tooltip
+                :content="'完整表达式：' + (list[index]!.expression || '未设置')"
+                placement="top"
+                :show-after="200"
+              >
+                <code class="block truncate font-mono text-xs">
+                  {{ getRuleSummary(list[index]!) || '未设置' }}
+                </code>
+              </el-tooltip></template
+            >
 
-            <el-table-column label="显示方式" width="180">
+            <el-table-column label="显示位置" width="132">
               <template #default="{ row }">
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-col items-start gap-1">
                   <el-tag size="small" effect="plain">{{
                     getDisplayModeLabel(row.displayMode)
                   }}</el-tag>
@@ -145,11 +143,7 @@
           </StorageRuleTableColumns>
 
           <template #empty>
-            <ZEmptyState illustration="rule" compact label="尚未配置任何目录文档规则">
-              <el-button type="primary" :icon="PlusIcon" @click="handleAdd">
-                添加第一条规则
-              </el-button>
-            </ZEmptyState>
+            <ZEmptyState illustration="rule" compact label="尚未配置任何目录文档规则" />
           </template>
         </el-table>
       </template>
@@ -178,18 +172,18 @@
               />
             </div>
           </template>
-          <div class="space-y-2 text-sm text-regular">
-            <div class="font-medium">{{ item.description || '无描述' }}</div>
-            <code class="zf-code-chip text-xs">
+          <div class="space-y-1 text-sm text-regular">
+            <div v-if="item.description" class="break-all font-medium">{{ item.description }}</div>
+            <code class="block break-all text-xs text-secondary">
               {{ getRuleSummary(item) || '未设置' }}
             </code>
           </div>
-          <div class="mt-2 flex flex-wrap gap-1">
+          <template #result>
             <el-tag size="small" effect="plain">{{ getDisplayModeLabel(item.displayMode) }}</el-tag>
             <el-tag v-if="showPathMode(item)" size="small" type="info">{{
               getPathModeLabel(item.pathMode)
             }}</el-tag>
-          </div>
+          </template>
           <template #actions>
             <StorageRuleRowActions
               variant="card"
@@ -199,12 +193,14 @@
             >
               <template #before>
                 <el-button
-                  type="success"
+                  type="primary"
+                  link
                   size="small"
                   :icon="DocumentTextIcon"
                   aria-label="编辑文档内容"
                   @click="openReadmeEditor(item)"
-                />
+                  >文档</el-button
+                >
               </template>
             </StorageRuleRowActions>
           </template>
@@ -256,9 +252,7 @@
                 </span>
               </div>
             </template>
-            <div
-              class="flex w-full items-start justify-between gap-3 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2.5"
-            >
+            <div class="flex w-full items-center justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <p
                   v-if="currentRow.readmeText"
@@ -291,10 +285,10 @@
             />
           </el-form-item>
 
-          <div class="overflow-hidden rounded-zf-md border border-border-light bg-zf-tile">
+          <div class="min-w-0">
             <button
               type="button"
-              class="flex w-full items-center justify-between gap-2.5 px-3 py-2 text-left transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
+              class="flex w-full items-center justify-between gap-2.5 py-2 text-left transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
               :aria-expanded="advancedOpen"
               @click="advancedOpen = !advancedOpen"
             >
@@ -320,10 +314,7 @@
               </span>
             </button>
 
-            <div
-              v-show="advancedOpen"
-              class="space-y-3.5 border-t border-border-light bg-surface px-3.5 py-3"
-            >
+            <div v-show="advancedOpen" class="space-y-3.5 pt-2">
               <el-form-item v-if="currentRow.matchMode !== 'FOLDER_NAME_CONTAINS'" label="路径模式">
                 <div class="w-full space-y-1.5">
                   <ZFilterSegment
@@ -347,7 +338,6 @@
                 <RuleEffectiveTimeFields
                   v-model:start="currentRow.effectiveStartTime"
                   v-model:end="currentRow.effectiveEndTime"
-                  variant="segment"
                   show-presets
                   class="w-full"
                 />
@@ -363,9 +353,7 @@
                 <el-input v-model="currentRow.description" placeholder="例如：音乐目录说明" />
               </el-form-item>
 
-              <div
-                class="flex items-center gap-2 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2 text-xs"
-              >
+              <div class="flex items-center gap-2 text-xs">
                 <span class="inline-flex shrink-0 items-center gap-1 font-medium text-secondary">
                   <SparklesIcon class="h-3.5 w-3.5 text-zp" aria-hidden="true" />
                   等效 Glob
@@ -377,10 +365,7 @@
             </div>
           </div>
 
-          <div
-            class="flex items-start gap-2 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2.5 text-xs leading-5 text-regular"
-            role="status"
-          >
+          <div class="flex items-start gap-2 text-xs leading-5 text-regular" role="status">
             <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-zp" aria-hidden="true" />
             <div class="min-w-0 flex-1 break-all">
               <span>{{ dialogTimeSummary }}</span>
@@ -457,7 +442,6 @@ import AdjustmentsHorizontalIcon from '~icons/heroicons/adjustments-horizontal'
 import ChevronDownIcon from '~icons/heroicons/chevron-down'
 import DocumentTextIcon from '~icons/heroicons/document-text'
 import PencilSquareIcon from '~icons/heroicons/pencil-square'
-import PlusIcon from '~icons/heroicons/plus'
 import SparklesIcon from '~icons/heroicons/sparkles'
 
 const toast = useToast()

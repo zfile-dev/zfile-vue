@@ -32,7 +32,7 @@
           @mousedown.self="close"
         >
           <div
-            class="flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-zf-lg border border-zf-edge bg-surface shadow-zf-modal"
+            class="flex max-h-full w-full max-w-screen-sm flex-col overflow-hidden rounded-zf-lg border border-zf-edge bg-surface shadow-zf-modal"
             role="dialog"
             aria-modal="true"
             aria-label="搜索后台功能"
@@ -47,7 +47,7 @@
                 v-model="keyword"
                 type="search"
                 class="min-w-0 flex-1 bg-transparent text-base text-primary outline-none placeholder:text-placeholder"
-                placeholder="搜索页面、设置项或 Tab，支持拼音…"
+                :placeholder="isMobile ? '搜索页面或设置项' : '搜索页面、设置项或分区，支持拼音'"
                 autocomplete="off"
                 data-testid="admin-command-search-input"
                 @keydown.down.prevent="moveSelection(1)"
@@ -56,11 +56,11 @@
               />
               <button
                 type="button"
-                class="shrink-0 rounded-zf-md px-2 py-1 text-sm text-secondary hover:bg-zf-hover"
+                class="zf-icon-btn zf-icon-btn--md shrink-0"
                 aria-label="关闭搜索"
                 @click="close"
               >
-                关闭
+                <i-heroicons-x-mark class="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -160,7 +160,7 @@
                   </button>
                   <button
                     type="button"
-                    class="shrink-0 rounded-zf-sm p-0.5 text-placeholder opacity-0 transition-[opacity,color,background-color] hover:bg-zf-hover hover:text-secondary focus-visible:opacity-100 group-hover:opacity-100"
+                    class="zf-icon-btn zf-icon-btn--md shrink-0 group-focus-within:!opacity-100 group-hover:!opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
                     :aria-label="`删除搜索历史：${item}`"
                     @click.stop="removeHistory(item)"
                   >
@@ -175,10 +175,10 @@
             </div>
 
             <div
-              class="flex items-center gap-4 border-t border-border-light bg-zf-tile px-4 py-2 text-xs text-placeholder"
+              class="hidden items-center gap-4 border-t border-border-light bg-zf-tile px-4 py-2 text-xs text-secondary md:flex"
             >
               <span>↑↓ 选择</span>
-              <span>Enter 跳转</span>
+              <span>Enter 跳转</span><span>Esc 关闭</span>
             </div>
           </div>
         </div>
@@ -188,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import { isMobile } from '~/utils/models/window'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
 import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'

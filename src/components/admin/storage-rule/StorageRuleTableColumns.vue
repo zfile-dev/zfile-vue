@@ -1,5 +1,5 @@
 <template>
-  <el-table-column label="优先级" width="88" align="center">
+  <el-table-column label="顺序" width="74" align="center">
     <template #default="{ $index }">
       <div class="flex items-center justify-center gap-1.5">
         <div
@@ -16,9 +16,9 @@
     </template>
   </el-table-column>
 
-  <el-table-column label="规则描述" min-width="180">
-    <template #default="{ row }">
-      <div class="flex min-w-0 items-center gap-2">
+  <el-table-column label="匹配规则与路径" min-width="165">
+    <template #default="{ row, $index }">
+      <div class="flex min-w-0 flex-wrap items-center gap-1.5">
         <span
           v-if="row.description"
           class="truncate font-medium text-regular"
@@ -26,7 +26,7 @@
         >
           {{ row.description }}
         </span>
-        <span v-else class="italic text-placeholder">无描述</span>
+        <slot name="mode" :index="$index" />
         <RuleStatusBadge
           :start="row.effectiveStartTime"
           :end="row.effectiveEndTime"
@@ -34,14 +34,17 @@
           class="shrink-0"
         />
       </div>
+      <div class="mt-1 min-w-0 truncate text-xs text-secondary">
+        <slot name="path" :index="$index" />
+      </div>
     </template>
   </el-table-column>
 
   <slot></slot>
 
-  <el-table-column label="操作" :width="actionsWidth" align="center" fixed="right">
+  <el-table-column label="操作" :width="actionsWidth" align="center">
     <template #default="{ row, $index }">
-      <div class="flex items-center justify-center gap-1">
+      <div class="zf-storage-rule-actions flex items-center justify-center gap-3">
         <StorageRuleRowActions
           @edit="emit('edit', $index)"
           @copy="emit('copy', $index)"
@@ -62,7 +65,7 @@ import StorageRuleRowActions from '~/components/admin/storage-rule/StorageRuleRo
 import { formatRulePriority } from '~/composables/admin/storage/useStorageRulePage'
 import Bars3Icon from '~icons/heroicons/bars-3'
 
-withDefaults(defineProps<{ actionsWidth?: number | string }>(), { actionsWidth: 132 })
+withDefaults(defineProps<{ actionsWidth?: number | string }>(), { actionsWidth: 170 })
 
 const emit = defineEmits<{
   edit: [index: number]
@@ -70,3 +73,9 @@ const emit = defineEmits<{
   delete: [index: number]
 }>()
 </script>
+
+<style scoped>
+.zf-storage-rule-actions :deep(.el-button) {
+  @apply m-0 px-0 text-[13px];
+}
+</style>

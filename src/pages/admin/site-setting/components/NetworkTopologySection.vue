@@ -21,45 +21,34 @@
       </template>
 
       <div class="zf-admin-setting-pad space-y-4">
-        <!-- 策略双卡：自动识别 / 手动指定 -->
-        <div
-          class="grid gap-3 lg:grid-cols-2"
-          role="radiogroup"
-          :aria-label="diagnostics.isSeparated ? '后端服务地址策略' : '服务地址策略'"
+        <AdminRadioCardGroup
+          :model-value="diagnostics.backendMode"
+          :options="addressStrategies"
+          :label="diagnostics.isSeparated ? '后端服务地址策略' : '服务地址策略'"
+          :selected-class="
+            (option) => (option.value === 'auto' ? autoCardActiveClass : manualCardActiveClass)
+          "
+          class="gap-3 lg:grid-cols-2"
+          card-class="gap-2 rounded-zf-lg p-4"
           data-admin-search-field="后端服务地址"
           data-admin-search-keywords="服务地址 强制后端地址 反向代理 自动识别 手动指定"
+          @update:model-value="selectStrategy"
         >
-          <!-- 策略 1：自动识别 -->
-          <div
-            role="radio"
-            tabindex="0"
-            :aria-checked="diagnostics.backendMode === 'auto'"
-            class="flex cursor-pointer flex-col justify-between gap-3 rounded-zf-lg border p-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
-            :class="
-              diagnostics.backendMode === 'auto'
-                ? autoCardActiveClass
-                : 'border-border-light bg-surface hover:border-border hover:bg-zf-hover'
-            "
-            @click="selectStrategy('auto')"
-            @keydown.enter.prevent="selectStrategy('auto')"
-            @keydown.space.prevent="selectStrategy('auto')"
-          >
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <span
-                  class="text-sm font-semibold"
-                  :class="diagnostics.backendMode === 'auto' ? 'text-zp' : 'text-primary'"
-                >
-                  自动识别
-                </span>
-                <ZStatusBadge size="sm" type="success">推荐</ZStatusBadge>
-              </div>
-              <p class="text-xs leading-5 text-secondary">
-                根据当前访问自动适配，支持多域名同时访问。
-              </p>
-            </div>
-
-            <div data-testid="admin-backend-address-auto">
+          <template #badge="{ option, selected }">
+            <ZStatusBadge v-if="option.value === 'auto'" size="sm" type="success"
+              >推荐</ZStatusBadge
+            >
+            <ZStatusBadge
+              v-else-if="
+                selected && !diagnostics.proxyConsistent && diagnostics.backendIssues.length === 0
+              "
+              size="sm"
+              type="primary"
+              >已兜底生效</ZStatusBadge
+            >
+          </template>
+          <template #detail="{ option }">
+            <div v-if="option.value === 'auto'" data-testid="admin-backend-address-auto">
               <div
                 v-if="diagnostics.overallStatus === 'loading'"
                 class="border-t border-border-light pt-2.5 text-xs text-secondary"
@@ -152,49 +141,7 @@
                 </div>
               </div>
             </div>
-          </div>
-
-          <!-- 策略 2：手动指定 -->
-          <div
-            role="radio"
-            tabindex="0"
-            :aria-checked="diagnostics.backendMode === 'manual'"
-            class="flex cursor-pointer flex-col justify-between gap-3 rounded-zf-lg border p-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
-            :class="
-              diagnostics.backendMode === 'manual'
-                ? manualCardActiveClass
-                : 'border-border-light bg-surface hover:border-border hover:bg-zf-hover'
-            "
-            @click="selectStrategy('manual')"
-            @keydown.enter.prevent="selectStrategy('manual')"
-            @keydown.space.prevent="selectStrategy('manual')"
-          >
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <span
-                  class="text-sm font-semibold"
-                  :class="diagnostics.backendMode === 'manual' ? 'text-zp' : 'text-primary'"
-                >
-                  手动指定
-                </span>
-                <ZStatusBadge
-                  v-if="
-                    diagnostics.backendMode === 'manual' &&
-                    !diagnostics.proxyConsistent &&
-                    diagnostics.backendIssues.length === 0
-                  "
-                  size="sm"
-                  type="primary"
-                >
-                  已兜底生效
-                </ZStatusBadge>
-              </div>
-              <p class="text-xs leading-5 text-secondary">
-                仅反代无法透传或需统一域名时使用，常规环境不建议开启。
-              </p>
-            </div>
-
-            <div @click.stop>
+            <div v-else>
               <div v-if="diagnostics.backendMode === 'manual'" class="space-y-2">
                 <el-input
                   v-model="config.forceBackendAddress"
@@ -254,12 +201,12 @@
                 </div>
               </div>
 
-              <div v-else class="border-t border-border-light pt-2.5 text-xs text-placeholder">
+              <div v-else class="border-t border-border-light pt-2.5 text-xs text-secondary">
                 点击此卡片可手动填写固定地址
               </div>
             </div>
-          </div>
-        </div>
+          </template>
+        </AdminRadioCardGroup>
 
         <!-- 分离部署：前端页面地址（桌面端左右双列对齐上方卡片） -->
         <div
@@ -361,7 +308,7 @@
         </div>
 
         <!-- 合并部署正常态极简脚注 -->
-        <p v-else class="text-xs text-placeholder">
+        <p v-else class="text-xs text-secondary">
           前后端合并部署，所有链接与登录跳转共用上方地址。
         </p>
       </div>
@@ -377,6 +324,7 @@
 </template>
 
 <script setup lang="ts">
+import AdminRadioCardGroup from '~/components/admin/shared/AdminRadioCardGroup.vue'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
 import ZStatusBadge from '~/components/ZStatusBadge.vue'
 import ZCopyButton from '~/components/ZCopyButton.vue'
@@ -439,6 +387,15 @@ const openDiagnosticsDialog = (tab: 'headers' | 'nginx') => {
   headersDialogTab.value = tab
   headersDialogVisible.value = true
 }
+
+const addressStrategies = [
+  { value: 'auto', title: '自动识别', description: '根据当前访问自动适配，支持多域名同时访问。' },
+  {
+    value: 'manual',
+    title: '手动指定',
+    description: '仅反代无法透传或需统一域名时使用，常规环境不建议开启。',
+  },
+] as const
 
 const selectStrategy = (mode: 'auto' | 'manual') => {
   if (diagnostics.value.backendMode === mode) return

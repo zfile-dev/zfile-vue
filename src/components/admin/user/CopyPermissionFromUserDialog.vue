@@ -115,7 +115,7 @@
           <el-checkbox v-model="fields.permissions">权限</el-checkbox>
           <el-checkbox v-model="fields.rootPath">根目录</el-checkbox>
           <el-checkbox v-model="fields.enable">是否开放</el-checkbox>
-          <el-checkbox v-model="fields.speedLimit">代理限速</el-checkbox>
+          <el-checkbox v-if="canCopySpeedLimit" v-model="fields.speedLimit">代理限速</el-checkbox>
         </div>
         <div v-if="!hasSelectedField" class="mt-1.5 text-xs text-warning">
           至少勾选一项要复制的内容
@@ -269,6 +269,7 @@ import { getUserListReq, getUserInfoReq } from '~/api/admin/admin-user'
 import { confirmActiveContentPermission } from '~/utils/active-content-permission'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
 import { usePermissionTemplate } from '~/composables/admin/usePermissionTemplate'
+import useEdition from '~/composables/useEdition'
 import DocumentDuplicateIcon from '~icons/heroicons/document-duplicate'
 
 type UserId = number | string
@@ -405,11 +406,18 @@ const pickerWidth = computed(() => Math.max(Math.round(pickerElWidth.value) + 2,
 const isUserSelected = (value: UserId | null | undefined): value is UserId =>
   value !== null && value !== undefined && value !== ''
 
+const { isProEdition, maxAuthorized } = useEdition()
+const canCopySpeedLimit = computed(() => isProEdition && maxAuthorized.value)
+
 const fields = ref<CopyPermissionFields>({
   permissions: true,
   rootPath: true,
   enable: false,
   speedLimit: false,
+})
+
+watch(canCopySpeedLimit, (allowed) => {
+  if (!allowed) fields.value.speedLimit = false
 })
 
 const subtitle = computed(() => {
@@ -424,7 +432,7 @@ const hasSelectedField = computed(
     fields.value.permissions ||
     fields.value.rootPath ||
     fields.value.enable ||
-    fields.value.speedLimit
+    (canCopySpeedLimit.value && fields.value.speedLimit)
 )
 
 const selectedUser = computed(
@@ -541,7 +549,7 @@ const describe = (item: CopyTargetStorageItem | CopySourceStorageItem) => {
     parts.push({ key: 'rootPath', text: String(item.rootPath || '/'), mono: true })
   }
   if (fields.value.enable) parts.push({ key: 'enable', text: item.enable ? '开放' : '关闭' })
-  if (fields.value.speedLimit) {
+  if (canCopySpeedLimit.value && fields.value.speedLimit) {
     const down = item.proxyLimitSpeed as SpeedLimit
     const up = item.proxyUploadLimitSpeed as SpeedLimit
     parts.push({ key: 'speedLimit', text: speedPair(down, up) })
@@ -737,7 +745,10 @@ const onConfirm = async () => {
     emit('confirm', {
       mode: 'storage',
       sourceUser: sourceDetail.value,
-      fields: { ...fields.value },
+      fields: {
+        ...fields.value,
+        speedLimit: canCopySpeedLimit.value && fields.value.speedLimit,
+      },
       userStorageSourceList: selectedSource,
     })
   }

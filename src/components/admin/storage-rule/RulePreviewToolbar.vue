@@ -2,24 +2,17 @@
   <div class="shrink-0 space-y-3 border-b border-border p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 class="font-medium text-primary">{{ title }}</h2>
-      <div v-if="modeSwitchable" class="flex gap-2">
-        <ElButton
-          size="small"
-          :type="mode === 'inspect' ? 'primary' : 'default'"
-          :plain="mode !== 'inspect'"
-          @click="mode = 'inspect'"
-        >
-          检查模式
-        </ElButton>
-        <ElButton
-          size="small"
-          :type="mode === 'preview' ? 'primary' : 'default'"
-          :plain="mode !== 'preview'"
-          @click="mode = 'preview'"
-        >
-          预览模式
-        </ElButton>
-      </div>
+      <ZFilterSegment
+        v-if="modeSwitchable"
+        :model-value="mode"
+        :responsive="false"
+        aria-label="预览模式"
+        :options="[
+          { label: '检查模式', value: 'inspect' },
+          { label: '预览模式', value: 'preview' },
+        ]"
+        @change="mode = $event === 'inspect' ? 'inspect' : 'preview'"
+      />
     </div>
     <ElSelect
       v-model="userId"

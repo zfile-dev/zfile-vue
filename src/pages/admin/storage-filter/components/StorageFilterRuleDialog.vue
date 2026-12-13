@@ -14,7 +14,7 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-base font-semibold leading-6 text-primary">{{ dialogTitle }}</h3>
-          <ElTag type="primary" size="small" effect="light">文件过滤</ElTag>
+          <ZStatusBadge type="primary" size="sm">文件过滤</ZStatusBadge>
         </div>
         <p v-if="storageName" class="mt-0.5 truncate text-xs text-secondary">
           存储源：{{ storageName }}
@@ -103,30 +103,24 @@
 
       <section class="space-y-2">
         <div class="zf-dialog-form__label">过滤效果</div>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="过滤效果">
-          <button
-            v-for="item in EFFECT_CARDS"
-            :key="item.value"
-            type="button"
-            role="radio"
-            :aria-checked="draft.mode === item.value"
-            class="flex items-start gap-2.5 rounded-zf-md border p-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
-            :class="effectCardClass(item.value)"
-            @click="draft.mode = item.value"
-          >
-            <span
-              class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-zf-sm transition-colors"
-              :class="effectIconClass(item.value)"
+        <AdminRadioCardGroup
+          v-model="draft.mode"
+          :options="EFFECT_CARDS"
+          label="过滤效果"
+          :selected-class="(option) => effectCardClass(option.value)"
+          class="grid-cols-1 gap-2 sm:grid-cols-3"
+          card-class="gap-1.5 rounded-zf-md p-3"
+        >
+          <template #title="{ option }">
+            <component
+              :is="option.icon"
+              class="size-4 shrink-0"
+              :class="effectIconClass(option.value)"
               aria-hidden="true"
-            >
-              <component :is="item.icon" class="h-4 w-4" />
-            </span>
-            <span class="min-w-0">
-              <span class="block text-sm font-medium leading-5 text-primary">{{ item.title }}</span>
-              <span class="mt-0.5 block text-xs leading-4 text-secondary">{{ item.desc }}</span>
-            </span>
-          </button>
-        </div>
+            />
+            <span class="text-sm font-medium text-primary">{{ option.title }}</span>
+          </template>
+        </AdminRadioCardGroup>
         <p
           v-if="scopeWarning.length"
           class="zf-tone--warning rounded-zf-md border px-3 py-2 text-xs leading-5"
@@ -150,10 +144,10 @@
         </p>
       </section>
 
-      <div class="overflow-hidden rounded-zf-md border border-border-light bg-surface">
+      <div class="min-w-0">
         <button
           type="button"
-          class="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
+          class="flex w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
           :aria-expanded="advancedOpen"
           @click="advancedOpen = !advancedOpen"
         >
@@ -180,16 +174,12 @@
           </span>
         </button>
 
-        <div
-          v-if="advancedOpen"
-          class="bg-zf-tile/40 space-y-4 border-t border-border-light px-3.5 py-3"
-        >
+        <div v-if="advancedOpen" class="space-y-4 pt-2">
           <section class="space-y-2">
             <div class="zf-dialog-form__label">生效时间</div>
             <RuleEffectiveTimeFields
               v-model:start="draft.effectiveStartTime"
               v-model:end="draft.effectiveEndTime"
-              variant="segment"
               show-presets
             />
           </section>
@@ -210,9 +200,7 @@
         </div>
       </div>
 
-      <div
-        class="flex items-start gap-2 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2 text-xs leading-5 text-regular"
-      >
+      <div class="flex items-start gap-2 text-xs leading-5 text-regular">
         <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="summaryDotClass" />
         <div class="min-w-0">
           <span>{{ summaryTimePrefix }}：</span>
@@ -252,6 +240,7 @@
 </template>
 
 <script setup lang="ts">
+import AdminRadioCardGroup from '~/components/admin/shared/AdminRadioCardGroup.vue'
 import type { Component } from 'vue'
 import type { InputInstance } from 'element-plus'
 import { useDebounceFn } from '@vueuse/core'
@@ -291,25 +280,25 @@ const EXTENSION_PRESETS = ['log', 'tmp', 'bak', 'DS_Store'] as const
 const EFFECT_CARDS: Array<{
   value: StorageFilterMode
   title: string
-  desc: string
+  description: string
   icon: Component
 }> = [
   {
     value: 'hidden',
     title: '仅隐藏',
-    desc: '列表不显示，仍可直链访问',
+    description: '列表不显示，仍可直链访问',
     icon: EyeSlashIcon,
   },
   {
     value: 'disable_download',
     title: '禁止下载',
-    desc: '隐藏且拦截文件下载',
+    description: '隐藏且拦截文件下载',
     icon: NoSymbolIcon,
   },
   {
     value: 'inaccessible',
     title: '禁止访问',
-    desc: '隐藏、目录打不开且禁下载',
+    description: '隐藏、目录打不开且禁下载',
     icon: LockClosedIcon,
   },
 ]
@@ -506,8 +495,6 @@ const scopeProbeClass = computed(() => {
 })
 
 const effectCardClass = (mode: StorageFilterMode) => {
-  const active = draft.value?.mode === mode
-  if (!active) return 'border-border bg-surface hover:border-border-dark'
   if (mode === 'inaccessible') return 'border-danger bg-danger-soft'
   if (mode === 'disable_download') return 'border-warning bg-warning-soft'
   return 'border-zp bg-zp/5'

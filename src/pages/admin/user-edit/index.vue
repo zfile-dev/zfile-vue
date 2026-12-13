@@ -202,6 +202,7 @@
                     :password="userForm.password ?? ''"
                     :min-level="minStrength"
                     :min-length="minLength"
+                    :max-length="ADMIN_PASSWORD_MAX_LENGTH"
                   />
                 </template>
               </AdminSettingRow>
@@ -373,7 +374,7 @@
                       />
                     </template>
                   </el-table-column>
-                  <el-table-column width="150">
+                  <el-table-column v-if="isProEdition" width="150">
                     <template #header>
                       <div class="flex items-center gap-1">
                         <span>代理限速</span>
@@ -529,7 +530,7 @@ import ZEmptyState from '~/components/ZEmptyState.vue'
 import type { FormInstance, FormRules, TableInstance } from 'element-plus'
 import useGlobalConfigStore from '~/stores/global-config'
 import useStorageConfigStore from '~/stores/storage-config'
-import { createPasswordStrengthRule } from '~/utils/password-strength'
+import { ADMIN_PASSWORD_MAX_LENGTH, createPasswordStrengthRule } from '~/utils/password-strength'
 import { getErrorMessage } from '~/utils/http-error'
 import {
   checkUsernameDuplicateReq,
@@ -612,7 +613,7 @@ const focusFirstInput = useInputAutofocus(
 const currentUserId = normalizeRouteValue(route.params.userId)
 const edition = useEdition()
 const { isProEdition, licenseMaxUsers } = edition
-const proxyLimitAuthorized = computed(() => !edition.isProEdition || edition.maxAuthorized.value)
+const proxyLimitAuthorized = computed(() => edition.isProEdition && edition.maxAuthorized.value)
 const { hiddenUserIds } = useUserListExtension()
 const existingBusinessUserCount = ref<number | null>(null)
 const createBlockedByQuota = computed(
@@ -1043,12 +1044,23 @@ const loadPermissionGroups = () => {
 const { templates, loadTemplates, resolveTemplate, guardTemplateApply, keepGrantablePro } =
   usePermissionTemplate(permissionGroups)
 
+watch(
+  licenseMaxUsers,
+  (max) => {
+    if (currentUserId || max == null) {
+      existingBusinessUserCount.value = null
+      return
+    }
+    void loadBusinessUserCountForCreate()
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
   void focusFirstInput()
   loadUser()
   loadPermissionGroups()
   loadTemplates()
-  void loadBusinessUserCountForCreate()
 })
 
 const showTemplateManager = ref(false)
@@ -1281,10 +1293,10 @@ const rules = ref<FormRules>({
     },
   ],
   password: [
-    { max: 255, message: '长度不能超过 255 个字符', trigger: 'blur' },
     createPasswordStrengthRule(
       () => minStrength.value,
-      () => minLength.value
+      () => minLength.value,
+      ADMIN_PASSWORD_MAX_LENGTH
     ),
   ],
   email: [{ type: 'email', message: '邮箱格式不正确', trigger: 'blur' }],
@@ -1354,7 +1366,7 @@ const handleCopyPermissionConfirm = (payload: CopyPermissionPayload) => {
     if (fields.enable) {
       row.enable = source.enable as boolean
     }
-    if (fields.speedLimit) {
+    if (fields.speedLimit && proxyLimitAuthorized.value) {
       row.proxyLimitSpeed = source.proxyLimitSpeed
       row.proxyUploadLimitSpeed = source.proxyUploadLimitSpeed
     }

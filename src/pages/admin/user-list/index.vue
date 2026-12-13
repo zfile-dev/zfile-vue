@@ -34,7 +34,7 @@
             :values="searchParam"
             :fields="filterFields"
             keyword-prop="keyword"
-            keyword-placeholder="搜索用户名、昵称或邮箱"
+            keyword-placeholder="用户名、昵称或邮箱"
             :loading="loading"
             @apply="applyFilters"
           >
@@ -117,23 +117,56 @@
 
         <AdminTableSkeleton
           v-if="initialLoading"
-          :row-height="64"
           :columns="userTableSkeletonColumns"
+          :card-below="cardBelow"
+          sort-header
+          :row-height="63"
         />
 
         <ElTablePlus
           v-else
           v-loading="loading"
+          :card-below="cardBelow"
           :size="globalConfigStore.adminTable.size"
           :data="userListData"
-          :default-sort="{ prop: 'id', order: 'ascending' }"
+          :default-sort="{
+            prop: searchParam.sortField,
+            order: searchParam.sortAsc ? 'ascending' : 'descending',
+          }"
           @sort-change="sortChange"
         >
-          <ElTableColumnPlus sortable="custom" width="72" prop="id" label="ID">
-            <template #default="{ row }">
-              <span class="tabular-nums text-placeholder">{{ row.id }}</span>
-            </template>
-          </ElTableColumnPlus>
+          <template #card-header>
+            <div
+              class="flex items-center justify-end gap-2 border-b border-border-light bg-zf-tile px-4 py-2"
+            >
+              <span class="text-xs text-secondary">排序</span>
+              <el-select
+                class="!w-28"
+                aria-label="排序字段"
+                :model-value="searchParam.sortField"
+                @change="
+                  sortChange({
+                    prop: $event,
+                    order: searchParam.sortAsc ? 'ascending' : 'descending',
+                  })
+                "
+              >
+                <el-option label="默认顺序" value="id" />
+                <el-option label="用户" value="username" />
+                <el-option label="启用" value="enable" />
+                <el-option label="创建时间" value="createTime" />
+              </el-select>
+              <el-button
+                @click="
+                  sortChange({
+                    prop: searchParam.sortField,
+                    order: searchParam.sortAsc ? 'descending' : 'ascending',
+                  })
+                "
+                >{{ searchParam.sortAsc ? '升序' : '降序' }}</el-button
+              >
+            </div>
+          </template>
           <ElTableColumnPlus sortable="custom" min-width="240" prop="username" label="用户">
             <template #default="{ row }">
               <AdminUserCell :name="row.nickname || row.username" size="lg" strong>
@@ -155,6 +188,15 @@
                   </template>
                 </template>
               </AdminUserCell>
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus sortable="custom" width="96" prop="enable" label="启用">
+            <template #default="scope">
+              <el-switch
+                v-model="scope.row.enable"
+                :disabled="scope.row.id === adminId"
+                @change="changeEnable(scope.row)"
+              />
             </template>
           </ElTableColumnPlus>
           <ElTableColumnPlus min-width="260" label="存储源">
@@ -256,15 +298,6 @@
               </div>
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus sortable="custom" width="96" prop="enable" label="启用">
-            <template #default="scope">
-              <el-switch
-                v-model="scope.row.enable"
-                :disabled="scope.row.id === adminId"
-                @change="changeEnable(scope.row)"
-              />
-            </template>
-          </ElTableColumnPlus>
           <ElTableColumnPlus sortable="custom" width="120" prop="createTime" label="创建时间">
             <template #default="{ row }">
               <span class="tabular-nums" :title="row.createTime">{{
@@ -272,9 +305,9 @@
               }}</span>
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus width="116" align="right">
+          <ElTableColumnPlus label="操作" width="145" align="right">
             <template #default="scope">
-              <div class="zf-admin-row-actions zf-admin-row-actions--hover">
+              <div class="zf-admin-row-actions gap-3">
                 <router-link
                   v-slot="{ href, navigate }"
                   :to="`/admin/user-edit/${scope.row.id}`"
@@ -282,23 +315,23 @@
                 >
                   <a
                     :href="href"
-                    class="zf-icon-btn zf-icon-btn--sm"
+                    class="link inline-flex items-center gap-1 text-sm"
                     title="编辑用户"
                     aria-label="编辑用户"
                     @click="navigate"
                   >
-                    <RenameIcon class="h-4 w-4" aria-hidden="true" />
+                    <RenameIcon class="h-4 w-4 md:hidden" aria-hidden="true" />编辑
                   </a>
                 </router-link>
                 <button
                   type="button"
-                  class="zf-icon-btn zf-icon-btn--sm"
+                  class="inline-flex items-center gap-1 text-sm text-regular hover:text-zp disabled:opacity-50"
                   :disabled="isUserLimitReached"
                   :title="isUserLimitReached ? copyUserLimitTooltip : '复制用户'"
                   :aria-label="isUserLimitReached ? copyUserLimitTooltip : '复制用户'"
                   @click="handleCopyUser(scope.row)"
                 >
-                  <ClipboardDocumentIcon class="h-4 w-4" aria-hidden="true" />
+                  <ClipboardDocumentIcon class="h-4 w-4 md:hidden" aria-hidden="true" />复制
                 </button>
                 <el-popconfirm
                   v-if="scope.row.id > guestId"
@@ -385,17 +418,17 @@ import {
 
 import useGlobalConfigStore from '~/stores/global-config'
 
+const cardBelow = 964
 const toast = useToast()
 const globalConfigStore = useGlobalConfigStore()
 
 const userTableSkeletonColumns: AdminTableSkeletonColumn[] = [
-  { width: 72 },
   { minWidth: 240, type: 'avatar', lines: 2 },
+  { width: 96, type: 'switch' },
   { minWidth: 260 },
   { minWidth: 170, type: 'badge' },
-  { width: 96, type: 'switch' },
   { width: 120 },
-  { width: 116, type: 'actions', align: 'right', label: false, hoverActions: true },
+  { width: 145, type: 'actions', actionCount: 3, align: 'right' },
 ]
 
 import useUserCopy from '~/composables/admin/user/user-copy'

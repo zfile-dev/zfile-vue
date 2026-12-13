@@ -10,6 +10,8 @@ export function getPasswordStrengthLevel(password: string, minLength = 8): numbe
   return score <= 1 ? 1 : score
 }
 
+export const ADMIN_PASSWORD_MAX_LENGTH = 255
+
 export const PASSWORD_STRENGTH_LABELS: Record<number, string> = {
   1: '较弱',
   2: '中等',
@@ -35,7 +37,8 @@ export function getPasswordStrengthItems(password: string, minLength = 8): Passw
 export function getPasswordRuleError(
   password: string,
   minLevel: number,
-  minLength = 8
+  minLength = 8,
+  maxLength?: number
 ): string | null {
   if (!password) {
     return null
@@ -44,16 +47,23 @@ export function getPasswordRuleError(
   if (password.length < min) {
     return `密码长度至少 ${min} 位`
   }
+  if (maxLength != null && password.length > maxLength) {
+    return `密码长度不能超过 ${maxLength} 位`
+  }
   if (minLevel > 0 && getPasswordStrengthLevel(password, minLength) < minLevel) {
     return `密码强度需至少达到「${PASSWORD_STRENGTH_LABELS[minLevel] || ''}」`
   }
   return null
 }
 
-export function createPasswordStrengthRule(getMinLevel: () => number, getMinLength: () => number) {
+export function createPasswordStrengthRule(
+  getMinLevel: () => number,
+  getMinLength: () => number,
+  maxLength?: number
+) {
   return {
     validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
-      const err = getPasswordRuleError(value, getMinLevel() || 0, getMinLength() || 8)
+      const err = getPasswordRuleError(value, getMinLevel() || 0, getMinLength() || 8, maxLength)
       if (err) {
         callback(new Error(err))
         return

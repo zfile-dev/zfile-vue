@@ -221,7 +221,7 @@ defineExpose({ openDialog, closeDialog })
 
 <style scoped lang="scss">
 .zf-email-manage-dialog__current {
-  @apply mb-6 flex items-center gap-3 rounded-zf-lg border border-border-light bg-zf-tile p-4;
+  @apply mb-6 flex items-center gap-3;
 
   strong {
     @apply block text-sm font-semibold text-primary;

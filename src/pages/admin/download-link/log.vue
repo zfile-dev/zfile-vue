@@ -1,5 +1,5 @@
 <template>
-  <div class="zf-admin-download-link flex h-full flex-col">
+  <div ref="logPage" class="zf-admin-download-link flex h-full flex-col">
     <AdminSettingLayout>
       <AdminPageHeader title="下载日志">
         <template #action>
@@ -149,119 +149,146 @@
           </AdminTableFilterBar>
         </template>
 
+        <DefineLogIdentity v-slot="{ row }">
+          <AdminFileCell :path="row.path" :folder="(row.fileCount ?? 1) > 1">
+            <template v-if="downloadLinkOf(row)" #tools>
+              <span class="zf-admin-cell-tools">
+                <ZCopyButton
+                  class="zf-admin-cell-tool"
+                  :text="downloadLinkOf(row)"
+                  label="下载链接"
+                />
+                <el-tooltip content="打开下载链接" placement="top" :show-after="200">
+                  <button
+                    type="button"
+                    class="zf-icon-btn zf-admin-cell-tool"
+                    aria-label="打开下载链接"
+                    @click="openLink(downloadLinkOf(row))"
+                  >
+                    <OpenInNewIcon aria-hidden="true" />
+                  </button>
+                </el-tooltip>
+              </span>
+            </template>
+            <template v-if="(row.fileCount ?? 1) > 1" #sub>
+              <span :title="formatFileList(row.fileList)">{{ row.fileCount }} 个文件</span>
+            </template>
+          </AdminFileCell>
+        </DefineLogIdentity>
+        <DefineLogStorage v-slot="{ row }">
+          <span class="zf-admin-cell-identity">
+            <AdminStorageTypeIcon
+              :type="row.storageType?.key"
+              :inactive="row.storageKey != null && inactiveStorageKeys.has(row.storageKey)"
+            />
+            <span class="truncate">{{ row.storageName || '-' }}</span>
+          </span>
+        </DefineLogStorage>
+        <DefineLogResult v-slot="{ row }">
+          <span class="zf-admin-cell-stack">
+            <span class="zf-admin-cell-main zf-admin-cell-main--plain">
+              {{ DOWNLOAD_TYPE_META[row.downloadType]?.label || row.downloadType || '未知' }}
+            </span>
+            <span
+              v-if="row.shortKey || row.shareKey"
+              class="zf-admin-cell-sub font-mono"
+              :title="row.shortKey ? '短链 Key' : '分享 Key'"
+            >
+              {{ row.shortKey || row.shareKey }}
+            </span>
+          </span>
+        </DefineLogResult>
+        <DefineLogActions v-slot="{ row }">
+          <div class="zf-admin-row-actions">
+            <el-popconfirm
+              title="确定删除该下载日志？"
+              confirm-button-text="删除"
+              confirm-button-type="danger"
+              cancel-button-text="取消"
+              @confirm="deleteLink(row.id)"
+            >
+              <template #reference>
+                <button
+                  type="button"
+                  class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+                  aria-label="删除下载日志"
+                >
+                  <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                </button>
+              </template>
+            </el-popconfirm>
+          </div>
+        </DefineLogActions>
         <AdminTableSkeleton
           v-if="initialLoading"
-          :row-height="63"
           :columns="tableSkeletonColumns"
+          :card-below="cardBelow"
+          :row-height="compact ? 87 : 67"
+          :card="{ identity: 'file', fields: 4, height: 247, trailing: 'badge' }"
         />
 
-        <el-table
+        <ElTablePlus
           v-else
           ref="tableRef"
           v-loading="loading"
+          :card-below="cardBelow"
           :data="pageData"
           :size="globalConfigStore.adminTable.size"
           @selection-change="selectedRows = $event"
         >
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="文件" min-width="240">
+          <el-table-column type="selection" width="40" />
+          <el-table-column :label="compact ? '文件 / 存储源' : '文件'" min-width="170">
             <template #default="{ row }">
-              <AdminFileCell :path="row.path" :folder="(row.fileCount ?? 1) > 1">
-                <template v-if="downloadLinkOf(row)" #tools>
-                  <span class="zf-admin-cell-tools">
-                    <ZCopyButton
-                      class="zf-admin-cell-tool"
-                      :text="downloadLinkOf(row)"
-                      label="下载链接"
-                    />
-                    <el-tooltip content="打开下载链接" placement="top" :show-after="200">
-                      <button
-                        type="button"
-                        class="zf-icon-btn zf-admin-cell-tool"
-                        aria-label="打开下载链接"
-                        @click="openLink(downloadLinkOf(row))"
-                      >
-                        <OpenInNewIcon aria-hidden="true" />
-                      </button>
-                    </el-tooltip>
-                  </span>
-                </template>
-                <template v-if="(row.fileCount ?? 1) > 1" #sub>
-                  <span :title="formatFileList(row.fileList)">{{ row.fileCount }} 个文件</span>
-                </template>
-              </AdminFileCell>
-            </template>
-          </el-table-column>
-          <el-table-column label="存储源" min-width="140">
-            <template #default="{ row }">
-              <span class="zf-admin-cell-identity">
-                <AdminStorageTypeIcon
-                  :type="row.storageType?.key"
-                  :inactive="row.storageKey != null && inactiveStorageKeys.has(row.storageKey)"
-                />
-                <span class="truncate">{{ row.storageName || '-' }}</span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="下载类型" width="120">
-            <template #default="{ row }">
-              <span class="zf-admin-cell-stack">
-                <span class="zf-admin-cell-main zf-admin-cell-main--plain">
-                  {{ DOWNLOAD_TYPE_META[row.downloadType]?.label || row.downloadType || '未知' }}
-                </span>
-                <span
-                  v-if="row.shortKey || row.shareKey"
-                  class="zf-admin-cell-sub font-mono"
-                  :title="row.shortKey ? '短链 Key' : '分享 Key'"
-                >
-                  {{ row.shortKey || row.shareKey }}
-                </span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="请求 IP" width="140">
-            <template #default="{ row }">
-              <span class="font-mono text-xs tabular-nums">{{ row.ip || '-' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="UserAgent" min-width="160">
-            <template #default="{ row }">
-              <AdminUserAgentCell :value="row.userAgent" />
-            </template>
-          </el-table-column>
-          <el-table-column label="Referer" min-width="140">
-            <template #default="{ row }">
-              <AdminRefererCell :value="row.referer" />
-            </template>
-          </el-table-column>
-          <el-table-column label="下载时间" width="160">
-            <template #default="{ row }">
-              <AdminTimeCell :value="row.createTime" />
-            </template>
-          </el-table-column>
-          <el-table-column width="64" align="right" fixed="right">
-            <template #default="{ row }">
-              <div class="zf-admin-row-actions zf-admin-row-actions--hover">
-                <el-popconfirm
-                  title="确定删除该下载日志？"
-                  confirm-button-text="删除"
-                  confirm-button-type="danger"
-                  cancel-button-text="取消"
-                  @confirm="deleteLink(row.id)"
-                >
-                  <template #reference>
-                    <button
-                      type="button"
-                      class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
-                      aria-label="删除下载日志"
-                    >
-                      <TrashIcon class="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </template>
-                </el-popconfirm>
+              <LogIdentity :row="row" />
+              <div v-if="compact" class="mt-1 text-xs text-secondary">
+                <LogStorage :row="row" />
               </div>
             </template>
           </el-table-column>
+          <el-table-column v-if="!compact" label="存储源" min-width="102">
+            <template #default="{ row }"><LogStorage :row="row" /></template>
+          </el-table-column>
+          <el-table-column label="下载类型" width="90">
+            <template #default="{ row }"><LogResult :row="row" /></template>
+          </el-table-column>
+          <el-table-column :label="compact ? '客户端 / Referer' : '客户端'" min-width="137">
+            <template #default="{ row }">
+              <AdminUserAgentCell :value="row.userAgent" />
+              <div v-if="compact" class="mt-1 text-xs text-secondary">
+                <AdminRefererCell :value="row.referer" />
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="!compact" label="Referer" min-width="104">
+            <template #default="{ row }"><AdminRefererCell :value="row.referer" /></template>
+          </el-table-column>
+          <el-table-column v-if="!compact" label="请求 IP" min-width="120" show-overflow-tooltip>
+            <template #default="{ row }"
+              ><span class="font-mono text-xs tabular-nums">{{ row.ip || '-' }}</span></template
+            >
+          </el-table-column>
+          <el-table-column :label="compact ? '下载时间 / IP' : '下载时间'" width="172">
+            <template #default="{ row }"
+              ><AdminTimeCell :value="row.createTime" />
+              <div v-if="compact" class="mt-1 break-all font-mono text-xs text-secondary">
+                {{ row.ip || '无 IP' }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="54" align="right">
+            <template #default="{ row }"><LogActions :row="row" /></template>
+          </el-table-column>
+          <template #record="{ index, selected, toggle }">
+            <AdminLogRecord :row="pageData[index]" :selected="selected" @toggle="toggle">
+              <template #identity><LogIdentity :row="pageData[index]" /></template>
+              <template #result><LogResult :row="pageData[index]" /></template>
+              <template #fields
+                ><dt>存储源</dt>
+                <dd><LogStorage :row="pageData[index]" /></dd
+              ></template>
+              <template #actions><LogActions :row="pageData[index]" /></template>
+            </AdminLogRecord>
+          </template>
           <template #empty>
             <ZEmptyState
               v-if="hasFilters"
@@ -281,7 +308,7 @@
               </router-link>
             </ZEmptyState>
           </template>
-        </el-table>
+        </ElTablePlus>
 
         <template #pagination>
           <AdminPagination
@@ -297,6 +324,8 @@
 </template>
 
 <script setup lang="ts">
+import { useElementSize, createReusableTemplate } from '@vueuse/core'
+import AdminLogRecord from '~/components/admin/shared/AdminLogRecord.vue'
 import { ElTableColumn as TableColumn } from 'element-plus'
 import AdminStorageLabel from '~/components/admin/shared/AdminStorageLabel.vue'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
@@ -331,6 +360,7 @@ import {
 
 import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
 
+const cardBelow = 710
 const toast = useToast()
 const { configData: siteSetting, saveData } = useAdminConfigPage(
   loadLinkConfigReq,
@@ -363,17 +393,16 @@ import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue
 import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
 let globalConfigStore = useGlobalConfigStore()
 
-const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
-  { width: 44, type: 'checkbox' },
-  { minWidth: 240, type: 'file' },
-  { minWidth: 140 },
-  { width: 120, lines: 2 },
-  { width: 140 },
-  { minWidth: 160, type: 'avatar', lines: 2 },
-  { minWidth: 140 },
-  { width: 160, lines: 2 },
-  { width: 64, type: 'actions', align: 'right', label: false, hoverActions: true },
-]
+const tableSkeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
+  { width: 40, type: 'checkbox' },
+  { minWidth: 170, type: 'file', lines: compact.value ? 3 : 2 },
+  ...(compact.value ? [] : [{ minWidth: 102 }]),
+  { width: 90, lines: 2 },
+  { minWidth: 137, type: 'avatar', lines: compact.value ? 3 : 2 },
+  ...(compact.value ? [] : [{ minWidth: 104 }, { minWidth: 120 }]),
+  { width: 172, lines: compact.value ? 3 : 2 },
+  { width: 54, type: 'actions', align: 'right' },
+])
 
 interface DownloadTypeMeta {
   value: string
@@ -526,12 +555,18 @@ const deleteLink = (id: string | number) => {
   })
 }
 
+const { width: logWidth } = useElementSize(useTemplateRef('logPage'))
+const compact = computed(() => logWidth.value < 1000)
+const [DefineLogIdentity, LogIdentity] = createReusableTemplate<{ row: DownloadLogItem }>()
+const [DefineLogStorage, LogStorage] = createReusableTemplate<{ row: DownloadLogItem }>()
+const [DefineLogResult, LogResult] = createReusableTemplate<{ row: DownloadLogItem }>()
+const [DefineLogActions, LogActions] = createReusableTemplate<{ row: DownloadLogItem }>()
 const tableRef = useTemplateRef('tableRef')
 const selectedRows = ref<DownloadLogItem[]>([])
 const { batchDelete: batchDeleteLink, batchDeleteByQuery: batchDeleteLinkLogByQuery } =
   useAdminBatchDeleteFlow<DownloadLogItem>({
     entityName: '下载日志',
-    getSelectionRows: (): DownloadLogItem[] => tableRef.value?.getSelectionRows() ?? [],
+    getSelectionRows: (): DownloadLogItem[] => selectedRows.value,
     deleteRows: (rows) => batchDeleteDownloadLogReq({ ids: rows.map((item) => item.id) }),
     byQuery: { total, request: () => batchDeleteDownloadLogReqByQueryReq(searchParam.value) },
     reload: loadData,

@@ -189,3 +189,21 @@ test('存储源保存成功先更新草稿基准，再跳转新增后的编辑�
   assert.deepEqual(events, ['saved', '/admin/storage-edit/42'])
   assert.equal(loading.value, false)
 })
+
+test('账户密码遵循站点最短长度和表单上限，未填写时保留原密码', async () => {
+  const { createPasswordStrengthRule } = await load('utils/password-strength.ts', {})
+  let minimum = 4
+  const rule = createPasswordStrengthRule(
+    () => 2,
+    () => minimum,
+    255
+  )
+  const validate = (value) => new Promise((resolve) => rule.validator({}, value, resolve))
+  assert.equal(await validate(''), undefined)
+  assert.equal(await validate('ab12'), undefined)
+  assert.ok(await validate('a1!'))
+  assert.ok(await validate('a1'.repeat(128)))
+  minimum = 8
+  assert.ok(await validate('abcd12'))
+  assert.ok(await validate('abcdefgh'))
+})

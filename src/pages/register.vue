@@ -18,8 +18,9 @@
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <el-form-item prop="username">
           <div class="w-full">
-            <label class="zf-field-label">用户名</label>
+            <label class="zf-field-label" for="register-username">用户名</label>
             <el-input
+              id="register-username"
               ref="usernameInputRef"
               v-model.trim="form.username"
               autocomplete="username"
@@ -30,16 +31,25 @@
 
         <el-form-item prop="nickname">
           <div class="w-full">
-            <label class="zf-field-label">昵称</label>
-            <el-input v-model.trim="form.nickname" placeholder="留空时使用用户名" />
+            <label class="zf-field-label" for="register-nickname">昵称</label>
+            <el-input
+              id="register-nickname"
+              v-model.trim="form.nickname"
+              placeholder="留空时使用用户名"
+            />
           </div>
         </el-form-item>
       </div>
 
       <el-form-item v-if="config.registrationEmailVerificationEnabled" prop="email">
         <div class="w-full">
-          <label class="zf-field-label">邮箱</label>
-          <el-input v-model.trim="form.email" autocomplete="email" placeholder="name@example.com" />
+          <label class="zf-field-label" for="register-email">邮箱</label>
+          <el-input
+            id="register-email"
+            v-model.trim="form.email"
+            autocomplete="email"
+            placeholder="name@example.com"
+          />
         </div>
       </el-form-item>
 
@@ -48,9 +58,10 @@
         prop="captchaCode"
       >
         <div class="w-full">
-          <label class="zf-field-label">图形验证码</label>
+          <label class="zf-field-label" for="register-captcha">图形验证码</label>
           <div class="flex gap-2">
             <el-input
+              id="register-captcha"
               v-model.trim="form.captchaCode"
               autocomplete="off"
               placeholder="请输入图形验证码"
@@ -85,9 +96,14 @@
 
       <el-form-item v-if="config.registrationEmailVerificationEnabled" prop="emailCode">
         <div class="w-full">
-          <label class="zf-field-label">邮箱验证码</label>
+          <label class="zf-field-label" for="register-email-code">邮箱验证码</label>
           <div class="flex gap-2">
-            <el-input v-model.trim="form.emailCode" inputmode="numeric" placeholder="6 位验证码" />
+            <el-input
+              id="register-email-code"
+              v-model.trim="form.emailCode"
+              inputmode="numeric"
+              placeholder="6 位验证码"
+            />
             <el-button
               class="zf-email-code-button"
               :loading="sendingCode"
@@ -102,16 +118,21 @@
 
       <el-form-item v-if="config.registrationInviteRequired" prop="inviteCode">
         <div class="w-full">
-          <label class="zf-field-label">邀请码</label>
-          <el-input v-model.trim="form.inviteCode" placeholder="请输入管理员提供的邀请码" />
+          <label class="zf-field-label" for="register-invite-code">邀请码</label>
+          <el-input
+            id="register-invite-code"
+            v-model.trim="form.inviteCode"
+            placeholder="请输入管理员提供的邀请码"
+          />
         </div>
       </el-form-item>
 
       <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         <el-form-item prop="password">
           <div class="w-full">
-            <label class="zf-field-label">密码</label>
+            <label class="zf-field-label" for="register-password">密码</label>
             <el-input
+              id="register-password"
               v-model="form.password"
               type="password"
               show-password
@@ -127,8 +148,9 @@
 
         <el-form-item prop="confirmPassword">
           <div class="w-full">
-            <label class="zf-field-label">确认密码</label>
+            <label class="zf-field-label" for="register-confirm-password">确认密码</label>
             <el-input
+              id="register-confirm-password"
               v-model="form.confirmPassword"
               type="password"
               show-password
@@ -175,7 +197,7 @@
 
 <script setup lang="ts">
 import ZEmptyState from '~/components/ZEmptyState.vue'
-import { useInputAutofocus } from '~/composables/useInputAutofocus'
+import { focusInvalidInput, useInputAutofocus } from '~/composables/useInputAutofocus'
 import type { InputInstance, FormInstance, FormRules } from 'element-plus'
 import AuthFooter from '~/components/auth/AuthFooter.vue'
 import AuthHeading from '~/components/auth/AuthHeading.vue'
@@ -430,7 +452,10 @@ const sendCode = async () => {
 }
 
 const submit = async () => {
-  if (!(await formRef.value?.validate().catch(() => false))) return
+  if (!(await formRef.value?.validate().catch(() => false))) {
+    if (formRef.value) await focusInvalidInput(formRef.value)
+    return
+  }
   const passwordError = getPasswordRuleError(form.password, minStrength.value, minLength.value)
   if (passwordError) {
     toast.error(passwordError)

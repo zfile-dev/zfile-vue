@@ -41,8 +41,9 @@
             </el-form-item>
             <el-form-item v-else prop="username">
               <div class="group relative w-full">
-                <label class="zf-field-label">账号</label>
+                <label class="zf-field-label" for="login-username">账号</label>
                 <el-input
+                  id="login-username"
                   ref="usernameInputRef"
                   v-model.trim="formData.username"
                   :placeholder="usernamePlaceholder"
@@ -87,8 +88,9 @@
             </el-form-item>
             <el-form-item v-else prop="password">
               <div class="w-full">
-                <label class="zf-field-label">密码</label>
+                <label class="zf-field-label" for="login-password">密码</label>
                 <el-input
+                  id="login-password"
                   v-model.trim="formData.password"
                   placeholder="请输入密码"
                   type="password"
@@ -101,9 +103,10 @@
           <template #checks>
             <el-form-item v-if="requireImageCaptcha" prop="captchaCode">
               <div class="w-full">
-                <label class="zf-field-label">图形验证码</label>
+                <label class="zf-field-label" for="login-captcha">图形验证码</label>
                 <div class="flex gap-2">
                   <el-input
+                    id="login-captcha"
                     ref="captchaCodeInputRef"
                     v-model.trim="formData.captchaCode"
                     class="flex-1"
@@ -137,7 +140,7 @@
             <el-form-item v-if="sessionExpireOptions.length > 0">
               <div class="w-full">
                 <div class="zf-field-label flex items-center gap-1">
-                  <label>登录有效期</label>
+                  <label for="login-expiry">登录有效期</label>
                   <el-tooltip
                     v-if="selectOnlyThisOption"
                     effect="dark"
@@ -148,7 +151,7 @@
                     <i-heroicons-information-circle class="h-4 w-4 cursor-pointer text-secondary" />
                   </el-tooltip>
                 </div>
-                <el-select v-model="formData.sessionExpireMinutes" class="w-full">
+                <el-select id="login-expiry" v-model="formData.sessionExpireMinutes" class="w-full">
                   <el-option
                     v-for="item in sessionExpireOptions"
                     :key="item.value"
@@ -279,7 +282,7 @@
 </template>
 
 <script setup lang="ts">
-import { useInputAutofocus } from '~/composables/useInputAutofocus'
+import { focusInvalidInput, useInputAutofocus } from '~/composables/useInputAutofocus'
 import {
   checkLoginReq,
   emailLoginReq,
@@ -923,7 +926,7 @@ const submitForm = () => {
         .catch(handleLoginFailure)
     } else {
       otpOpen.value = false
-      toast.warning('请完善登录信息')
+      void focusInvalidInput(loginFormRef.value)
     }
   })
 }

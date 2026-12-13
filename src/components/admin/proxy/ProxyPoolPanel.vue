@@ -2,8 +2,8 @@
   <div class="proxy-pool-panel flex min-h-full flex-col">
     <AdminPageHeader v-if="!embedded" title="代理池管理" />
 
-    <div class="toolbar">
-      <div class="toolbar__actions zf-btn-row">
+    <div class="mb-4 mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="zf-btn-row flex flex-wrap gap-2">
         <el-button type="primary" :size="toolbarControlSize" :icon="PlusIcon" @click="openCreate">
           新增代理
         </el-button>
@@ -16,10 +16,7 @@
           全部检测
         </el-button>
       </div>
-      <div class="toolbar__segment">
-        <ZFilterSegment v-model="typeFilter" :options="typeFilterOptions" aria-label="协议筛选" />
-      </div>
-      <div class="toolbar__test-settings">
+      <div class="shrink-0">
         <ProxyTestTargetControl
           v-model="testTargetUrl"
           v-model:connect-timeout-second="testConnectTimeoutSecond"
@@ -28,6 +25,11 @@
           :dirty="testTargetDirty"
           @save="saveTestTarget"
         />
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="toolbar__segment">
+        <ZFilterSegment v-model="typeFilter" :options="typeFilterOptions" aria-label="协议筛选" />
       </div>
       <div class="toolbar__search">
         <el-input
@@ -41,9 +43,21 @@
     </div>
 
     <AdminTablePageLayout :show-search="false" :show-tools="false" :show-pagination="false">
-      <AdminTableSkeleton v-if="initialLoading" :columns="tableSkeletonColumns" />
+      <AdminTableSkeleton
+        v-if="initialLoading"
+        :columns="tableSkeletonColumns"
+        :card-below="cardBelow"
+        :row-height="56"
+      />
 
-      <ElTablePlus v-else v-loading="loading" :size="tableSize" :data="tableData" row-key="id">
+      <ElTablePlus
+        v-else
+        v-loading="loading"
+        :card-below="cardBelow"
+        :size="tableSize"
+        :data="tableData"
+        row-key="id"
+      >
         <template #empty>
           <ZEmptyState
             :illustration="proxyList.length ? 'filter' : 'network-proxy'"
@@ -335,6 +349,7 @@ defineProps({
   embedded: { type: Boolean, default: false },
 })
 
+const cardBelow = 1060
 const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
   { minWidth: 160 },
   { width: 90, type: 'badge', align: 'center' },
@@ -343,7 +358,7 @@ const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
   { width: 150, align: 'center' },
   { width: 110, type: 'badge', align: 'center' },
   { minWidth: 160 },
-  { width: 120, type: 'actions', align: 'center', fixed: 'right' },
+  { width: 120, type: 'actions', actionCount: 3, align: 'center', fixed: 'right' },
 ]
 
 type HealthState = 'idle' | 'checking' | 'ok' | 'fail'
@@ -650,31 +665,7 @@ onMounted(() => {
 
 .proxy-pool-panel {
   .toolbar {
-    @apply mb-4 mt-4 flex flex-wrap items-center gap-3;
-
-    .toolbar__actions {
-      @apply flex w-full gap-3;
-
-      @screen sm {
-        @apply w-auto;
-      }
-    }
-
-    .toolbar__test-settings {
-      @apply flex w-full shrink-0;
-
-      :deep(.proxy-test-target-trigger) {
-        @apply w-full justify-center;
-      }
-
-      @screen sm {
-        @apply w-auto border-l border-border-light pl-3;
-
-        :deep(.proxy-test-target-trigger) {
-          @apply w-auto;
-        }
-      }
-    }
+    @apply mb-4 flex flex-wrap items-center gap-3;
 
     .toolbar__search {
       @apply w-full;

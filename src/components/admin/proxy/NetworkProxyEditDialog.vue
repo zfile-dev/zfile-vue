@@ -71,10 +71,10 @@
         </el-form-item>
       </div>
 
-      <div class="overflow-hidden rounded-zf-md border border-border-light bg-surface">
+      <div class="min-w-0">
         <button
           type="button"
-          class="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
+          class="flex w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
           :aria-expanded="advancedOpen"
           @click="advancedOpen = !advancedOpen"
         >
@@ -101,10 +101,7 @@
           </span>
         </button>
 
-        <div
-          v-if="advancedOpen"
-          class="bg-zf-tile/40 space-y-3 border-t border-border-light px-3.5 py-3"
-        >
+        <div v-if="advancedOpen" class="space-y-4 pt-2">
           <div class="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
             <el-form-item label="账号（选填）" prop="username">
               <el-input v-model.trim="form.username" placeholder="无认证留空" autocomplete="off" />
@@ -132,9 +129,7 @@
         </div>
       </div>
 
-      <div
-        class="flex items-start gap-2 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2 text-xs leading-5 text-regular"
-      >
+      <div class="flex items-start gap-2 text-xs leading-5 text-regular">
         <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="summaryDotClass" />
         <div class="min-w-0">
           <template v-if="hasHostAndPort">

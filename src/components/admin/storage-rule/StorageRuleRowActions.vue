@@ -2,21 +2,22 @@
   <slot name="before"></slot>
   <el-button
     type="primary"
-    :link="variant === 'table'"
+    link
     :size="buttonSize"
     :icon="PencilSquareIcon"
     aria-label="编辑规则"
     @click="emit('edit')"
-  />
+    >编辑</el-button
+  >
   <el-button
-    type="primary"
-    :link="variant === 'table'"
+    link
     :size="buttonSize"
     :icon="DocumentDuplicateIcon"
     aria-label="复制规则"
     title="复制规则"
     @click="emit('copy')"
-  />
+    >复制</el-button
+  >
   <el-popconfirm
     title="确定删除该规则？"
     confirm-button-text="删除"
@@ -25,13 +26,7 @@
     @confirm="emit('delete')"
   >
     <template #reference>
-      <el-button
-        type="danger"
-        :link="variant === 'table'"
-        :size="buttonSize"
-        :icon="TrashIcon"
-        aria-label="删除规则"
-      />
+      <el-button type="danger" link :size="buttonSize" :icon="TrashIcon" aria-label="删除规则" />
     </template>
   </el-popconfirm>
 </template>

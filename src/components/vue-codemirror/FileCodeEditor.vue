@@ -1,21 +1,5 @@
 <template>
   <div class="zf-code-editor">
-    <FileCodeEditorToolbar
-      v-if="showToolbar"
-      :file-name="fileName"
-      :file-size="modelValue?.size"
-      :config="config"
-      :themes="Object.keys(themes)"
-      :languages="Object.keys(languages)"
-      :encodings="encodings"
-      :disabled="config.disabled"
-      :readonly="props.readonly"
-      :readonly-reason="readonlyReason"
-      :compact="compact"
-      @encoding="ensureEncoding"
-      @language="ensureLanguageCode"
-      @update:config="handleConfigUpdate"
-    />
     <CodeMirrorEditorPane
       v-if="modelValue"
       ref="editorRef"
@@ -25,7 +9,7 @@
       :language="currentLangCode"
       :code="encodeModelValue"
       :readonly-reason="readonlyReason"
-      @saved="emit('saved')"
+      @saved="onSaved"
       @change="emit('change', $event)"
     />
   </div>
@@ -36,12 +20,12 @@ import languageEncoding from 'detect-file-encoding-and-language'
 import languages, { resolveLanguageName } from './languages'
 import encodings from './encodings'
 import themes from './themes'
-import FileCodeEditorToolbar from './FileCodeEditorToolbar.vue'
 import CodeMirrorEditorPane from './CodeMirrorEditorPane.vue'
 import { ToolbarConfig } from './types'
 import { registerUserPreference } from '~/composables/user-preference/useUserPreferenceSync'
 
-const toast = useToast()
+const encodingFallback = ref(false)
+const encodingHint = ref('')
 
 const storedTheme = useStorage('zfile-editor-theme', 'default')
 const storedLineWrapping = useStorage('zfile-editor-line-wrapping', true)
@@ -53,7 +37,7 @@ registerUserPreference({ key: 'zfile-editor-line-numbers', ref: storedLineNumber
 type LanguageFactory = () => unknown
 
 const config: ToolbarConfig = reactive({
-  disabled: false,
+  disabled: true,
   readonly: false,
   indentWithTab: true,
   tabSize: 4,
@@ -65,10 +49,6 @@ const config: ToolbarConfig = reactive({
   lineWrapping: storedLineWrapping.value,
   lineNumbers: storedLineNumbers.value,
 })
-
-const handleConfigUpdate = (newConfig: ToolbarConfig) => {
-  Object.assign(config, newConfig)
-}
 
 watch(
   () => config.theme,
@@ -130,20 +110,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  compact: {
-    type: Boolean,
-    default: false,
-  },
-  showToolbar: {
-    type: Boolean,
-    default: true,
-  },
 })
 
 const emit = defineEmits<{
   (_e: 'load-text', _text: string): void
   (_e: 'change', _text: string): void
-  (_e: 'saved'): void
 }>()
 
 const editorRef = ref<InstanceType<typeof CodeMirrorEditorPane>>()
@@ -156,7 +127,20 @@ watch(
   { immediate: true }
 )
 
-const encodeModelValue = ref<string>('')
+const encodeModelValue = ref('')
+const source = shallowRef(props.modelValue)
+const savedText = ref<string>()
+const normalize = (text: string) => text.replace(/\r\n/g, '\n')
+const isDirty = computed(
+  () =>
+    savedText.value !== undefined && normalize(editorRef.value?.getCode() ?? '') !== savedText.value
+)
+
+// 重新选编码会从原始字节解码，保存后应读取实际上传的那一版。
+const onSaved = (file: File, text: string) => {
+  source.value = file
+  savedText.value = normalize(text)
+}
 
 const ensureLanguageCode = async (targetLanguage: string) => {
   targetLanguage = resolveLanguageName(targetLanguage)
@@ -175,45 +159,60 @@ const ensureLanguageCode = async (targetLanguage: string) => {
 }
 
 const ensureEncoding = (encoding: string) => {
-  if (encoding) {
-    config.encoding = encoding
-    processEncoding(config.encoding)
-  } else {
-    languageEncoding(props.modelValue).then((fileInfo) => {
-      if (fileInfo.encoding && fileInfo.confidence.encoding && fileInfo.confidence.encoding > 0.5) {
-        toast.success(
-          `检测到文件编码为 ${fileInfo.encoding}（置信度 ${fileInfo.confidence.encoding * 100}%）`
-        )
-      } else {
-        toast.warning('自动检测文件编码未成功，将使用默认编码 UTF-8 打开。', {
-          duration: 5000,
-        })
-        fileInfo.encoding = 'UTF-8'
-      }
+  if (config.disabled || isDirty.value) return
+  encodingFallback.value = false
+  encodingHint.value = '手动选择'
+  processEncoding(encoding)
+}
 
-      config.encoding = fileInfo.encoding || 'UTF-8'
-      processEncoding(config.encoding)
-    })
+const detectEncoding = async () => {
+  if (!source.value.size) {
+    encodingHint.value = '空文件，默认使用 UTF-8'
+    processEncoding('UTF-8')
+    return
   }
+  try {
+    const { encoding, confidence } = await languageEncoding(props.modelValue)
+    const score = confidence.encoding ?? 0
+    if (encoding && score > 0.5) {
+      encodingHint.value = `自动识别 · 置信度 ${Math.round(score * 100)}%`
+      processEncoding(encoding)
+      return
+    }
+  } catch (error) {
+    console.warn('自动识别文件编码失败', error)
+  }
+  encodingFallback.value = true
+  encodingHint.value = '未能识别，暂用 UTF-8'
+  processEncoding('UTF-8')
 }
 
 const processEncoding = (encoding: string) => {
-  let fd = new FileReader()
+  config.disabled = true
+  config.encoding = encoding
+  const fd = new FileReader()
   fd.onload = function () {
     encodeModelValue.value = fd.result as string
+    savedText.value = normalize(encodeModelValue.value)
     emit('load-text', encodeModelValue.value)
   }
-  fd.readAsText(props.modelValue, encoding)
+  fd.onloadend = () => {
+    config.disabled = false
+  }
+  fd.readAsText(source.value, encoding)
 }
 
 onBeforeMount(() => {
   ensureLanguageCode(props.language!)
-  ensureEncoding('')
+  void detectEncoding()
 })
 
 defineExpose({
-  getCode: (): string => editorRef.value?.getCode() ?? '',
+  isDirty,
   config,
+  fileSize: computed(() => source.value.size),
+  encodingFallback,
+  encodingHint,
   ensureEncoding,
   ensureLanguageCode,
   encodings,

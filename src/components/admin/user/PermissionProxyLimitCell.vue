@@ -13,8 +13,8 @@
   <el-popover
     v-if="authorized && (canDownload || canUpload)"
     trigger="click"
-    placement="left"
-    :width="320"
+    :placement="isMobile ? 'bottom-end' : 'left'"
+    width="min(320px, calc(100vw - 48px))"
   >
     <template #reference>
       <button
@@ -41,7 +41,7 @@
         </span>
       </button>
     </template>
-    <div>
+    <div class="max-md:max-h-[calc(50dvh_-_4rem)] max-md:overflow-y-auto">
       <div class="flex min-w-0 items-center gap-1.5 border-b border-border-light pb-2.5">
         <i-heroicons-bolt class="h-4 w-4 shrink-0 text-zp" />
         <span class="shrink-0 text-sm font-medium text-primary">代理限速</span>
@@ -67,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import { isMobile } from '~/utils'
 import SpeedLimitForm from '~/components/admin/user/SpeedLimitForm.vue'
 import ExtensionSlot from '~/components/common/ExtensionSlot.vue'
 

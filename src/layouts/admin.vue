@@ -121,6 +121,7 @@
             <router-view v-else />
           </div>
         </div>
+        <div id="admin-save-layer" class="z-20 shrink-0"></div>
       </main>
     </div>
   </div>
@@ -210,7 +211,9 @@ useCustomCode(
 )
 
 import { logoutReq, checkLoginReq } from '~/api/home/user'
+import { loadGlobalSiteConfigReq } from '~/api/home/home'
 import { clearToken } from '~/utils/auth'
+import useStorageConfigStore from '~/stores/storage-config'
 import AdminSidebarNav from '~/components/admin/layout/AdminSidebarNav.vue'
 import MessageBox from '~/components/messageBox/messageBox'
 import useDnsHealthStore from '~/stores/dns-health'
@@ -227,6 +230,7 @@ import zfileHorizontalLogo from '~/assets/icons/zfile-horizontal.svg'
 import zfileHorizontalDarkLogo from '~/assets/icons/zfile-horizontal-dark.svg'
 const dnsHealthStore = useDnsHealthStore()
 const runtimeEnvStore = useRuntimeEnvStore()
+const storageConfigStore = useStorageConfigStore()
 
 const router = useRouter()
 const route = useRoute()
@@ -542,6 +546,16 @@ const handleSearchSelect = async (target: AdminSearchTarget) => {
   await nextTick()
   focusSearchTarget(target)
 }
+
+onMounted(() => {
+  if (storageConfigStore.globalConfig.licenseMaxUsers === undefined) {
+    loadGlobalSiteConfigReq(false)
+      .then((res) => {
+        storageConfigStore.updateGlobalConfig(res.data)
+      })
+      .catch(() => {})
+  }
+})
 
 onMounted(() => {
   dnsHealthStore.fetchStatus().then(() => {

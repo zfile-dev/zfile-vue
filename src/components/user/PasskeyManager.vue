@@ -23,7 +23,7 @@
       <p v-if="!webAuthnEnvironment.available" class="mb-3 text-sm text-warning">
         {{ registrationHint }}
       </p>
-      <div class="mb-3 space-y-2">
+      <div class="mb-3 divide-y divide-border-light">
         <ZSettingItem v-for="passkey in passkeyList" :key="passkey.credentialId">
           <template #icon>
             <i-heroicons-finger-print class="h-5 w-5 text-zp" />

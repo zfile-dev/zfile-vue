@@ -18,7 +18,7 @@
         <span class="sso-empty__logo">
           <ImageSourceIcon :icon="template.icon" :click-preview="false" :size="22" />
         </span>
-        <span class="truncate text-sm font-medium text-primary">{{ template.name }}</span>
+        <span class="break-words text-sm font-medium text-primary">{{ template.name }}</span>
       </button>
       <button
         type="button"
@@ -30,8 +30,10 @@
           <KeyIcon class="h-5 w-5" aria-hidden="true" />
         </span>
         <span class="min-w-0">
-          <span class="block truncate text-sm font-medium text-primary">自定义 OIDC / OAuth2</span>
-          <span class="block truncate text-xs text-secondary">
+          <span class="block break-words text-sm font-medium text-primary"
+            >自定义 OIDC / OAuth2</span
+          >
+          <span class="block text-xs text-secondary">
             Keycloak、Authentik、Casdoor 等标准身份服务
           </span>
         </span>
@@ -66,15 +68,21 @@ const emit = defineEmits<{
 }
 
 .sso-empty__grid {
-  @apply mt-7 grid w-full max-w-3xl grid-cols-2 gap-2.5;
+  @apply mt-7 grid w-full max-w-3xl grid-cols-1 gap-2.5;
+}
+
+@media (min-width: 420px) {
+  .sso-empty__grid {
+    @apply grid-cols-2;
+  }
 }
 
 .sso-empty__card {
-  @apply flex h-14 min-w-0 items-center gap-2.5 rounded-zf-lg border border-border bg-surface px-3 text-left transition-colors hover:border-zp/40 hover:bg-zp/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp;
+  @apply flex min-h-14 min-w-0 items-center gap-2.5 rounded-zf-lg border border-border bg-surface px-3 text-left transition-colors hover:border-zp/40 hover:bg-zp/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp;
 }
 
 .sso-empty__card:last-child {
-  @apply col-span-2;
+  @apply col-span-full;
 }
 
 .sso-empty__logo {

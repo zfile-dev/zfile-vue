@@ -206,7 +206,7 @@ defineExpose({ reloadTrend: () => fetchTrend(true) })
 
     <div
       v-if="range === 'custom'"
-      class="mb-3 flex flex-col gap-2 rounded-zf-lg bg-zf-tile px-3.5 py-2.5 sm:flex-row sm:flex-wrap sm:items-center"
+      class="mb-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <input
         v-model="customStart"

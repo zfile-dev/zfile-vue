@@ -7,53 +7,66 @@
       data-sso-sort-item
       :aria-label="item.name"
     >
-      <div class="flex items-start justify-between gap-3">
-        <div class="relative flex min-w-0 items-center gap-3">
-          <span class="zf-admin-sso-config__logo">
-            <ImageSourceIcon v-if="item.icon" :icon="item.icon" :click-preview="false" :size="28" />
-            <KeyIcon v-else class="h-6 w-6 text-placeholder" aria-hidden="true" />
-          </span>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <button
-                type="button"
-                class="break-words text-left text-base font-semibold text-primary after:absolute after:inset-0 after:rounded-zf-md focus-visible:outline-zp"
-                :data-testid="`sso-row-${item.provider}`"
-                @click="emit('edit', item)"
-              >
-                {{ item.name || '未命名登录方式' }}
-              </button>
-              <span class="inline-flex items-center gap-0.5">
-                <span class="rounded-zf-sm bg-zf-tile px-2 py-0.5 text-xs text-secondary">
-                  {{ SSO_PROTOCOL_LABEL[item.protocolType] }}
-                </span>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            class="zf-admin-sso-config__grip"
+            data-sso-sort-handle
+            :disabled="items.length < 2"
+            :data-sso-id="String(item.id)"
+            :aria-label="`拖动调整 ${item.name} 的顺序，也可以用上下方向键`"
+            title="拖动调整顺序"
+            @keydown.up.prevent="moveByKeyboard(index, -1)"
+            @keydown.down.prevent="moveByKeyboard(index, 1)"
+          >
+            <GripVerticalIcon class="h-4 w-4" aria-hidden="true" />
+          </button>
+          <div class="relative flex min-w-0 items-center gap-3">
+            <span class="zf-admin-sso-config__logo">
+              <ImageSourceIcon
+                v-if="item.icon"
+                :icon="item.icon"
+                :class="{ 'dark:invert': item.provider.toLowerCase() === 'github' }"
+                :click-preview="false"
+                :size="28"
+              />
+              <KeyIcon v-else class="h-6 w-6 text-placeholder" aria-hidden="true" />
+            </span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <button
                   type="button"
-                  class="zf-admin-sso-config__grip"
-                  data-sso-sort-handle
-                  :disabled="items.length < 2"
-                  :data-sso-id="String(item.id)"
-                  :aria-label="`拖动调整 ${item.name} 的顺序，也可以用上下方向键`"
-                  title="拖动调整顺序"
-                  @keydown.up.prevent="moveByKeyboard(index, -1)"
-                  @keydown.down.prevent="moveByKeyboard(index, 1)"
+                  class="break-words text-left text-base font-semibold text-primary after:absolute after:inset-0 after:rounded-zf-md focus-visible:outline-zp"
+                  :data-testid="`sso-row-${item.provider}`"
+                  @click="emit('edit', item)"
                 >
-                  <GripVerticalIcon class="h-4 w-4" aria-hidden="true" />
+                  {{ item.name || '未命名登录方式' }}
                 </button>
-              </span>
-              <ZStatusBadge v-if="item.identityConfigConfirmed === false" type="warning" size="sm">
-                身份字段待确认
-              </ZStatusBadge>
+                <span class="inline-flex items-center gap-0.5">
+                  <span class="rounded-zf-sm bg-zf-tile px-2 py-0.5 text-xs text-secondary">
+                    {{ SSO_PROTOCOL_LABEL[item.protocolType] }}
+                  </span>
+                </span>
+                <ZStatusBadge
+                  v-if="item.identityConfigConfirmed === false"
+                  type="warning"
+                  size="sm"
+                >
+                  身份字段待确认
+                </ZStatusBadge>
+              </div>
+              <span
+                v-if="serviceHost(item)"
+                class="mt-1 block truncate text-xs text-secondary"
+                :title="serviceHost(item)"
+                >{{ serviceHost(item) }}</span
+              >
             </div>
-            <span
-              v-if="serviceHost(item)"
-              class="mt-1 block truncate text-xs text-secondary"
-              :title="serviceHost(item)"
-              >{{ serviceHost(item) }}</span
-            >
           </div>
         </div>
-        <div class="flex h-5 shrink-0 items-center">
+        <div class="flex shrink-0 items-center gap-2">
+          <span class="hidden text-xs text-secondary xl:inline">登录页显示</span>
           <el-tooltip
             :content="
               item.identityConfigConfirmed === false
@@ -73,8 +86,8 @@
           </el-tooltip>
         </div>
       </div>
-      <div class="flex items-center justify-between gap-2 pl-[3.25rem]">
-        <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center justify-between gap-2 pl-8 sm:pl-[5.25rem]">
+        <div class="flex min-h-8 flex-wrap items-center gap-4">
           <el-button
             v-if="item.identityConfigConfirmed === false"
             size="small"
@@ -93,8 +106,7 @@
           >
             <span>
               <el-button
-                size="small"
-                plain
+                link
                 type="primary"
                 :icon="PlayIcon"
                 :disabled="!item.enabled || testingId != null"
@@ -107,7 +119,7 @@
             </span>
           </el-tooltip>
           <el-button
-            size="small"
+            link
             :icon="PencilSquareIcon"
             :aria-label="`编辑 ${item.name}`"
             @click="emit('edit', item)"

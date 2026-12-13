@@ -61,6 +61,7 @@ export type ViewConfigVO = {
   kkFileViewWatermarkText: string
   maxShowSize: number
   loadMoreSize: number
+  autoLoadMore: boolean
   defaultSortField: string
   defaultSortOrder: string
   folderFirst: boolean

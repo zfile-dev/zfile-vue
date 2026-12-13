@@ -10,7 +10,14 @@
       @save="$emit('save')"
       @reset="$emit('reset')"
     >
-      <AdminPageHeader :title="fullTitle" :back-to="backTo">
+      <AdminPageHeader :title="title" :back-to="backTo">
+        <template v-if="storageName" #badge>
+          <span
+            class="max-w-[42vw] truncate border-l border-border pl-3 text-sm font-normal text-secondary"
+            :title="storageName"
+            >{{ storageName }}</span
+          >
+        </template>
         <template v-if="$slots['header-action']" #action>
           <slot name="header-action"></slot>
         </template>
@@ -37,8 +44,8 @@
             <slot name="aside"></slot>
           </div>
 
-          <section class="min-w-0 rounded-zf-lg border border-zf-edge bg-surface shadow-zf-frame">
-            <div class="space-y-4 p-4">
+          <section class="min-w-0">
+            <div class="space-y-4">
               <div v-loading="loading" class="storage-rule-table">
                 <slot></slot>
               </div>
@@ -47,8 +54,8 @@
                 <slot name="footer-left"></slot>
               </div>
 
-              <p class="text-sm leading-6 text-secondary">
-                按从上到下的顺序匹配，命中第一条即生效，可拖拽调整顺序。
+              <p class="text-xs leading-5 text-secondary">
+                按从上到下的顺序匹配，命中第一条即生效，可调整顺序。
               </p>
             </div>
           </section>
@@ -60,11 +67,10 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed } from 'vue'
 import AdminSettingLayout from '~/components/admin/shared/AdminSettingLayout.vue'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     title: string
     storageName?: string
@@ -98,13 +104,6 @@ defineEmits<{
   (_e: 'save'): void
   (_e: 'reset'): void
 }>()
-
-const fullTitle = computed(() => {
-  if (props.storageName) {
-    return `${props.title}（${props.storageName}）`
-  }
-  return props.title
-})
 </script>
 
 <style lang="scss" scoped>
@@ -118,7 +117,7 @@ const fullTitle = computed(() => {
 
 @media (min-width: 1280px) {
   .zf-storage-rule-editor.has-aside {
-    grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-columns: minmax(300px, 31%) minmax(0, 1fr);
   }
 
   .zf-storage-rule-aside {
@@ -128,7 +127,7 @@ const fullTitle = computed(() => {
 
 .storage-rule-table {
   :deep(.el-table) {
-    @apply overflow-hidden rounded-zf-md border border-border-light bg-surface;
+    @apply overflow-hidden rounded-zf-lg border border-zf-edge bg-surface shadow-zf-frame;
 
     &.el-table--fit {
       border-right: 1px solid var(--el-border-color-light);

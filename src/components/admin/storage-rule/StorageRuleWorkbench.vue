@@ -1,20 +1,27 @@
 <template>
   <div class="rule-workbench">
     <div v-if="addButtonPosition === 'top'" class="rule-workbench__toolbar">
+      <h2 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-primary">
+        <span
+          v-if="ruleIcon"
+          class="inline-flex size-8 shrink-0 items-center justify-center rounded-zf-md bg-zp/10 text-zp"
+          ><component :is="ruleIcon" class="size-4" aria-hidden="true"
+        /></span>
+        {{ ruleTitle }}
+        <span
+          v-if="ruleCount !== null"
+          class="rounded-zf-sm bg-zf-tile px-1.5 py-0.5 text-xs font-normal tabular-nums text-secondary"
+          >{{ ruleCount }}</span
+        >
+      </h2>
       <div class="rule-workbench__toolbar-left">
         <slot name="toolbar-left">
           <el-button type="primary" :icon="addButtonIcon" @click="$emit('add')">
             {{ addButtonText }}
           </el-button>
-          <span v-if="ruleCount !== null" class="rule-count-badge">
-            <span class="rule-count-badge__dot" />
-            共
-            <strong class="mx-0.5 text-regular">{{ ruleCount }}</strong>
-            条规则
-          </span>
         </slot>
       </div>
-      <div class="rule-workbench__toolbar-right">
+      <div v-if="$slots['toolbar-right']" class="rule-workbench__toolbar-right">
         <slot name="toolbar-right" />
       </div>
     </div>
@@ -25,11 +32,7 @@
     <template v-else>
       <div class="admin-rule-cards" data-storage-rule-cards>
         <slot name="mobile-cards"></slot>
-        <ZEmptyState v-if="!hasData" illustration="rule" :label="emptyText" compact>
-          <el-button type="primary" :icon="addButtonIcon" @click="$emit('add')">
-            添加第一条规则
-          </el-button>
-        </ZEmptyState>
+        <ZEmptyState v-if="!hasData" illustration="rule" :label="emptyText" compact />
       </div>
     </template>
 
@@ -98,6 +101,8 @@ withDefaults(
     addButtonText?: string
     addButtonIcon?: Component
     addButtonPosition?: 'top' | 'bottom'
+    ruleTitle: string
+    ruleIcon?: Component
     ruleCount?: number | null
   }>(),
   {
@@ -108,6 +113,7 @@ withDefaults(
     addButtonIcon: PlusIcon,
     addButtonPosition: 'bottom',
     ruleCount: null,
+    ruleIcon: undefined,
     dialogFormData: undefined,
   }
 )
@@ -121,8 +127,12 @@ defineEmits<{
 </script>
 
 <style scoped lang="scss">
+.rule-workbench {
+  @apply bg-transparent;
+}
+
 .rule-workbench__toolbar {
-  @apply mb-4 mt-2 flex items-center justify-between gap-3;
+  @apply mb-4 flex items-center justify-between gap-3;
 }
 
 .rule-workbench__toolbar-left {
@@ -133,12 +143,8 @@ defineEmits<{
   @apply flex items-center gap-2;
 }
 
-.rule-count-badge {
-  @apply inline-flex items-center gap-1.5 rounded-zf-sm bg-zf-tile px-2.5 py-1 text-xs font-medium text-secondary;
-
-  &__dot {
-    @apply h-1.5 w-1.5 rounded-full bg-zp;
-  }
+.admin-rule-cards {
+  @apply divide-y divide-border-light overflow-hidden rounded-zf-lg border border-zf-edge bg-surface shadow-zf-frame;
 }
 
 .storage-rule-add-button {

@@ -9,16 +9,14 @@
           backgroundColor: 'var(--el-bg-color)',
           color: 'var(--el-text-color-primary)',
         }"
-        placeholder="Please enter the code."
+        :placeholder="config.readonly || config.disabled ? '' : '在此输入内容…'"
         :extensions="extensions"
         :autofocus="config.autofocus"
-        :disabled="config.readonly"
+        :disabled="config.readonly || config.disabled"
         :indent-with-tab="config.indentWithTab"
         :tab-size="config.tabSize"
         @update="handleStateUpdate"
         @ready="handleReady"
-        @focus="log('focus', $event)"
-        @blur="log('blur', $event)"
       />
     </div>
     <div class="divider"></div>
@@ -51,6 +49,9 @@
 <script lang="ts" setup>
 import { ref, computed, watch } from 'vue'
 import { EditorView, ViewUpdate } from '@codemirror/view'
+import { syntaxHighlighting } from '@codemirror/language'
+import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark'
+import useDarks from '~/composables/useDarks'
 import { Codemirror } from 'vue-codemirror'
 import type { PropType } from 'vue'
 import { ToolbarConfig } from './types'
@@ -59,6 +60,14 @@ import { ElTooltip } from 'element-plus'
 
 const toast = useToast()
 const lineWrappingComp = new Compartment()
+const { isDark } = useDarks()
+const darkSyntax = [
+  syntaxHighlighting(oneDarkHighlightStyle),
+  EditorView.theme(
+    { '.cm-activeLine': { backgroundColor: 'var(--el-fill-color-light)' } },
+    { dark: true }
+  ),
+]
 
 const props = defineProps({
   readonlyReason: {
@@ -88,11 +97,10 @@ const props = defineProps({
 })
 
 const emit = defineEmits<{
-  (_e: 'saved'): void
+  (_e: 'saved', _file: File, _text: string): void
   (_e: 'change', _text: string): void
 }>()
 
-const log = console.log
 const code = ref(props.code)
 const extensions = computed(() => {
   const result = []
@@ -107,6 +115,8 @@ const extensions = computed(() => {
   }
   if (props.theme) {
     result.push(props.theme)
+  } else if (isDark.value) {
+    result.push(darkSyntax)
   }
   return result
 })
@@ -170,24 +180,24 @@ const loadIconvLite = async () => {
   }
 }
 
-const buildUploadFile = async () => {
+const buildUploadFile = async (text: string) => {
   const encoding = props.config.encoding || 'utf-8'
 
   if (/^utf-?8$/i.test(encoding)) {
-    return new File([new TextEncoder().encode(code.value)], props.fileName, {
+    return new File([new TextEncoder().encode(text)], props.fileName, {
       type: 'text/plain',
     })
   }
 
   try {
     const iconv = await loadIconvLite()
-    return new File([new Uint8Array(iconv.encode(code.value, encoding))], props.fileName, {
+    return new File([new Uint8Array(iconv.encode(text, encoding))], props.fileName, {
       type: 'text/plain',
     })
   } catch (error) {
     console.error('[CodeEditor] iconv-lite 加载失败，回退 UTF-8 保存', error)
     toast.warning('编码模块加载失败，已回退 UTF-8 保存')
-    return new File([new TextEncoder().encode(code.value)], props.fileName, {
+    return new File([new TextEncoder().encode(text)], props.fileName, {
       type: 'text/plain',
     })
   }
@@ -203,8 +213,9 @@ const saveFile = async () => {
     return
   }
 
-  const file = await buildUploadFile()
-  silentUploadFile(file, { onSuccess: () => emit('saved') })
+  const text = code.value
+  const file = await buildUploadFile(text)
+  silentUploadFile(file, { onSuccess: () => emit('saved', file, text) })
 }
 
 defineExpose({

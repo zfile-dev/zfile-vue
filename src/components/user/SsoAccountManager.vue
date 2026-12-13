@@ -5,7 +5,7 @@
     </div>
 
     <template v-else>
-      <div v-if="bindings.length" class="mb-4 space-y-2">
+      <div v-if="bindings.length" class="mb-4 divide-y divide-border-light">
         <ZSettingItem v-for="binding in bindings" :key="binding.id">
           <template #icon>
             <ImageSourceIcon v-if="binding.providerIcon" :icon="binding.providerIcon" :size="20" />

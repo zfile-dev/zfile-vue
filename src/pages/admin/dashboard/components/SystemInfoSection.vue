@@ -133,11 +133,11 @@ onMounted(async () => {
               · {{ formatRelativeTime(status.lastCheckTime) }}检测
             </template>
           </div>
-          <div class="flex-1 space-y-2">
+          <div class="flex-1 divide-y divide-border-light">
             <div
               v-for="row in resolveRows"
               :key="row.label"
-              class="flex items-center gap-3 rounded-zf-lg bg-zf-tile px-4 py-3"
+              class="flex items-center gap-3 py-3 last:pb-0"
             >
               <span class="w-20 shrink-0 text-xs text-secondary">{{ row.label }}</span>
               <template v-if="row.res">
@@ -184,10 +184,13 @@ onMounted(async () => {
         />
       </div>
 
-      <div v-else class="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
-        <div class="flex flex-col rounded-zf-lg bg-zf-tile p-4">
+      <div
+        v-else
+        class="grid flex-1 grid-cols-1 divide-y divide-border-light sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+      >
+        <div class="flex min-w-0 flex-col break-words pb-4 sm:pb-0 sm:pr-4">
           <div class="mb-2.5 flex items-center justify-between gap-2">
-            <span class="text-xs text-placeholder">服务端</span>
+            <span class="text-xs font-medium text-secondary">服务端</span>
             <span class="text-sm font-semibold tabular-nums text-primary">
               {{ versionText(backInfo?.version) }}
             </span>
@@ -208,9 +211,9 @@ onMounted(async () => {
           </dl>
         </div>
 
-        <div class="flex flex-col rounded-zf-lg bg-zf-tile p-4">
+        <div class="flex min-w-0 flex-col break-words pt-4 sm:pl-4 sm:pt-0">
           <div class="mb-2.5 flex items-center justify-between gap-2">
-            <span class="text-xs text-placeholder">前端</span>
+            <span class="text-xs font-medium text-secondary">前端</span>
             <span class="text-sm font-semibold tabular-nums text-primary">
               {{ versionText(constant.version) }}
             </span>

@@ -22,9 +22,9 @@
         class="mb-2 flex items-center gap-2 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2 text-xs"
       >
         <span class="shrink-0 text-secondary">当前目录</span>
-        <ElTag size="small" effect="light" :type="stateOf(result.current).tagType">
+        <ZStatusBadge size="sm" :type="stateOf(result.current).tagType">
           {{ stateOf(result.current).label }}
-        </ElTag>
+        </ZStatusBadge>
         <span class="min-w-0 flex-1 truncate text-secondary" :title="reasonText(result.current)">
           {{ reasonText(result.current) }}
         </span>
@@ -83,15 +83,14 @@
           title="定位到命中的规则"
           @click.stop="emit('locateRule', item.matchedRuleIndex)"
         />
-        <ElTag
+        <ZStatusBadge
           v-if="!result.exempt"
-          size="small"
-          effect="light"
+          size="sm"
           :type="stateOf(item).tagType"
           :title="reasonText(item)"
         >
           {{ stateOf(item).label }}
-        </ElTag>
+        </ZStatusBadge>
       </div>
 
       <StorageReadmeSnippet

@@ -147,7 +147,8 @@ instance.interceptors.response.use(
         return Promise.reject(error)
       }
 
-      if (responseDataCode === constant.responseCode.FORBIDDEN && !forbiddenPromptOpen) {
+      if (responseDataCode === constant.responseCode.FORBIDDEN) {
+        if (forbiddenPromptOpen) return Promise.reject(error)
         forbiddenPromptOpen = true
         MessageBox.confirm('您没有权限访问此资源，是否前往登录？', '需要登录', {
           confirmButtonText: '前往登录',
@@ -161,6 +162,7 @@ instance.interceptors.response.use(
           .finally(() => {
             forbiddenPromptOpen = false
           })
+        return Promise.reject(error)
       }
 
       if (
@@ -169,20 +171,33 @@ instance.interceptors.response.use(
       ) {
         if (responseDataCode) {
           if (responseDataCode.startsWith(constant.responseCode.PRO_CHECK_PREFIX)) {
-            MessageBox.confirm(
-              `授权校验异常，错误信息：<font color="red">${err.response.data.msg}</font>，是否前往后台查看授权设置？`,
-              '授权校验异常',
-              {
-                confirmButtonText: '查看授权设置',
-                cancelButtonText: '取消',
-                dangerouslyUseHTMLString: true,
-                type: 'info',
-              }
-            )
-              .then(() => {
-                window.location.href = '/admin'
-              })
-              .catch(() => {})
+            const safeMsg = DOMPurify.sanitize(err.response.data.msg)
+            if (getToken()) {
+              MessageBox.confirm(
+                `授权校验异常，错误信息：<font color="red">${safeMsg}</font>，是否前往后台查看授权设置？`,
+                '授权校验异常',
+                {
+                  confirmButtonText: '查看授权设置',
+                  cancelButtonText: '取消',
+                  dangerouslyUseHTMLString: true,
+                  type: 'info',
+                }
+              )
+                .then(() => {
+                  window.location.href = '/admin/license'
+                })
+                .catch(() => {})
+            } else {
+              MessageBox.alert(
+                `授权校验异常，错误信息：<font color="red">${safeMsg}</font>，请联系站点管理员处理。`,
+                '授权校验异常',
+                {
+                  confirmButtonText: '知道了',
+                  dangerouslyUseHTMLString: true,
+                  type: 'info',
+                }
+              ).catch(() => {})
+            }
           } else {
             ElMessage({
               type: 'error',

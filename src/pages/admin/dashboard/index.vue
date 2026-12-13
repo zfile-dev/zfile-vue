@@ -166,10 +166,12 @@ onMounted(scrollToHash)
           <div class="flex flex-wrap items-center gap-2">
             <ExtensionSlot name="admin.dashboard.actions" :dashboard-sort="dashboardSort" />
 
-            <div class="flex items-center rounded-zf-md border border-border bg-surface text-xs">
+            <div
+              class="flex h-[var(--el-component-size)] rounded-zf-md border border-border bg-surface"
+            >
               <el-select
                 :model-value="refreshInterval"
-                size="small"
+                aria-label="自动刷新间隔"
                 class="zf-dashboard-interval-select w-20"
                 :disabled="refreshing"
                 @change="changeInterval"
@@ -181,7 +183,7 @@ onMounted(scrollToHash)
                 :title="isPaused ? '继续自动刷新' : '暂停自动刷新'"
                 :aria-label="isPaused ? '继续自动刷新' : '暂停自动刷新'"
                 :disabled="refreshing"
-                class="flex items-center border-l border-border px-2 py-1.5 text-secondary transition hover:text-regular"
+                class="flex aspect-square shrink-0 items-center justify-center rounded-r-zf-md border-l border-border text-secondary transition hover:text-regular focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
                 :class="{ 'cursor-not-allowed opacity-60': refreshing }"
                 @click="togglePause"
               >
@@ -320,8 +322,7 @@ onMounted(scrollToHash)
   border: none;
   box-shadow: none;
   background: transparent;
-  min-height: auto;
-  padding: 0.375rem 0.5rem;
-  font-size: 0.75rem;
+  height: 100%;
+  min-height: 0;
 }
 </style>

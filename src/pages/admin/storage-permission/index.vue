@@ -1,5 +1,9 @@
 <template>
-  <div class="flex h-full flex-col">
+  <div
+    ref="permissionPage"
+    class="zf-storage-permission flex h-full flex-col"
+    :class="{ 'zf-storage-permission--cards': cards, 'zf-storage-permission--compact': compact }"
+  >
     <AdminSettingLayout
       show-save-button
       show-reset-button
@@ -14,13 +18,42 @@
         back-to="/admin/storage-list"
       />
 
+      <DefineUser v-slot="{ row }">
+        <AdminUserCell :name="row.nickname || row.username" :strong="cards">
+          <template #sub>@{{ row.username }}</template>
+          <template #tags
+            ><el-tag v-if="row.builtin" size="small" type="info" effect="plain"
+              >内置</el-tag
+            ></template
+          >
+        </AdminUserCell>
+      </DefineUser>
+      <DefineRoot v-slot="{ row }">
+        <PermissionRootPathCell
+          v-model="row.rootPath"
+          :user-id="row.userId"
+          @pick="openRowRootPathPicker(row)"
+        />
+      </DefineRoot>
+      <DefineLimits v-slot="{ row }">
+        <PermissionProxyLimitCell
+          v-model:download-limit="row.proxyLimitSpeed"
+          v-model:upload-limit="row.proxyUploadLimitSpeed"
+          :authorized="proxyLimitAuthorized"
+          :can-download="canConfigDownload"
+          :can-upload="canConfigUpload"
+          :storage-download-limit="storageProxyLimitSpeed"
+          :storage-upload-limit="storageProxyUploadLimitSpeed"
+          :target-name="row.nickname"
+        />
+      </DefineLimits>
       <AdminTablePageLayout :show-search="false" :show-pagination="false">
         <template #tools>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="zf-storage-permission__tools flex flex-wrap items-center gap-2">
             <el-dropdown trigger="click" :disabled="selectedRows.length === 0">
               <el-button type="primary" :disabled="selectedRows.length === 0">
-                <i-heroicons-square-2-stack class="mr-1 h-4 w-4" />
-                批量操作{{ selectedRows.length ? `（${selectedRows.length}）` : '' }}
+                <i-heroicons-square-2-stack v-if="!cards" class="mr-1 h-4 w-4" />
+                批量操作{{ !cards && selectedRows.length ? `（${selectedRows.length}）` : '' }}
                 <i-heroicons-chevron-down-solid class="ml-1 inline w-3" />
               </el-button>
               <template #dropdown>
@@ -42,27 +75,106 @@
             <PermissionTemplateApplyButton
               :templates="templates"
               :permission-groups="permissionGroups"
-              label="套用模板到选中项"
+              :label="cards ? '套用模板' : '套用模板到选中项'"
               type="primary"
               plain
               :disabled="selectedRows.length === 0"
               @apply="applyTemplateToSelected"
             />
 
-            <span v-if="selectedRows.length > 0" class="text-xs text-secondary">
+            <span v-if="!cards && selectedRows.length > 0" class="text-xs text-secondary">
               已选 {{ selectedRows.length }} 个用户
             </span>
 
-            <div class="flex-1"></div>
+            <div v-if="!cards" class="flex-1"></div>
 
             <el-button @click="openTemplateManager">
               <i-mdi-view-grid-outline class="mr-1" />
-              管理权限模板
+              {{ cards ? '管理模板' : '管理权限模板' }}
             </el-button>
           </div>
         </template>
 
-        <AdminTableSkeleton v-if="initialLoading" :columns="tableSkeletonColumns" :rows="6" />
+        <AdminTableSkeleton
+          v-if="initialLoading"
+          :columns="tableSkeletonColumns"
+          :rows="6"
+          :header-height="57"
+          :row-height="compact ? 89 : 63"
+          :card="
+            cards
+              ? {
+                  identity: 'avatar',
+                  fields: isProEdition ? 3 : 2,
+                  height: isProEdition ? 228 : 178,
+                  trailing: 'switch',
+                  separated: true,
+                }
+              : undefined
+          "
+        />
+        <div v-else-if="cards" v-loading="loading">
+          <ZEmptyState v-if="!rows.length" illustration="user" label="暂无用户" compact />
+          <template v-else>
+            <div class="mb-2 flex items-center justify-between text-xs text-secondary">
+              <el-checkbox
+                :model-value="selectedRows.length === rows.length"
+                :indeterminate="selectedRows.length > 0 && selectedRows.length < rows.length"
+                @change="selectedRows = $event ? [...rows] : []"
+                >本页全选</el-checkbox
+              >
+              <span class="tabular-nums" aria-live="polite">{{
+                selectedRows.length
+                  ? '已选 ' + selectedRows.length + ' / ' + rows.length
+                  : rows.length + ' 个账号'
+              }}</span>
+            </div>
+            <div class="space-y-4">
+              <article
+                v-for="row in rows"
+                :key="row.userId"
+                class="overflow-hidden rounded-zf-lg border bg-surface shadow-zf-frame"
+                :class="selectedIds.has(row.userId) ? 'border-zp' : 'border-zf-edge'"
+              >
+                <div class="flex items-center gap-2.5 border-b border-border-light px-3.5 py-3">
+                  <el-checkbox
+                    :aria-label="'选择 ' + row.username"
+                    :model-value="selectedIds.has(row.userId)"
+                    @change="toggleSelected(row)"
+                  />
+                  <div class="min-w-0 flex-1 text-sm"><PermissionUser :row="row" /></div>
+                  <div class="flex shrink-0 items-center gap-2 text-xs text-secondary">
+                    允许使用
+                    <el-switch
+                      v-model="row.enable"
+                      :aria-label="'允许 ' + row.username + ' 使用存储源'"
+                    />
+                  </div>
+                </div>
+                <dl class="zf-storage-permission__fields">
+                  <dt>根目录</dt>
+                  <dd><PermissionRoot :row="row" /></dd>
+                  <template v-if="isProEdition">
+                    <dt>代理限速</dt>
+                    <dd class="flex justify-end"><PermissionLimits :row="row" /></dd>
+                  </template>
+                  <dt>权限列表</dt>
+                  <dd class="flex justify-end">
+                    <button
+                      type="button"
+                      class="inline-flex min-h-9 items-center gap-1.5 rounded-zf-sm font-medium tabular-nums text-zp hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
+                      :aria-label="'配置 ' + row.username + ' 的权限'"
+                      @click="openRowPermissionDialog(row)"
+                    >
+                      {{ row.permissions.length }} 项权限
+                      <i-heroicons-adjustments-horizontal class="size-4" aria-hidden="true" />
+                    </button>
+                  </dd>
+                </dl>
+              </article>
+            </div>
+          </template>
+        </div>
 
         <el-table
           v-else
@@ -74,31 +186,14 @@
           @selection-change="(val) => (selectedRows = val)"
           @row-click="onRowClick"
         >
-          <el-table-column type="selection" width="46" />
-          <el-table-column label="用户" min-width="180">
-            <template #default="{ row }">
-              <AdminUserCell :name="row.nickname">
-                <template #sub>@{{ row.username }}</template>
-                <template #tags
-                  ><el-tag v-if="row.builtin" size="small" type="info" effect="plain"
-                    >内置</el-tag
-                  ></template
-                >
-              </AdminUserCell>
-            </template>
+          <el-table-column type="selection" :width="compact ? 38 : 46" />
+          <el-table-column label="用户" :min-width="compact ? 132 : 180">
+            <template #default="{ row }"><PermissionUser :row="row" /></template>
           </el-table-column>
-
-          <el-table-column label="授予根目录" min-width="210">
-            <template #default="{ row }">
-              <PermissionRootPathCell
-                v-model="row.rootPath"
-                :user-id="row.userId"
-                @pick="openRowRootPathPicker(row)"
-              />
-            </template>
+          <el-table-column label="授予根目录" :min-width="compact ? 132 : 210">
+            <template #default="{ row }"><PermissionRoot :row="row" /></template>
           </el-table-column>
-
-          <el-table-column label="允许使用" width="110" align="center">
+          <el-table-column label="允许使用" :width="compact ? 94 : 110" align="center">
             <template #header>
               <div class="flex items-center justify-center gap-2">
                 <span>允许使用</span>
@@ -112,7 +207,12 @@
             </template>
           </el-table-column>
 
-          <el-table-column v-if="isProEdition" label="代理限速" width="200" align="center">
+          <el-table-column
+            v-if="isProEdition"
+            label="代理限速"
+            :width="compact ? 176 : 212"
+            align="center"
+          >
             <template #header>
               <div class="flex items-center justify-center gap-1">
                 <span>代理限速</span>
@@ -120,20 +220,11 @@
               </div>
             </template>
             <template #default="{ row }">
-              <PermissionProxyLimitCell
-                v-model:download-limit="row.proxyLimitSpeed"
-                v-model:upload-limit="row.proxyUploadLimitSpeed"
-                :authorized="proxyLimitAuthorized"
-                :can-download="canConfigDownload"
-                :can-upload="canConfigUpload"
-                :storage-download-limit="storageProxyLimitSpeed"
-                :storage-upload-limit="storageProxyUploadLimitSpeed"
-                :target-name="row.nickname"
-              />
+              <PermissionLimits :row="row" />
             </template>
           </el-table-column>
 
-          <el-table-column label="权限列表" width="140" align="center">
+          <el-table-column label="权限列表" :width="compact ? 132 : 140" align="center">
             <template #default="{ row }">
               <PermissionCountCell
                 :permissions="row.permissions"
@@ -242,6 +333,8 @@
 </template>
 
 <script setup lang="ts">
+import { createReusableTemplate, useElementSize } from '@vueuse/core'
+import ZEmptyState from '~/components/ZEmptyState.vue'
 import { ElTableColumn as TableColumn } from 'element-plus'
 import type { InputInstance } from 'element-plus'
 import { useInputAutofocus } from '~/composables/useInputAutofocus'
@@ -291,9 +384,18 @@ interface StoragePermissionRow {
   permissions: string[]
 }
 
+const permissionPage = useTemplateRef('permissionPage')
+const { width } = useElementSize(permissionPage)
+const cards = computed(() => width.value < 714)
+const compact = computed(() => width.value < 910)
+type RowSlot = { row: StoragePermissionRow }
+const [DefineUser, PermissionUser] = createReusableTemplate<RowSlot>()
+const [DefineRoot, PermissionRoot] = createReusableTemplate<RowSlot>()
+const [DefineLimits, PermissionLimits] = createReusableTemplate<RowSlot>()
+
 interface StoragePermissionTableInstance {
   clearSelection: () => void
-  toggleRowSelection: (row: StoragePermissionRow) => void
+  toggleRowSelection: (row: StoragePermissionRow, selected?: boolean) => void
 }
 
 const route = useRoute()
@@ -304,14 +406,16 @@ const hasValidStorageId = /^\d+$/.test(storageId)
 
 const { isProEdition, maxAuthorized: proxyLimitAuthorized } = useEdition()
 
-const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
-  { width: 46, type: 'checkbox' },
-  { minWidth: 180 },
-  { minWidth: 210, type: 'input' },
-  { width: 110, type: 'switch', align: 'center' },
-  ...(isProEdition ? [{ width: 200, type: 'badge' as const, align: 'center' as const }] : []),
-  { width: 140, type: 'badge', align: 'center' },
-]
+const tableSkeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
+  { width: compact.value ? 38 : 46, type: 'checkbox' },
+  { minWidth: compact.value ? 132 : 180, type: 'avatar', lines: 2 },
+  { minWidth: compact.value ? 132 : 210, type: 'input' },
+  { width: compact.value ? 94 : 110, type: 'switch', align: 'center' },
+  ...(isProEdition
+    ? [{ width: compact.value ? 176 : 212, type: 'badge' as const, align: 'center' as const }]
+    : []),
+  { width: compact.value ? 132 : 140, type: 'badge', align: 'center' },
+])
 
 const loading = ref(false)
 const initialLoading = ref(true)
@@ -338,6 +442,23 @@ const { templates, loadTemplates, resolveTemplate, guardTemplateApply } =
 const rows = ref<StoragePermissionRow[]>([])
 const tableRef = ref<StoragePermissionTableInstance | null>(null)
 const selectedRows = ref<StoragePermissionRow[]>([])
+
+const selectedIds = computed(() => new Set(selectedRows.value.map((row) => row.userId)))
+const toggleSelected = (row: StoragePermissionRow) => {
+  if (selectedIds.value.has(row.userId)) {
+    selectedRows.value = selectedRows.value.filter((item) => item.userId !== row.userId)
+  } else {
+    selectedRows.value.push(row)
+  }
+}
+watch(
+  tableRef,
+  (table) => {
+    if (!table) return
+    for (const row of selectedRows.value) table.toggleRowSelection(row, true)
+  },
+  { flush: 'post' }
+)
 
 const { dirty, markSaved, getSaved } = useSnapshotDirty(() => rows.value)
 useUnsavedChangesGuard(dirty, { saving: saving, loading, save: () => saveAction() })
@@ -396,6 +517,7 @@ const loadData = () => {
         proxyUploadLimitSpeed: item.proxyUploadLimitSpeed ?? null,
         permissions: item.permissions || [],
       }))
+      selectedRows.value = []
       markSaved()
     })
     .finally(() => {
@@ -563,6 +685,71 @@ const openTemplateManager = () => {
 
 const ElTableColumn = TableColumn<StoragePermissionRow>
 </script>
+
+<style scoped>
+.zf-storage-permission--cards :deep(.zf-admin-table-page__frame) {
+  @apply overflow-visible rounded-none border-0 bg-transparent shadow-none;
+}
+.zf-storage-permission--cards .zf-storage-permission__tools {
+  @apply grid grid-cols-3 gap-1.5;
+}
+.zf-storage-permission--cards .zf-storage-permission__tools :deep(.el-button) {
+  @apply m-0 h-10 w-full min-w-0 px-0 text-[13px];
+}
+.zf-storage-permission--cards
+  .zf-storage-permission__tools
+  :deep(.el-dropdown:nth-child(2) .el-button svg:first-child) {
+  @apply hidden;
+}
+.zf-storage-permission__fields {
+  @apply grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 px-3.5 pb-2.5 pt-3.5 text-[13px];
+}
+.zf-storage-permission__fields dt {
+  @apply text-secondary;
+}
+.zf-storage-permission__fields dd {
+  @apply min-w-0;
+}
+.zf-storage-permission__fields :deep(.el-input__wrapper) {
+  @apply min-h-9 px-2.5 text-[13px];
+}
+.zf-storage-permission--compact :deep(.zf-permission-count) {
+  @apply px-1;
+}
+.zf-storage-permission--compact :deep(.el-table .cell) {
+  @apply px-1.5;
+}
+.zf-storage-permission :deep(.zf-permission-limit-trigger) {
+  @apply mx-0 inline-grid max-w-full auto-cols-fr grid-flow-col gap-1.5 px-0;
+}
+.zf-storage-permission :deep(.zf-permission-limit-pill) {
+  @apply min-w-0 justify-center rounded-zf-sm px-1;
+}
+.zf-storage-permission :deep(.zf-permission-limit-trigger .zf-permission-limit-pill > span) {
+  @apply whitespace-normal break-all tabular-nums;
+}
+.zf-storage-permission:not(.zf-storage-permission--cards)
+  :deep(.zf-permission-limit-trigger:has(> span + span)) {
+  @apply w-full;
+}
+.zf-storage-permission:not(.zf-storage-permission--cards)
+  :deep(.zf-permission-limit-trigger > span:first-child:not(:only-child)) {
+  @apply justify-self-end;
+}
+.zf-storage-permission:not(.zf-storage-permission--cards)
+  :deep(.zf-permission-limit-trigger > span + span) {
+  @apply justify-self-start;
+}
+.zf-storage-permission__fields :deep(.zf-permission-limit-trigger) {
+  @apply min-h-9 w-[11.25rem];
+}
+.zf-storage-permission__fields :deep(.zf-permission-limit-pill) {
+  @apply min-h-7;
+}
+.zf-storage-permission__fields :deep(.zf-permission-limit-pill:only-child) {
+  @apply min-w-20 justify-self-end;
+}
+</style>
 
 <route lang="yaml">
 meta:

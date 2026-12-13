@@ -68,19 +68,18 @@
       show-full-btn
       close-on-click-modal
       append-to-body
-      title="下载频率统计"
+      title="直链和短链请求统计"
       size="md"
       dialog-class="zf-dialog-max-w-95"
       :show-footer="false"
     >
       <div class="mb-4 text-xs text-secondary">
-        当前系统限制单 IP 在
-        <span class="font-bold text-primary">{{ siteSetting.linkLimitSecond }}</span>
-        秒内下载
-        <span class="font-bold text-primary">{{ siteSetting.linkDownloadLimit }}</span>
-        次，已记录
-        <span class="font-bold text-zp">{{ linkLimitInfoList.length }}</span>
-        条活跃客户端记录，超出统计区间的记录会自动清除。
+        <span v-if="activeLimit"
+          >每个 IP 每 {{ activeLimit.linkLimitSecond }} 秒最多请求
+          {{ activeLimit.linkDownloadLimit }} 次。</span
+        >
+        <span v-else>当前未限制请求频率。</span>
+        统计窗口结束后自动清除记录。
         <el-button type="primary" link size="small" class="ml-2" @click="loadLinkLimitInfo">
           <i-heroicons-arrow-path class="mr-1 h-3.5 w-3.5" /> 刷新记录
         </el-button>
@@ -98,11 +97,11 @@
             <span class="font-mono">{{ row.key }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="count" label="下载次数" width="100" align="center">
+        <el-table-column prop="value" label="请求次数" width="100" align="center">
           <template #default="{ row }">
             <span
               :class="[
-                row.value > siteSetting.linkDownloadLimit
+                activeLimit && row.value > activeLimit.linkDownloadLimit
                   ? 'font-bold text-danger'
                   : 'text-regular',
               ]"
@@ -227,6 +226,11 @@ const anchorItems = [
 const siteBaseConfig = ref<Record<string, any>>({})
 const { dirty, markSaved, getSaved } = useSnapshotDirty(() => siteSetting, {
   paused: loadingConfig,
+})
+
+const activeLimit = computed(() => {
+  const saved = getSaved()
+  return saved?.linkLimitSecond && saved.linkDownloadLimit ? saved : null
 })
 
 const fieldChanges = useSettingFieldChanges(siteSetting, getSaved, LINK_ROW_FIELDS)

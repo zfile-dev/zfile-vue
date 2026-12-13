@@ -1,337 +1,209 @@
 <template>
-  <div
-    class="toolbar zf-editor__toolbar relative z-10 border-b border-border-light bg-surface py-3 shadow-sm"
+  <el-popover
+    v-model:visible="visible"
+    placement="bottom-end"
+    trigger="click"
+    role="dialog"
+    aria-label="编辑器设置"
+    width="min(320px, calc(100vw - 24px))"
+    :show-arrow="false"
+    :persistent="false"
+    :popper-style="{
+      padding: '0',
+      background: 'var(--el-bg-color-overlay)',
+      borderRadius: 'var(--zf-radius-lg)',
+      borderColor: 'var(--el-border-color-light)',
+      boxShadow: 'var(--zf-shadow-popover)',
+    }"
+    :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 12 } }] }"
+    @before-enter="updateBounds"
+    @after-enter="focusPanel"
+    @hide="selectOpen = false"
   >
-    <div class="flex min-w-0 items-center justify-between gap-3">
-      <div class="flex min-w-0 items-center gap-3">
-        <div class="zf-icon-tile zf-icon-tile--primary h-9 w-9 lg:h-11 lg:w-11">
-          <FileTypeIcon :name="fileIconSvgName" class="h-5 w-5 lg:h-6 lg:w-6" />
-        </div>
-        <div class="flex min-w-0 flex-col space-y-0.5">
-          <h3
-            class="truncate text-sm font-bold leading-tight tracking-tight text-primary lg:text-base"
-            :title="fileName"
-          >
-            {{ fileName }}
-          </h3>
-          <div class="flex items-center gap-2 overflow-hidden" :title="fileInfoTitle">
-            <span class="truncate text-xs font-medium text-secondary"
-              >后缀：{{ fileSuffixText }}</span
-            >
-            <span class="text-xs text-placeholder">|</span>
-            <span class="truncate text-xs font-medium text-secondary"
-              >大小：{{ fileSizeText }}</span
-            >
-          </div>
-        </div>
-      </div>
-
-      <el-popover
-        placement="bottom-end"
-        :width="260"
-        trigger="click"
-        popper-class="editor-mobile-settings-popover"
+    <template #reference>
+      <button
+        ref="trigger"
+        type="button"
+        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-zf-md border-0 bg-transparent px-2 text-sm text-regular transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
+        aria-label="编辑器设置"
+        aria-haspopup="dialog"
+        :aria-expanded="visible"
       >
-        <template #reference>
-          <button
-            type="button"
-            class="zf-icon-btn zf-icon-btn--lg mr-1"
-            :class="{ 'lg:hidden': !compact }"
-            aria-label="编辑器设置"
-          >
-            <Cog6ToothIcon class="h-5 w-5" />
-          </button>
-        </template>
-        <div class="flex flex-col gap-3">
-          <div class="zf-editor-toolbar__field zf-editor-toolbar__field--stack">
-            <span class="zf-editor-toolbar__label">语言</span>
-            <ZPinyinSelect
-              v-model="configLanguage"
-              size="small"
-              :disabled="disabled"
-              filterable
-              placeholder="Language"
-              @change="handleSelectLanguage"
-            >
-              <el-option v-for="l in languages" :key="l" :label="l" :value="l" />
-            </ZPinyinSelect>
-          </div>
-          <div class="zf-editor-toolbar__field zf-editor-toolbar__field--stack">
-            <span class="zf-editor-toolbar__label">编码</span>
-            <ZPinyinSelect
-              v-model="configEncoding"
-              size="small"
-              :disabled="disabled"
-              filterable
-              placeholder="Encoding"
-              @change="handleSelectEncoding"
-            >
-              <el-option v-for="e in encodings" :key="e" :label="e" :value="e" />
-            </ZPinyinSelect>
-          </div>
-          <div class="zf-editor-toolbar__field zf-editor-toolbar__field--stack">
-            <span class="zf-editor-toolbar__label">主题</span>
-            <el-select v-model="configTheme" size="small" :disabled="disabled" placeholder="Theme">
-              <el-option v-for="t in ['default', ...themes]" :key="t" :label="t" :value="t" />
-            </el-select>
-          </div>
-          <div class="zf-editor-toolbar__checks justify-between px-3 py-2">
-            <el-checkbox
-              v-model="configLineWrapping"
-              :disabled="disabled"
-              label="换行"
-              size="small"
-              class="mr-0"
-            />
-            <el-checkbox
-              v-model="configLineNumbers"
-              :disabled="disabled"
-              label="行号"
-              size="small"
-              class="mr-0"
-            />
-            <el-tooltip
-              :content="readonlyReason"
-              :disabled="!readonly || !readonlyReason"
-              popper-class="max-w-xs"
-              placement="top"
-            >
-              <span class="inline-flex">
-                <el-checkbox
-                  v-model="configReadonly"
-                  :disabled="disabled || readonly"
-                  label="只读"
-                  size="small"
-                />
-              </span>
-            </el-tooltip>
-          </div>
-        </div>
-      </el-popover>
+        <i-heroicons-cog-6-tooth class="size-4" aria-hidden="true" />
+        设置
+      </button>
+    </template>
 
-      <div v-if="!compact" class="hidden lg:flex lg:items-center lg:gap-2">
-        <div class="zf-editor-toolbar__field">
-          <span class="zf-editor-toolbar__label">语言</span>
+    <div ref="panel" class="zf-editor-settings zf-scrollbar" :style="{ maxHeight }" tabindex="-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-sm font-semibold text-primary">编辑器设置</span>
+        <button
+          type="button"
+          class="zf-icon-btn zf-icon-btn--md -mr-1.5"
+          aria-label="关闭设置"
+          @click="close"
+        >
+          <i-heroicons-x-mark class="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      <template v-if="editor && config">
+        <div class="zf-editor-settings__fields">
+          <label :for="id + '-language'">语法高亮</label>
           <ZPinyinSelect
-            v-model="configLanguage"
-            size="small"
-            class="lg:w-24"
-            :disabled="disabled"
+            :id="id + '-language'"
+            :model-value="config.language"
+            :disabled="config.disabled"
             filterable
-            placeholder="Language"
-            @change="handleSelectLanguage"
+            placeholder="选择语言"
+            :append-to="menuContainer"
+            @visible-change="selectOpen = $event"
+            @update:model-value="editor.ensureLanguageCode"
           >
-            <el-option v-for="l in languages" :key="l" :label="l" :value="l" />
+            <el-option
+              v-for="language in Object.keys(editor.languages)"
+              :key="language"
+              :label="languageLabels[language] ?? language"
+              :value="language"
+            />
           </ZPinyinSelect>
-        </div>
 
-        <div class="zf-editor-toolbar__field">
-          <span class="zf-editor-toolbar__label">编码</span>
+          <label :for="id + '-encoding'">文件编码</label>
           <ZPinyinSelect
-            v-model="configEncoding"
-            size="small"
-            class="lg:w-24"
-            :disabled="disabled"
+            :id="id + '-encoding'"
+            :model-value="config.encoding"
+            :disabled="config.disabled || editor.isDirty"
             filterable
-            placeholder="Encoding"
-            @change="handleSelectEncoding"
+            placeholder="选择编码"
+            :append-to="menuContainer"
+            @visible-change="selectOpen = $event"
+            @update:model-value="editor.ensureEncoding"
           >
-            <el-option v-for="e in encodings" :key="e" :label="e" :value="e" />
+            <el-option
+              v-for="encoding in editor.encodings"
+              :key="encoding"
+              :label="encoding"
+              :value="encoding"
+            />
           </ZPinyinSelect>
-        </div>
+          <span class="col-start-2 -mt-1 text-xs text-secondary">
+            {{ editor.isDirty ? '保存修改后可切换编码' : editor.encodingHint }}
+          </span>
 
-        <div class="zf-editor-toolbar__field">
-          <span class="zf-editor-toolbar__label">主题</span>
+          <label :for="id + '-theme'">编辑主题</label>
           <el-select
-            v-model="configTheme"
-            size="small"
-            class="lg:w-20"
-            :disabled="disabled"
-            placeholder="Theme"
+            :id="id + '-theme'"
+            v-model="config.theme"
+            :disabled="config.disabled"
+            placeholder="选择主题"
+            :append-to="menuContainer"
+            @visible-change="selectOpen = $event"
           >
-            <el-option v-for="t in ['default', ...themes]" :key="t" :label="t" :value="t" />
+            <el-option label="跟随页面" value="default" />
+            <el-option
+              v-for="theme in Object.keys(editor.themes)"
+              :key="theme"
+              :label="theme === 'oneDark' ? 'One Dark' : theme"
+              :value="theme"
+            />
           </el-select>
         </div>
-
-        <div class="zf-editor-toolbar__checks flex-wrap justify-center gap-x-3 gap-y-2 px-2 py-1">
-          <el-checkbox
-            v-model="configLineWrapping"
-            :disabled="disabled"
-            label="换行"
-            size="small"
-            class="mr-0"
+        <div class="border-t border-border-light pt-2">
+          <el-switch
+            v-for="item in switches"
+            :key="item.key"
+            v-model="config[item.key]"
+            class="zf-editor-settings__switch"
+            :inactive-text="item.label"
+            :aria-label="item.label"
+            :disabled="config.disabled || (item.key === 'readonly' && !!readonlyReason)"
           />
-          <el-checkbox
-            v-model="configLineNumbers"
-            :disabled="disabled"
-            label="行号"
-            size="small"
-            class="mr-0"
-          />
-          <el-tooltip
-            :content="readonlyReason"
-            :disabled="!readonly || !readonlyReason"
-            popper-class="max-w-xs"
-            placement="bottom"
-          >
-            <span class="inline-flex">
-              <el-checkbox
-                v-model="configReadonly"
-                :disabled="disabled || readonly"
-                label="只读"
-                size="small"
-              />
-            </span>
-          </el-tooltip>
+          <p v-if="readonlyReason" class="text-xs leading-5 text-secondary">{{ readonlyReason }}</p>
         </div>
-      </div>
+      </template>
+      <el-switch
+        v-if="codeWrap !== undefined"
+        class="zf-editor-settings__switch"
+        :model-value="codeWrap"
+        title="仅在 Markdown 预览中折行显示过长的代码，不修改文件内容"
+        inactive-text="代码块换行"
+        aria-label="代码块换行"
+        @update:model-value="emit('update:codeWrap', Boolean($event))"
+      />
     </div>
-  </div>
+  </el-popover>
 </template>
 
 <script setup lang="ts">
-import { ElSelect, ElOption, ElCheckbox, ElPopover, ElTooltip } from 'element-plus'
-import Cog6ToothIcon from '~icons/heroicons/cog-6-tooth'
-import { PropType } from 'vue'
-import { ToolbarConfig } from './types'
+import { useId } from 'vue'
+import type FileCodeEditor from './FileCodeEditor.vue'
 import ZPinyinSelect from '~/components/ZPinyinSelect.vue'
-import { getFileIconName, getFileSuffix, fileSizeFormat } from '~/utils'
+import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
+import { useModalLayerRegistration } from '~/composables/useModalLayer'
+import { currentPageHeight } from '~/utils/models/window'
 
-const props = defineProps({
-  fileName: {
-    type: String,
-    default: 'Unknown File',
-  },
-  fileSize: {
-    type: Number,
-    required: false,
-    default: null,
-  },
-  disabled: {
-    type: Boolean,
-    default: false,
-  },
-  config: {
-    type: Object as PropType<ToolbarConfig>,
-    required: true,
-  },
-  languages: {
-    type: Array as PropType<Array<string>>,
-    required: true,
-  },
-  encodings: {
-    type: Object as PropType<Record<string, string>>,
-    required: false,
-    default: () => ({}),
-  },
-  themes: {
-    type: Array as PropType<Array<string>>,
-    required: true,
-  },
-  readonly: {
-    type: Boolean,
-    default: false,
-  },
-  compact: {
-    type: Boolean,
-    default: false,
-  },
-  readonlyReason: {
-    type: String,
-    default: '',
-  },
-})
-
-const fileIconSvgName = computed(() => {
-  return 'file-type-' + getFileIconName({ type: 'FILE', name: props.fileName })
-})
-
-const fileSuffixText = computed(() => {
-  const name = props.fileName || ''
-  if (!name.includes('.')) {
-    return '无后缀'
-  }
-  return getFileSuffix(name) || '无后缀'
-})
-
-const fileSizeText = computed(() => {
-  const size = props.fileSize
-  if (size === undefined || size === null) {
-    return '-'
-  }
-  if (size === 0) {
-    return '0 B'
-  }
-  return fileSizeFormat(size)
-})
-
-const fileInfoTitle = computed(() => {
-  return `后缀：${fileSuffixText.value} | 大小：${fileSizeText.value}`
-})
-
-const emits = defineEmits<{
-  (_e: 'language', _data: string): void
-  (_e: 'encoding', _data: string): void
-  (_e: 'update:config', _data: ToolbarConfig): void
-}>()
-
-const updateConfig = <K extends keyof ToolbarConfig>(key: K, value: ToolbarConfig[K]) => {
-  emits('update:config', { ...props.config, [key]: value })
+const props = withDefaults(
+  defineProps<{
+    editor?: InstanceType<typeof FileCodeEditor>
+    readonlyReason: string
+    codeWrap?: boolean
+  }>(),
+  { editor: undefined, codeWrap: undefined }
+)
+const emit = defineEmits<{ 'update:codeWrap': [value: boolean] }>()
+const switches = [
+  { key: 'lineNumbers', label: '显示行号' },
+  { key: 'readonly', label: '只读模式' },
+  { key: 'lineWrapping', label: '编辑区换行' },
+] as const
+const languageLabels: Record<string, string> = {
+  plaintext: '纯文本',
+  markdown: 'Markdown',
+  html: 'HTML',
+  javascript: 'JavaScript',
+  typescript: 'TypeScript',
+  json: 'JSON',
+  css: 'CSS',
 }
+const id = useId()
+const config = computed(() => props.editor?.config)
+const visible = ref(false)
+const selectOpen = ref(false)
+const trigger = ref<HTMLButtonElement>()
+const panel = ref<HTMLElement>()
+// 下拉菜单挂在面板滚动区之外，避免被裁切或被外层浮层视作外部点击。
+const menuContainer = computed(() => panel.value?.parentElement ?? undefined)
+const { bottom, update: updateBounds } = useElementBounding(trigger)
+const maxHeight = computed(() => Math.max(0, currentPageHeight.value - bottom.value - 28) + 'px')
 
-const configLanguage = computed({
-  get: () => props.config.language,
-  set: (value: string) => updateConfig('language', value),
-})
-
-const configEncoding = computed({
-  get: () => props.config.encoding,
-  set: (value: string) => updateConfig('encoding', value),
-})
-
-const configTheme = computed({
-  get: () => props.config.theme,
-  set: (value: string) => updateConfig('theme', value),
-})
-
-const configLineWrapping = computed({
-  get: () => props.config.lineWrapping,
-  set: (value: boolean) => updateConfig('lineWrapping', value),
-})
-
-const configLineNumbers = computed({
-  get: () => props.config.lineNumbers,
-  set: (value: boolean) => updateConfig('lineNumbers', value),
-})
-
-const configReadonly = computed({
-  get: () => props.config.readonly,
-  set: (value: boolean) => updateConfig('readonly', value),
-})
-
-const handleSelectLanguage = (value: string) => {
-  emits('language', value)
+function focusPanel() {
+  if (visible.value && !selectOpen.value) panel.value?.focus({ preventScroll: true })
 }
-
-const handleSelectEncoding = (value: string) => {
-  emits('encoding', value)
+function close() {
+  visible.value = false
+  trigger.value?.focus({ preventScroll: true })
 }
+useDialogBackClose({ visible: () => visible.value, close })
+useDialogBackClose({
+  visible: () => visible.value && selectOpen.value,
+  close: () => panel.value?.focus({ preventScroll: true }),
+})
+useModalLayerRegistration(() => visible.value && !selectOpen.value, {
+  source: 'editor-settings',
+  onEscape: close,
+})
 </script>
 
 <style scoped>
-.zf-editor-toolbar__field {
-  @apply flex items-center rounded-zf-md border border-border-light bg-page px-2 py-1;
+.zf-editor-settings {
+  @apply overflow-y-auto overscroll-contain px-4 pb-3 pt-2 text-sm text-regular outline-none;
 }
-
-.zf-editor-toolbar__field--stack {
-  @apply py-1.5;
+.zf-editor-settings__fields {
+  @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 pb-4 pt-2;
 }
-
-.zf-editor-toolbar__label {
-  @apply mr-2 shrink-0 text-xs text-secondary;
+.zf-editor-settings__switch {
+  @apply flex min-h-10 w-full justify-between;
 }
-
-.zf-editor-toolbar__checks {
-  @apply flex items-center rounded-zf-md border border-border bg-surface;
+.zf-editor-settings__switch :deep(.el-switch__label) {
+  @apply font-normal text-regular;
 }
 </style>

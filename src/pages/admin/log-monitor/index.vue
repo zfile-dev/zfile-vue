@@ -176,7 +176,7 @@
         {{ level }} <span class="zf-log-chip__count">{{ levelCounts[level] }}</span>
       </button>
       <span class="ml-auto hidden shrink-0 whitespace-nowrap pl-3 text-xs text-secondary sm:block">
-        已加载 {{ entries.length.toLocaleString() }} / 5,000 条
+        仅保留最近 {{ MAX_ENTRIES.toLocaleString() }} 条
       </span>
     </div>
 
@@ -350,7 +350,7 @@
 </template>
 
 <script setup lang="ts">
-import useLogMonitor, { LOG_FILTER_LEVELS } from '~/composables/admin/useLogMonitor'
+import useLogMonitor, { LOG_FILTER_LEVELS, MAX_ENTRIES } from '~/composables/admin/useLogMonitor'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import ZIllustration from '~/components/ZIllustration.vue'
 import ZDrawer from '~/components/common/dialog/ZDrawer.vue'

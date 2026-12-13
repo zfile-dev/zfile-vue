@@ -19,10 +19,7 @@
     @retry="refreshResourceList()"
   >
     <template #intro>
-      <div
-        v-if="rootPathEditable"
-        class="mb-3 rounded-zf-md border border-border-light bg-zf-tile p-3"
-      >
+      <div v-if="rootPathEditable" class="mb-4">
         <label class="mb-1.5 block text-xs font-medium text-secondary">模拟用户根路径</label>
         <el-input
           v-model="rootPathInput"

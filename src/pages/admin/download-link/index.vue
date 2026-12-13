@@ -1,5 +1,5 @@
 <template>
-  <div class="zf-admin-download-link flex h-full flex-col">
+  <div ref="linkPage" class="zf-admin-download-link flex h-full flex-col">
     <AdminSettingLayout>
       <AdminPageHeader title="短链管理" />
 
@@ -79,97 +79,127 @@
           </AdminTableFilterBar>
         </template>
 
+        <DefineRecordIdentity v-slot="{ row }">
+          <AdminFileCell :path="row.url"
+        /></DefineRecordIdentity>
+        <DefineStorage v-slot="{ row }"
+          ><span class="zf-admin-cell-identity">
+            <AdminStorageTypeIcon
+              :type="row.storageType?.key"
+              :inactive="row.storageKey != null && inactiveStorageKeys.has(row.storageKey)"
+            />
+            <span class="truncate">{{ row.storageName || '-' }}</span>
+          </span>
+        </DefineStorage>
+        <DefineRecordActions v-slot="{ row }"
+          ><div class="zf-admin-row-actions gap-2">
+            <el-popconfirm
+              title="确定删除该短链？"
+              confirm-button-text="删除"
+              confirm-button-type="danger"
+              cancel-button-text="取消"
+              @confirm="deleteLink(row.id)"
+            >
+              <template #reference>
+                <button
+                  type="button"
+                  class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+                  aria-label="删除短链"
+                >
+                  <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                </button>
+              </template>
+            </el-popconfirm></div
+        ></DefineRecordActions>
         <AdminTableSkeleton
           v-if="initialLoading"
-          :row-height="66"
           :columns="tableSkeletonColumns"
+          :card-below="cardBelow"
+          :row-height="compact ? 83 : 66"
+          :card="{ identity: 'file', fields: 5, height: 221 }"
         />
 
-        <el-table
+        <ElTablePlus
           v-else
           ref="tableRef"
           v-loading="loading"
+          :card-below="cardBelow"
           :data="pageData"
           :size="globalConfigStore.adminTable.size"
           @selection-change="selectedRows = $event"
         >
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="短链 Key" min-width="150">
+          <ElTableColumnPlus type="selection" width="40" />
+          <ElTableColumnPlus
+            :label="compact ? '文件 / 存储源' : '文件'"
+            :min-width="compact ? 132 : 188"
+          >
             <template #default="{ row }">
-              <span class="zf-admin-cell-stack">
-                <span class="zf-admin-cell-main font-mono text-xs">
-                  <span class="truncate">{{ row.shortKey }}</span>
-                  <span class="zf-admin-cell-tools">
-                    <ZCopyButton class="zf-admin-cell-tool" :text="row.shortLink" label="短链" />
-                  </span>
-                </span>
-                <a
-                  v-if="row.shortLink"
-                  :href="row.shortLink"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="zf-admin-cell-sub zf-admin-cell-sub--link font-mono"
-                  :title="`打开短链 ${row.shortLink}`"
-                >
-                  {{ shortLinkPath(row.shortLink) }}
-                </a>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="文件" min-width="260">
-            <template #default="{ row }">
-              <AdminFileCell :path="row.url" />
-            </template>
-          </el-table-column>
-          <el-table-column label="存储源" min-width="150">
-            <template #default="{ row }">
-              <span class="zf-admin-cell-identity">
-                <AdminStorageTypeIcon
-                  :type="row.storageType?.key"
-                  :inactive="row.storageKey != null && inactiveStorageKeys.has(row.storageKey)"
-                />
-                <span class="truncate">{{ row.storageName || '-' }}</span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="创建用户" min-width="140">
-            <template #default="{ row }">
-              <AdminUserCell :name="resolveCreatorDisplayName(row)" />
-            </template>
-          </el-table-column>
-          <el-table-column label="过期时间" width="160">
-            <template #default="{ row }">
-              <AdminExpiryCell :value="row.expireDate" :expired="row.expired" />
-            </template>
-          </el-table-column>
-          <el-table-column label="创建时间" width="160">
-            <template #default="{ row }">
-              <AdminTimeCell :value="row.createDate" />
-            </template>
-          </el-table-column>
-          <el-table-column width="64" align="right" fixed="right">
-            <template #default="{ row }">
-              <div class="zf-admin-row-actions zf-admin-row-actions--hover">
-                <el-popconfirm
-                  title="确定删除该短链？"
-                  confirm-button-text="删除"
-                  confirm-button-type="danger"
-                  cancel-button-text="取消"
-                  @confirm="deleteLink(row.id)"
-                >
-                  <template #reference>
-                    <button
-                      type="button"
-                      class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
-                      aria-label="删除短链"
-                    >
-                      <TrashIcon class="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </template>
-                </el-popconfirm>
+              <RecordIdentity :row="row" />
+              <div v-if="compact" class="mt-1 text-xs text-secondary">
+                <RecordStorage :row="row" />
               </div>
             </template>
-          </el-table-column>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus label="短链" min-width="130">
+            <template #default="{ row }">
+              <ShortLinkCell :link="row.shortLink" />
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus v-if="!compact" label="存储源" min-width="108">
+            <template #default="{ row }"><RecordStorage :row="row" /></template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus label="创建用户" min-width="96">
+            <template #default="{ row }"
+              ><AdminUserCell :name="row.nickname || row.username">
+                <template v-if="row.nickname && row.username && row.nickname !== row.username" #sub>
+                  <span :title="row.username">{{ row.username }}</span>
+                </template>
+              </AdminUserCell></template
+            >
+          </ElTableColumnPlus>
+          <ElTableColumnPlus label="创建时间" :width="createdWidth">
+            <template #default="{ row }"><AdminTimeCell :value="row.createDate" /></template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus label="过期时间" width="160">
+            <template #default="{ row }"
+              ><AdminExpiryCell :value="row.expireDate" :expired="row.expired"
+            /></template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus label="操作" width="52" align="right">
+            <template #default="{ row }"><RecordActions :row="row" /></template>
+          </ElTableColumnPlus>
+          <template #record="{ index, toggle, selected }">
+            <div class="flex items-start gap-3">
+              <el-checkbox :model-value="selected" aria-label="选中此条记录" @change="toggle()" />
+              <div class="min-w-0 flex-1 space-y-2">
+                <RecordIdentity :row="pageData[index]" />
+                <dl
+                  class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs text-secondary"
+                >
+                  <dt>存储源</dt>
+                  <dd class="min-w-0"><RecordStorage :row="pageData[index]" /></dd>
+                  <dt>创建用户</dt>
+                  <dd class="break-all text-regular">
+                    {{ resolveCreatorDisplayName(pageData[index]) }}
+                  </dd>
+                  <dt>创建时间</dt>
+                  <dd class="tabular-nums text-regular">{{ pageData[index].createDate || '—' }}</dd>
+                  <dt>过期时间</dt>
+                  <dd>
+                    <AdminExpiryCell
+                      :value="pageData[index].expireDate"
+                      :expired="pageData[index].expired"
+                    />
+                  </dd>
+                  <dt>短链</dt>
+                  <dd class="flex min-w-0 items-center justify-between gap-2">
+                    <ShortLinkCell :link="pageData[index].shortLink" />
+                    <RecordActions :row="pageData[index]" />
+                  </dd>
+                </dl>
+              </div>
+            </div>
+          </template>
           <template #empty>
             <ZEmptyState
               v-if="hasFilters"
@@ -188,8 +218,7 @@
               </router-link>
             </ZEmptyState>
           </template>
-        </el-table>
-
+        </ElTablePlus>
         <template #pagination>
           <AdminPagination
             v-model:page="searchParam.page"
@@ -204,7 +233,15 @@
 </template>
 
 <script setup lang="ts">
-import { ElTableColumn as TableColumn } from 'element-plus'
+import { createReusableTemplate, useElementSize } from '@vueuse/core'
+const cardBelow = 710
+const { width: linkWidth } = useElementSize(useTemplateRef('linkPage'))
+const compact = computed(() => linkWidth.value < 972)
+const createdWidth = computed(() => (linkWidth.value < 812 ? 100 : 172))
+const [DefineStorage, RecordStorage] = createReusableTemplate<{ row: ShortLinkItem }>()
+const [DefineRecordIdentity, RecordIdentity] = createReusableTemplate<{ row: ShortLinkItem }>()
+const [DefineRecordActions, RecordActions] = createReusableTemplate<{ row: ShortLinkItem }>()
+
 import AdminStorageLabel from '~/components/admin/shared/AdminStorageLabel.vue'
 import AdminUserFilter from '~/components/admin/shared/AdminUserFilter.vue'
 import type { AdminUserFilterValue } from '~/types/admin/user-filter'
@@ -245,7 +282,7 @@ import useGlobalConfigStore from '~/stores/global-config'
 import TrashIcon from '~icons/heroicons/trash'
 import DocumentArrowDownIcon from '~icons/heroicons/document-arrow-down'
 import ClockIcon from '~icons/heroicons/clock'
-import ZCopyButton from '~/components/ZCopyButton.vue'
+import ShortLinkCell from '~/components/short-link/ShortLinkCell.vue'
 
 interface CreatorOption {
   id: number
@@ -257,16 +294,16 @@ interface CreatorOption {
 const toast = useToast()
 let globalConfigStore = useGlobalConfigStore()
 
-const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
-  { width: 44, type: 'checkbox' },
-  { minWidth: 150, lines: 2 },
-  { minWidth: 260, type: 'file' },
-  { minWidth: 150 },
-  { minWidth: 140, type: 'avatar' },
+const tableSkeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
+  { width: 40, type: 'checkbox' },
+  { minWidth: compact.value ? 132 : 188, type: 'file', lines: compact.value ? 3 : 2 },
+  { minWidth: 130 },
+  ...(compact.value ? [] : [{ minWidth: 108 }]),
+  { minWidth: 96, type: 'avatar', lines: 2 },
+  { width: createdWidth.value, lines: createdWidth.value === 100 ? 3 : 2 },
   { width: 160, lines: 2 },
-  { width: 160, lines: 2 },
-  { width: 64, type: 'actions', align: 'right', label: false, hoverActions: true },
-]
+  { width: 52, type: 'actions', align: 'right' },
+])
 
 const searchParam = ref<{
   storageId: number | undefined
@@ -322,15 +359,6 @@ const applyFilters = (patch: Partial<typeof searchParam.value>) => {
   loadData()
 }
 
-const shortLinkPath = (link?: string) => {
-  if (!link) return ''
-  try {
-    return new URL(link).pathname
-  } catch {
-    return link
-  }
-}
-
 onMounted(() => {
   loadData()
 })
@@ -346,7 +374,7 @@ const tableRef = useTemplateRef('tableRef')
 const selectedRows = ref<ShortLinkItem[]>([])
 const { batchDelete: batchDeleteLink } = useAdminBatchDeleteFlow<ShortLinkItem>({
   entityName: '短链',
-  getSelectionRows: (): ShortLinkItem[] => tableRef.value?.getSelectionRows() ?? [],
+  getSelectionRows: (): ShortLinkItem[] => selectedRows.value,
   deleteRows: (rows) => batchDeleteShortLinkReq({ ids: rows.map((item) => item.id) }),
   reload: loadData,
 })
@@ -392,8 +420,6 @@ const resolveCreatorDisplayName = (user: CreatorOption | null | undefined) => {
   }
   return `${nickname} (${username})`
 }
-
-const ElTableColumn = TableColumn<ShortLinkItem>
 </script>
 
 <route lang="yaml">

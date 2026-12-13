@@ -10,7 +10,13 @@
     <template #header>
       <ZDialogHeader v-if="item" :title="item.name || '未命名登录方式'" :subtitle="subtitle">
         <template #icon>
-          <ImageSourceIcon v-if="item.icon" :icon="item.icon" :click-preview="false" :size="24" />
+          <ImageSourceIcon
+            v-if="item.icon"
+            :icon="item.icon"
+            :class="{ 'dark:invert': item.provider.toLowerCase() === 'github' }"
+            :click-preview="false"
+            :size="24"
+          />
           <KeyIcon v-else class="h-5 w-5" aria-hidden="true" />
         </template>
       </ZDialogHeader>
@@ -56,11 +62,18 @@
         </template>
         <SsoCallbackBox
           v-if="isWework"
+          hide-label
           label="可信域名"
           :value="trustedDomain"
           test-id="sso-edit-callback"
         />
-        <SsoCallbackBox v-else label="回调地址" :value="callbackUrl" test-id="sso-edit-callback" />
+        <SsoCallbackBox
+          v-else
+          hide-label
+          label="回调地址"
+          :value="callbackUrl"
+          test-id="sso-edit-callback"
+        />
       </SsoFormStep>
 
       <SsoFormStep title="连接">
@@ -279,16 +292,18 @@
         >
           测试授权
         </el-button>
-        <el-button @click="close">取消</el-button>
-        <el-button
-          type="primary"
-          :loading="saving || discovering"
-          :disabled="confirmed && !dirty"
-          data-testid="sso-edit-save"
-          @click="save"
-        >
-          {{ confirmed ? '保存' : '确认并保存' }}
-        </el-button>
+        <div class="flex shrink-0 items-center justify-end gap-3 max-sm:basis-full">
+          <el-button @click="close">取消</el-button>
+          <el-button
+            type="primary"
+            :loading="saving || discovering"
+            :disabled="confirmed && !dirty"
+            data-testid="sso-edit-save"
+            @click="save"
+          >
+            {{ confirmed ? '保存' : '确认并保存' }}
+          </el-button>
+        </div>
       </div>
     </template>
   </ZDialog>

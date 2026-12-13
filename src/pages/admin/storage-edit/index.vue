@@ -17,11 +17,11 @@
         <AdminPageHeader title="存储源信息" back-to="/admin/storage-list">
           <template #action>
             <a
-              class="link text-sm"
+              class="link inline-flex items-center gap-1 text-sm"
               target="_blank"
               href="https://docs.zfile.vip/category/%E5%AD%98%E5%82%A8%E6%BA%90%E7%A4%BA%E4%BE%8B%E9%85%8D%E7%BD%AE"
-              >ZFile 存储源配置文档</a
-            >
+              >查看配置文档<i-heroicons-arrow-up-right class="h-4 w-4" aria-hidden="true"
+            /></a>
           </template>
         </AdminPageHeader>
 

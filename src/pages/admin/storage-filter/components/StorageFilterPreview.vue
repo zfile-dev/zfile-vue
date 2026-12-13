@@ -64,15 +64,14 @@
             aria-label="定位到决定此结果的规则"
             @click.stop="emit('locateRule', primaryRuleIndex(item)!)"
           />
-          <ElTag
+          <ZStatusBadge
             v-if="mode === 'inspect' || itemState(item).showInPreview"
-            size="small"
-            effect="light"
+            size="sm"
             :type="itemState(item).tagType"
             :title="reasonText(item)"
           >
             {{ itemState(item).label }}
-          </ElTag>
+          </ZStatusBadge>
         </div>
       </template>
 

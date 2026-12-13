@@ -23,7 +23,7 @@ import type {
   LogContentResult,
 } from '~/types/admin/log'
 
-const MAX_ENTRIES = 5000
+export const MAX_ENTRIES = 5000
 const DEFAULT_LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'OFF']
 export const LOG_FILTER_LEVELS: LogLevelName[] = ['ERROR', 'WARN', 'INFO', 'DEBUG']
 

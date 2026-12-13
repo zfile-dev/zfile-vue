@@ -22,7 +22,7 @@
     <div class="storage-edit-footer__actions zf-btn-row">
       <div v-if="showConnectionTest" class="storage-edit-footer__test">
         <el-button
-          type="success"
+          class="text-regular"
           :icon="BeakerIcon"
           :loading="connectionTestLoading"
           :disabled="loading || webdavCopyProbeLoading"
@@ -54,7 +54,6 @@
       </div>
 
       <el-button
-        type="primary"
         :icon="ChevronLeftIcon"
         :disabled="loading || webdavCopyProbeLoading || isFirstStep"
         @click="emit('prev')"
@@ -62,7 +61,7 @@
         上一步
       </el-button>
       <el-button
-        type="primary"
+        :type="!isEditMode && !isLastStep ? 'primary' : 'default'"
         :disabled="loading || webdavCopyProbeLoading || isLastStep"
         @click="emit('next')"
       >
@@ -70,7 +69,7 @@
         <el-icon class="el-icon--right"><ChevronRightIcon /></el-icon>
       </el-button>
       <el-button
-        type="primary"
+        :type="isEditMode || isLastStep ? 'primary' : 'default'"
         :icon="CheckBadgeIcon"
         :loading="loading"
         :disabled="saveDisabled || webdavCopyProbeLoading || !(isLastStep || isEditMode)"
@@ -121,12 +120,12 @@ const emit = defineEmits(['prev', 'next', 'submit', 'testConnection', 'clearConn
   @apply flex flex-wrap items-center justify-end gap-2 sm:gap-3;
 
   > .el-button {
-    @apply max-sm:flex-1;
+    @apply max-sm:flex-1 max-sm:px-2;
   }
 }
 
 .storage-edit-footer__test {
-  @apply flex flex-wrap items-center gap-3 max-sm:basis-full;
+  @apply flex flex-wrap items-center gap-3 max-sm:basis-full sm:mr-auto;
 }
 
 .storage-edit-footer__badge {

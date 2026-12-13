@@ -76,9 +76,9 @@ export const useStorageEditSubmit = ({
               return
             }
 
-            const saveMsg = '保存成功，是否前往用户管理配置权限？（未配置则无法访问该存储源）'
+            const saveMsg = '用户获得权限后才能访问此存储源。'
             MessageBox.confirm(saveMsg, '存储源已保存', {
-              confirmButtonText: '前往用户管理设置',
+              confirmButtonText: '配置权限',
               cancelButtonText: '返回存储源列表',
               closeOnClickModal: false,
               closeOnPressEscape: true,

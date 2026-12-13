@@ -29,12 +29,20 @@
         </template>
       </AdminNoticeBanner>
 
-      <div class="grid items-start gap-5 lg:grid-cols-2">
+      <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <section
           class="min-w-0 rounded-zf-xl border border-zf-edge bg-surface shadow-zf-card"
           aria-label="登录方式"
         >
-          <div class="flex min-h-14 items-center border-b border-border-light px-4 py-2">
+          <div
+            class="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-3"
+          >
+            <h2 class="flex items-center gap-2 text-base font-semibold text-primary">
+              <span
+                class="zf-hue-tile zf-hue--blue flex h-8 w-8 items-center justify-center rounded-zf-md"
+                ><i-heroicons-key class="h-4 w-4" aria-hidden="true" /></span
+              >登录方式
+            </h2>
             <SsoCreateDropdown :templates="templateOptions" @select="openCreate" />
           </div>
           <SsoConfigSkeleton v-if="!loaded" />

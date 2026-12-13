@@ -16,7 +16,7 @@
       label="选择站点预览场景"
       test-id-prefix="admin-site-scene"
       class="grid-cols-3 gap-1.5 sm:gap-3"
-      card-class="justify-center gap-1 rounded-zf-lg px-2 py-2.5 sm:py-3 sm:pl-14 sm:pr-3"
+      card-class="justify-start gap-1 rounded-zf-lg px-2 py-2.5 sm:py-3 sm:pl-14 sm:pr-3"
     >
       <template #title="{ option, selected }">
         <span class="flex min-w-0 flex-col items-start gap-1.5">
@@ -72,11 +72,11 @@ const config = defineModel<SiteConfigVO>('config', { required: true })
 const scene = defineModel<SiteAppearanceScene>('scene', { required: true })
 
 const sceneOptions = [
-  { value: 'home', title: '首页', description: '首页页头与页脚', icon: HomeIcon },
+  { value: 'home', title: '首页', description: '页头与页脚', icon: HomeIcon },
   {
     value: 'login',
     title: '登录页',
-    description: '登录页备案与版权',
+    description: '备案与版权',
     icon: ArrowRightOnRectangleIcon,
   },
   {

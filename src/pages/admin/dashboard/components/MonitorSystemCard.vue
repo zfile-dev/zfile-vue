@@ -66,6 +66,7 @@ const processCpuText = computed(() => {
 
 <template>
   <AdminDashboardSection title="系统信息" rounded="xl">
+    <template #action><slot name="status" /></template>
     <div v-if="loading && !info" class="space-y-3">
       <div v-for="i in 6" :key="i" class="h-5 animate-pulse rounded-zf-sm bg-zf-hover" />
     </div>
@@ -99,7 +100,7 @@ const processCpuText = computed(() => {
       </div>
 
       <div class="mt-3 grid grid-cols-2 gap-3">
-        <div class="flex items-center gap-2.5 rounded-zf-lg bg-zf-tile px-3.5 py-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
           <span
             class="flex h-7 w-7 shrink-0 items-center justify-center rounded-zf-md"
             :style="{ backgroundColor: `${CHART_PALETTE.amber}14`, color: CHART_PALETTE.amber }"
@@ -116,7 +117,7 @@ const processCpuText = computed(() => {
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-2.5 rounded-zf-lg bg-zf-tile px-3.5 py-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
           <span
             class="flex h-7 w-7 shrink-0 items-center justify-center rounded-zf-md"
             :style="{ backgroundColor: `${CHART_PALETTE.sky}14`, color: CHART_PALETTE.sky }"
@@ -135,7 +136,7 @@ const processCpuText = computed(() => {
         </div>
       </div>
 
-      <dl class="mt-4 space-y-2.5 text-xs">
+      <dl class="mt-4 space-y-2.5 border-t border-border-light pt-4 text-xs">
         <div class="flex justify-between gap-3">
           <dt class="shrink-0 text-placeholder">操作系统</dt>
           <dd class="truncate text-right text-regular" :title="info.system?.osName">

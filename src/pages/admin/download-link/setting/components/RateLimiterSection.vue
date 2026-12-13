@@ -8,8 +8,8 @@
     :changed-count="changes.sectionChanged('link-setting-rate-limit')"
   >
     <AdminSettingRow
-      title="单 IP 下载频率"
-      description="任一值为 0 时不限制。直链和短链共用同一个计数。"
+      title="单 IP 请求频率"
+      description="直链和短链合并计数，包括失败的请求。任一值为 0 时不限频。"
       control-width="auto"
       v-bind="changes.rowBinding('rateLimit')"
     >
@@ -34,7 +34,7 @@
           :controls="false"
           align="left"
           class="!w-32"
-          aria-label="最多下载次数"
+          aria-label="最多请求次数"
         >
           <template #suffix>次</template>
         </el-input-number>
@@ -42,7 +42,7 @@
       <template #sub>
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary">
           <span>
-            按访客 IP 计数，你的 IP
+            你的 IP
             <code class="font-mono text-primary">{{ clientIp || '检测中…' }}</code>
           </span>
           <span aria-hidden="true">·</span>

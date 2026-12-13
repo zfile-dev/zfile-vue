@@ -12,145 +12,8 @@
             class="link inline-flex items-center text-sm font-medium"
             target="_blank"
             href="https://docs.zfile.vip/category/%E5%AD%98%E5%82%A8%E6%BA%90%E7%A4%BA%E4%BE%8B%E9%85%8D%E7%BD%AE"
-            >查看配置文档 &rarr;</a
-          >
-          <div class="zf-front-settings">
-            <el-popover placement="bottom-end" :width="isMobile ? 300 : 360" trigger="click">
-              <template #reference>
-                <button
-                  type="button"
-                  class="zf-front-settings__trigger"
-                  aria-label="打开前台设置"
-                  data-testid="storage-list-front-settings"
-                >
-                  <i-heroicons-adjustments-horizontal class="h-4 w-4" aria-hidden="true" />
-                  <span>前台设置</span>
-                  <i-heroicons-chevron-down
-                    class="h-3.5 w-3.5 text-placeholder"
-                    aria-hidden="true"
-                  />
-                </button>
-              </template>
-
-              <div class="zf-front-settings__panel">
-                <div class="mb-3">
-                  <div class="text-sm font-semibold text-primary">前台设置</div>
-                  <p class="mt-1 text-xs leading-5 text-secondary">首页默认展示与功能</p>
-                </div>
-
-                <div class="zf-front-settings__list">
-                  <div v-if="siteSetting" class="zf-front-settings__row">
-                    <div class="min-w-0 flex-1">
-                      <div class="text-sm font-medium text-primary">首页视图</div>
-                    </div>
-                    <div class="shrink-0">
-                      <el-dropdown
-                        trigger="click"
-                        placement="bottom-end"
-                        popper-class="zf-home-view-popper"
-                        :disabled="saveLoading"
-                        @command="handleRootViewModeChange"
-                      >
-                        <button
-                          type="button"
-                          class="zf-front-settings__select"
-                          :disabled="saveLoading"
-                          :aria-label="`首页视图，当前为${currentRootShowLabel}`"
-                        >
-                          <span>{{ currentRootShowLabel }}</span>
-                          <i-heroicons-chevron-down class="h-3.5 w-3.5 text-placeholder" />
-                        </button>
-                        <template #dropdown>
-                          <el-dropdown-menu>
-                            <el-dropdown-item command="all">
-                              <div class="home-view-item">
-                                <div class="home-view-item-row">
-                                  <span
-                                    :class="[
-                                      'home-view-item-title',
-                                      siteSetting.rootViewMode === 'all' && 'is-active',
-                                    ]"
-                                    >全部存储源</span
-                                  >
-                                  <i-heroicons-check
-                                    v-if="siteSetting.rootViewMode === 'all'"
-                                    class="h-4 w-4 text-zp"
-                                  />
-                                </div>
-                              </div>
-                            </el-dropdown-item>
-                            <el-dropdown-item command="mixed">
-                              <div class="home-view-item">
-                                <div class="home-view-item-row">
-                                  <span
-                                    :class="[
-                                      'home-view-item-title',
-                                      siteSetting.rootViewMode === 'mixed' && 'is-active',
-                                    ]"
-                                    >混合模式</span
-                                  >
-                                  <i-heroicons-check
-                                    v-if="siteSetting.rootViewMode === 'mixed'"
-                                    class="h-4 w-4 text-zp"
-                                  />
-                                </div>
-                                <p class="home-view-item-desc">
-                                  仅有一个可用存储源时自动打开，否则展示完整列表。
-                                </p>
-                              </div>
-                            </el-dropdown-item>
-                            <el-dropdown-item command="first">
-                              <div class="home-view-item">
-                                <div class="home-view-item-row">
-                                  <span
-                                    :class="[
-                                      'home-view-item-title',
-                                      siteSetting.rootViewMode === 'first' && 'is-active',
-                                    ]"
-                                    >首个存储源</span
-                                  >
-                                  <i-heroicons-check
-                                    v-if="siteSetting.rootViewMode === 'first'"
-                                    class="h-4 w-4 text-zp"
-                                  />
-                                </div>
-                                <p class="home-view-item-desc">
-                                  直接打开排在第一位的存储源，可拖拽卡片调整顺序。
-                                </p>
-                              </div>
-                            </el-dropdown-item>
-                          </el-dropdown-menu>
-                        </template>
-                      </el-dropdown>
-                    </div>
-                  </div>
-
-                  <div v-if="siteConfig" class="zf-front-settings__row">
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-2">
-                        <span class="text-sm font-medium text-primary">文件收藏</span>
-                        <ZStatusBadge :type="favoriteEnabled ? 'success' : 'neutral'" size="sm">
-                          {{ favoriteEnabled ? '已开启' : '已关闭' }}
-                        </ZStatusBadge>
-                      </div>
-                      <p class="mt-0.5 text-xs leading-5 text-secondary">
-                        允许已登录用户收藏文件和文件夹，并访问「我的收藏」。
-                      </p>
-                    </div>
-                    <div class="shrink-0">
-                      <el-switch
-                        :model-value="favoriteEnabled"
-                        :loading="favoriteSaving"
-                        :aria-label="`文件收藏，当前${favoriteEnabled ? '已开启' : '已关闭'}`"
-                        data-testid="storage-list-favorite-toggle"
-                        @change="handleFavoriteToggle"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </el-popover>
-          </div>
+            >查看配置文档 <i-heroicons-arrow-up-right class="ml-1 h-4 w-4" aria-hidden="true"
+          /></a>
         </template>
       </AdminPageHeader>
 
@@ -516,8 +379,6 @@ import {
 let router = useRouter()
 import useStorageList from '~/composables/admin/storage/storage-list'
 import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
-import { ConfigRefreshError } from '~/api/admin/config-state'
-import useFavoriteSetting from '~/composables/admin/useFavoriteSetting'
 import { loadViewConfigReq, patchViewSettingReq } from '~/api/admin/admin-setting'
 import PencilIcon from '~icons/heroicons/pencil'
 import MagnifyingGlassIcon from '~icons/heroicons/magnifying-glass'
@@ -530,7 +391,6 @@ import EyeSlashIcon from '~icons/heroicons/eye-slash'
 import DocumentTextIcon from '~icons/heroicons/document-text'
 import ClipboardDocumentIcon from '~icons/heroicons/clipboard-document'
 import { isMobile } from '~/utils'
-import type { ViewConfigVO } from '~/types/admin-setting'
 import type { StorageStatusInfo } from '~/types/admin/storage'
 const storageGridRef = ref<HTMLElement | null>(null)
 const toast = useToast()
@@ -605,39 +465,14 @@ const healthFilterOptions = computed<ZFilterSegmentOption[]>(() => [
 
 const filterControlSize = computed(() => (isMobile.value ? 'large' : undefined))
 
-const {
-  configData: siteSetting,
-  saveData: saveViewConfig,
-  saveLoading,
-} = useAdminConfigPage(loadViewConfigReq, patchViewSettingReq, undefined, {
-  cacheKey: 'admin-config-view',
-})
-
-const rootViewLabelMap: Record<string, string> = {
-  all: '全部存储源',
-  mixed: '混合模式',
-  first: '首个存储源',
-}
-
-const currentRootShowLabel = computed(
-  () => rootViewLabelMap[siteSetting.value?.rootViewMode ?? ''] || '全部存储源'
+const { configData: siteSetting } = useAdminConfigPage(
+  loadViewConfigReq,
+  patchViewSettingReq,
+  undefined,
+  {
+    cacheKey: 'admin-config-view',
+  }
 )
-
-const { siteConfig, favoriteEnabled, favoriteSaving, handleFavoriteToggle } = useFavoriteSetting()
-
-const handleRootViewModeChange = async (command: ViewConfigVO['rootViewMode']) => {
-  if (!siteSetting.value || siteSetting.value.rootViewMode === command) {
-    return
-  }
-
-  const oldValue = siteSetting.value.rootViewMode
-  siteSetting.value.rootViewMode = command
-  try {
-    await saveViewConfig({ rootViewMode: command })
-  } catch (error) {
-    if (!(error instanceof ConfigRefreshError)) siteSetting.value.rootViewMode = oldValue
-  }
-}
 
 type StorageIssue = { title: string; msg: string; time?: string }
 const getStorageIssues = (storage: {
@@ -693,14 +528,6 @@ const openStorage = (key: string) => {
 @use '../../components/admin/storage/setting-dropdown' as sd;
 
 .page-container {
-  .zf-front-settings {
-    @apply flex shrink-0;
-
-    .zf-front-settings__trigger {
-      @include sd.trigger;
-    }
-  }
-
   .filter-bar {
     @apply mb-6 flex flex-col gap-3;
 
@@ -774,7 +601,7 @@ const openStorage = (key: string) => {
         }
 
         .action-btn {
-          @apply flex h-8 w-8 items-center justify-center rounded-zf-md text-placeholder transition-colors hover:bg-zf-hover hover:text-regular focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp sm:h-7 sm:w-7;
+          @apply flex h-8 w-8 items-center justify-center rounded-zf-md text-secondary transition-colors hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp sm:h-7 sm:w-7;
         }
       }
 
@@ -856,23 +683,6 @@ const openStorage = (key: string) => {
       }
     }
   }
-}
-
-.zf-front-settings__select {
-  @include sd.trigger;
-  @apply px-2 py-1 text-xs;
-
-  &:disabled {
-    @apply cursor-not-allowed text-placeholder hover:border-border-light hover:text-placeholder;
-  }
-}
-
-.zf-front-settings__list {
-  @include sd.list;
-}
-
-.zf-front-settings__row {
-  @include sd.row;
 }
 
 .token-popover-header {

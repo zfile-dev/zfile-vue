@@ -11,13 +11,19 @@
       @save="saveData"
     >
       <div class="space-y-5">
-        <AdminPageHeader
-          :title="storageItem.name ? `过滤文件（${storageItem.name}）` : '过滤文件'"
-          back-to="/admin/storage-list"
-        />
+        <AdminPageHeader title="过滤文件" back-to="/admin/storage-list">
+          <template v-if="storageItem.name" #badge>
+            <span
+              class="max-w-[42vw] truncate border-l border-border pl-3 text-sm font-normal text-secondary"
+              :title="storageItem.name"
+              >{{ storageItem.name }}</span
+            >
+          </template>
+        </AdminPageHeader>
 
         <div class="zf-storage-filter-editor grid min-h-0 gap-5">
           <StorageFilterPreview
+            class="dark:!bg-transparent"
             :storage-id="routeStorageId"
             :storage-name="storageItem.name"
             :rules="normalizedRules"
@@ -25,16 +31,23 @@
             @locate-rule="locateRule"
           />
 
-          <section
-            ref="rulePanelRef"
-            class="zf-storage-filter-rules min-w-0 rounded-zf-lg border border-zf-edge bg-surface shadow-zf-frame"
-          >
-            <div class="space-y-4 p-4">
+          <section ref="rulePanelRef" class="zf-storage-filter-rules min-w-0">
+            <div class="space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 class="text-sm font-medium text-primary">过滤规则</h3>
-                  <p class="mt-1 text-xs text-secondary">{{ ruleSummary }}</p>
-                </div>
+                <h2 class="flex items-center gap-2 text-sm font-semibold text-primary">
+                  <span
+                    class="inline-flex size-8 items-center justify-center rounded-zf-md bg-zp/10 text-zp"
+                    ><FunnelIcon class="size-4" aria-hidden="true"
+                  /></span>
+                  过滤规则
+                  <span
+                    class="rounded-zf-sm bg-zf-tile px-1.5 py-0.5 text-xs font-normal tabular-nums text-secondary"
+                    >{{ list.length }}</span
+                  >
+                  <span v-if="pendingCount" class="text-xs font-normal text-secondary"
+                    >{{ pendingCount }} 条待生效</span
+                  >
+                </h2>
                 <ElDropdown trigger="click" @command="openCreate">
                   <ElButton type="primary" :icon="PlusIcon">
                     新增规则
@@ -57,109 +70,81 @@
                 </ElDropdown>
               </div>
 
-              <div class="overflow-hidden rounded-zf-md border border-border">
-                <ElTable
-                  v-loading="loading"
-                  :data="tableRows"
-                  row-key="key"
-                  :span-method="spanMethod"
-                  :row-class-name="rowClassName"
-                  data-testid="storage-filter-rule-table"
+              <div
+                v-loading="loading"
+                class="overflow-hidden rounded-zf-lg border border-zf-edge bg-surface shadow-zf-frame"
+                data-testid="storage-filter-rule-table"
+              >
+                <table
+                  v-if="tableRows.length"
+                  class="zf-storage-filter-table w-full table-fixed text-left text-sm"
                 >
-                  <template #empty>
-                    <ZEmptyState illustration="rule" label="尚未配置过滤规则" compact />
-                  </template>
-                  <ElTableColumn label="规则 / 路径" min-width="200">
-                    <template #default="{ row }">
-                      <span v-if="row.type === 'group'" class="text-xs font-medium text-secondary">
-                        {{ row.title }}
-                      </span>
-                      <div v-else class="min-w-0" :data-storage-filter-rule-index="row.index">
+                  <thead class="bg-zf-tile text-xs text-secondary">
+                    <tr>
+                      <th>匹配条件</th>
+                      <th class="w-44">规则效果</th>
+                      <th class="w-44 text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="row in tableRows"
+                      :key="row.key"
+                      :data-storage-filter-rule-index="row.index"
+                      class="border-t border-border-light hover:bg-zf-hover"
+                      :class="{ 'zf-flash-bg': row.index === highlightedIndex }"
+                    >
+                      <td :class="{ 'opacity-60': row.dimmed }">
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span class="font-medium text-primary">{{ row.group }}</span>
+                          <span v-if="row.subtitle" class="break-all text-xs text-secondary">{{
+                            row.subtitle
+                          }}</span>
+                        </div>
                         <p
-                          class="truncate text-sm text-primary"
+                          class="mt-1 break-all text-xs text-secondary"
                           :class="{ 'font-mono': row.kind === 'glob' }"
                           :title="row.rule.expression"
                         >
                           {{ describeFilterRuleTarget(row.rule) }}
                         </p>
-                        <p
-                          v-if="row.subtitle"
-                          class="mt-0.5 truncate text-xs text-secondary"
-                          :title="row.subtitle"
-                        >
-                          {{ row.subtitle }}
-                        </p>
-                      </div>
-                    </template>
-                  </ElTableColumn>
-                  <ElTableColumn label="效果" width="136">
-                    <template #default="{ row }">
-                      <ElTag
-                        v-if="row.type === 'rule'"
-                        size="small"
-                        effect="light"
-                        :type="getFilterModeMeta(row.rule.mode).tagType"
-                      >
-                        {{ getFilterModeMeta(row.rule.mode).label }}
-                      </ElTag>
-                    </template>
-                  </ElTableColumn>
-                  <ElTableColumn label="生效时间" width="160">
-                    <template #default="{ row }">
-                      <div v-if="row.type === 'rule'" class="flex flex-wrap items-center gap-1.5">
-                        <span v-if="!hasEffectiveTime(row.rule)" class="text-sm text-secondary">
-                          始终
-                        </span>
-                        <template v-else>
-                          <span class="text-xs leading-5 text-regular">{{
-                            timeRangeText(row.rule)
-                          }}</span>
+                      </td>
+                      <td :class="{ 'opacity-60': row.dimmed }">
+                        <div class="flex flex-wrap items-center gap-1">
+                          <ElTag
+                            size="small"
+                            effect="light"
+                            :type="
+                              row.rule.mode === 'hidden'
+                                ? 'warning'
+                                : getFilterModeMeta(row.rule.mode).tagType
+                            "
+                            >{{ getFilterModeMeta(row.rule.mode).label }}</ElTag
+                          >
                           <RuleStatusBadge
+                            v-if="hasEffectiveTime(row.rule)"
                             :start="row.rule.effectiveStartTime"
                             :end="row.rule.effectiveEndTime"
                             size="sm"
                           />
-                        </template>
-                      </div>
-                    </template>
-                  </ElTableColumn>
-                  <ElTableColumn label="操作" width="116" align="center" fixed="right">
-                    <template #default="{ row }">
-                      <div
-                        v-if="row.type === 'rule'"
-                        class="flex items-center justify-center gap-1"
-                      >
-                        <ElButton
-                          type="primary"
-                          link
-                          :icon="PencilSquareIcon"
-                          aria-label="编辑规则"
-                          title="编辑"
-                          @click="openEdit(row.index)"
-                        />
-                        <ElButton
-                          type="primary"
-                          link
-                          :icon="DocumentDuplicateIcon"
-                          aria-label="复制规则"
-                          title="复制"
-                          @click="openCopy(row.index)"
-                        />
-                        <ElPopconfirm
-                          title="确定删除该规则？"
-                          confirm-button-text="删除"
-                          confirm-button-type="danger"
-                          cancel-button-text="取消"
-                          @confirm="deleteItem(row.index)"
-                        >
-                          <template #reference>
-                            <ElButton type="danger" link :icon="TrashIcon" aria-label="删除规则" />
-                          </template>
-                        </ElPopconfirm>
-                      </div>
-                    </template>
-                  </ElTableColumn>
-                </ElTable>
+                        </div>
+                        <div class="mt-1 text-xs text-secondary">
+                          {{ hasEffectiveTime(row.rule) ? timeRangeText(row.rule) : '始终生效' }}
+                        </div>
+                      </td>
+                      <td>
+                        <div class="flex items-center justify-end gap-3 sm:justify-center">
+                          <StorageRuleRowActions
+                            @edit="openEdit(row.index)"
+                            @copy="openCopy(row.index)"
+                            @delete="deleteItem(row.index)"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <ZEmptyState v-else illustration="rule" label="尚未配置过滤规则" compact />
               </div>
 
               <p class="text-xs leading-5 text-secondary">
@@ -189,10 +174,9 @@
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import type { StorageSourceDetail } from '~/types/admin/storage'
 import ChevronDownIcon from '~icons/heroicons/chevron-down'
-import DocumentDuplicateIcon from '~icons/heroicons/document-duplicate'
-import PencilSquareIcon from '~icons/heroicons/pencil-square'
+import StorageRuleRowActions from '~/components/admin/storage-rule/StorageRuleRowActions.vue'
+import FunnelIcon from '~icons/heroicons/funnel'
 import PlusIcon from '~icons/heroicons/plus'
-import TrashIcon from '~icons/heroicons/trash'
 
 import RuleStatusBadge from '~/components/admin/storage-rule/RuleStatusBadge.vue'
 import useStorageFilter, {
@@ -211,16 +195,6 @@ import {
   normalizeFilterRule,
   type StorageFilterRuleKind,
 } from '~/pages/admin/storage-filter/components/storage-filter-rule'
-
-type GroupRow = { type: 'group'; key: string; title: string }
-type RuleRow = {
-  type: 'rule'
-  key: string
-  index: number
-  kind: StorageFilterRuleKind
-  rule: StorageFilterRule
-  subtitle: string
-}
 
 const route = useRoute()
 const routeStorageId = computed(() => String(route.params.storageId))
@@ -246,12 +220,12 @@ const GROUPS: Array<{ key: string; title: string; kinds: StorageFilterRuleKind[]
   { key: 'glob', title: 'Glob 表达式', kinds: ['glob'] },
 ]
 
-const tableRows = computed<Array<GroupRow | RuleRow>>(() => {
-  const rows = normalizedRules.value.map<RuleRow>((rule, index) => {
+const tableRows = computed(() => {
+  const rows = normalizedRules.value.map((rule, index) => {
     const kind = getFilterRuleKind(rule)
     const parts = [kind === 'path' ? getPathScopeLabel(rule.matchMode) : '', rule.description]
     return {
-      type: 'rule',
+      dimmed: getRuleEffectiveStatus(rule.effectiveStartTime, rule.effectiveEndTime).dimmed,
       key: `rule-${index}`,
       index,
       kind,
@@ -264,36 +238,17 @@ const tableRows = computed<Array<GroupRow | RuleRow>>(() => {
     if (group.key === 'path') {
       groupRows.sort((a, b) => (a.rule.matchTarget || '').localeCompare(b.rule.matchTarget || ''))
     }
-    return groupRows.length
-      ? [{ type: 'group' as const, key: `group-${group.key}`, title: group.title }, ...groupRows]
-      : []
+    return groupRows.map((row) => ({ ...row, group: group.title }))
   })
 })
 
-const ruleSummary = computed(() => {
-  const total = list.value.length
-  if (!total) return '没有规则'
-  const pending = list.value.filter(
-    (rule) =>
-      getRuleEffectiveStatus(rule.effectiveStartTime, rule.effectiveEndTime).code === 'pending'
-  ).length
-  return `共 ${total} 条${pending ? ` · ${pending} 条尚未到生效时间` : ''}`
-})
-
-const spanMethod = ({ row, columnIndex }: { row: GroupRow | RuleRow; columnIndex: number }) => {
-  if (row.type !== 'group') return { rowspan: 1, colspan: 1 }
-  return columnIndex === 0 ? { rowspan: 1, colspan: 4 } : { rowspan: 0, colspan: 0 }
-}
-
-const rowClassName = ({ row }: { row: GroupRow | RuleRow }) => {
-  if (row.type === 'group') return 'is-storage-filter-group'
-  const classes: string[] = []
-  if (getRuleEffectiveStatus(row.rule.effectiveStartTime, row.rule.effectiveEndTime).dimmed) {
-    classes.push('is-storage-filter-dimmed')
-  }
-  if (row.index === highlightedIndex.value) classes.push('is-storage-filter-highlighted')
-  return classes.join(' ')
-}
+const pendingCount = computed(
+  () =>
+    list.value.filter(
+      (rule) =>
+        getRuleEffectiveStatus(rule.effectiveStartTime, rule.effectiveEndTime).code === 'pending'
+    ).length
+)
 
 const formatDay = (value?: string) => {
   if (!value) return ''
@@ -389,34 +344,49 @@ onBeforeUnmount(() => {
   grid-template-columns: minmax(0, 1fr);
 }
 
-@media (min-width: 640px) {
-  .zf-storage-filter-rules {
-    min-height: 600px;
-  }
-}
-
 .zf-storage-filter-editor > :first-child {
   order: 2;
 }
-
-.zf-storage-filter-rules :deep(.is-storage-filter-group > .el-table__cell) {
-  background: var(--zf-tile-bg);
-  padding-top: 6px;
-  padding-bottom: 6px;
+.zf-storage-filter-table th {
+  @apply px-4 py-3 font-medium;
 }
-
-.zf-storage-filter-rules :deep(.is-storage-filter-dimmed > .el-table__cell) {
-  opacity: 0.6;
+.zf-storage-filter-table td {
+  @apply px-4 py-3 align-middle;
 }
-
-.zf-storage-filter-rules :deep(.is-storage-filter-highlighted > .el-table__cell) {
-  @apply zf-flash-bg;
-  background: var(--el-color-primary-light-8);
+.zf-storage-filter-table :deep(.el-button) {
+  @apply m-0 min-h-8 px-0 text-[13px];
+}
+@media (max-width: 639px) {
+  .zf-storage-filter-table,
+  .zf-storage-filter-table tbody {
+    @apply block;
+  }
+  .zf-storage-filter-table thead {
+    @apply sr-only;
+  }
+  .zf-storage-filter-table tbody tr {
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,42%)] gap-x-3 gap-y-1 px-3.5 pb-2 pt-3.5 first:border-t-0;
+  }
+  .zf-storage-filter-table td {
+    @apply min-w-0 p-0;
+  }
+  .zf-storage-filter-table td:nth-child(2) {
+    @apply text-right;
+  }
+  .zf-storage-filter-table td:nth-child(2) > div:first-child {
+    @apply justify-end;
+  }
+  .zf-storage-filter-table td:last-child {
+    @apply col-span-full;
+  }
+  .zf-storage-filter-table :deep(.el-button) {
+    @apply min-h-9 min-w-7;
+  }
 }
 
 @media (min-width: 1280px) {
   .zf-storage-filter-editor {
-    grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-columns: minmax(300px, 31%) minmax(0, 1fr);
   }
 
   .zf-storage-filter-editor > :first-child {

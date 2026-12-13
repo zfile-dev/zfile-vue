@@ -8,7 +8,8 @@
   >
     <template #reference>
       <el-button
-        size="default"
+        link
+        type="primary"
         class="proxy-test-target-trigger"
         aria-label="打开代理测试设置"
         data-testid="proxy-pool-test-settings"

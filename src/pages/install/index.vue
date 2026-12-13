@@ -15,8 +15,9 @@
       <div class="space-y-5">
         <el-form-item prop="siteName">
           <div class="group relative w-full">
-            <label class="zf-field-label">站点名称</label>
+            <label class="zf-field-label" for="install-site-name">站点名称</label>
             <el-input
+              id="install-site-name"
               ref="siteNameInputRef"
               v-model="formData.siteName"
               placeholder="例如：我的个人网盘"
@@ -26,15 +27,20 @@
 
         <el-form-item prop="username">
           <div class="group relative w-full">
-            <label class="zf-field-label">管理员账号</label>
-            <el-input v-model.trim="formData.username" placeholder="设置您的管理员账号" />
+            <label class="zf-field-label" for="install-username">管理员账号</label>
+            <el-input
+              id="install-username"
+              v-model.trim="formData.username"
+              placeholder="设置您的管理员账号"
+            />
           </div>
         </el-form-item>
 
         <el-form-item prop="password">
           <div class="group relative w-full">
-            <label class="zf-field-label">管理员密码</label>
+            <label class="zf-field-label" for="install-password">管理员密码</label>
             <el-input
+              id="install-password"
               v-model.trim="formData.password"
               type="password"
               show-password
@@ -52,13 +58,12 @@
 </template>
 
 <script setup lang="ts">
-import { useInputAutofocus } from '~/composables/useInputAutofocus'
+import { focusInvalidInput, useInputAutofocus } from '~/composables/useInputAutofocus'
 import type { InputInstance } from 'element-plus'
 import AuthHeading from '~/components/auth/AuthHeading.vue'
 import { installReq, installStatusReq } from '~/api/home/install'
 import MessageBox from '~/components/messageBox/messageBox'
 
-const toast = useToast()
 let router = useRouter()
 
 let formData = reactive({
@@ -115,7 +120,7 @@ const submitForm = async () => {
           loading.value = false
         })
     } else {
-      toast.warning('请检查输入项是否正确')
+      void focusInvalidInput(installFormRef.value)
     }
   })
 }

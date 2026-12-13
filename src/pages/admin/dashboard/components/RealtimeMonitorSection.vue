@@ -45,11 +45,17 @@ const dbType = computed(() => runtimeEnv.value?.dbType ?? null)
 
 const realtimeActive = computed(() => range.value === 'recent' && !props.paused)
 const updateStatus = computed(() => {
-  if (props.paused) return '自动更新已暂停'
-  if (isError.value || transport.value === 'error') return '监控更新失败'
-  if (transport.value === 'connecting') return '正在连接实时监控'
-  return transport.value === 'sse' ? 'SSE 实时更新' : 'HTTP 自动更新'
+  if (isError.value || transport.value === 'error') {
+    return { label: '监控更新失败', dot: 'bg-danger', failed: true }
+  }
+  if (range.value !== 'recent') return { label: '历史范围 · 实时更新已暂停', dot: 'bg-border-dark' }
+  if (props.paused || transport.value === 'stopped') {
+    return { label: '自动更新已暂停', dot: 'bg-border-dark' }
+  }
+  if (transport.value === 'connecting') return { label: '正在连接实时监控', dot: 'bg-warning' }
+  return { label: transport.value === 'sse' ? 'SSE' : 'HTTP', dot: 'bg-success' }
 })
+
 watch([realtimeActive, () => props.refreshInterval], ([active, interval]) => {
   if (active) {
     start(interval)
@@ -122,10 +128,6 @@ onMounted(() => {
 
 <template>
   <div id="monitor" class="space-y-4">
-    <div class="text-right text-xs text-secondary" role="status">
-      {{ updateStatus
-      }}<span v-if="updatedAt"> · {{ isError ? '上次成功' : '更新于' }} {{ updatedAt }}</span>
-    </div>
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
       <MonitorSystemCard
         :info="monitorInfo"
@@ -133,7 +135,27 @@ onMounted(() => {
         :load-error="isError"
         :db-type="dbType"
         @retry="refreshMonitor(true)"
-      />
+      >
+        <template #status>
+          <span
+            class="inline-flex min-w-0 items-center gap-1.5 text-xs tabular-nums leading-5"
+            :class="updateStatus.failed ? 'text-danger' : 'text-secondary'"
+            role="status"
+          >
+            <span
+              class="h-1.5 w-1.5 shrink-0 rounded-full"
+              :class="updateStatus.dot"
+              aria-hidden="true"
+            />
+            <span>
+              {{ updateStatus.label
+              }}<span v-if="updatedAt" aria-live="off">
+                · {{ updateStatus.failed ? '上次成功 ' : '' }}{{ updatedAt }}</span
+              >
+            </span>
+          </span>
+        </template>
+      </MonitorSystemCard>
       <MonitorTrendCard
         ref="trendCardRef"
         v-model:range="range"

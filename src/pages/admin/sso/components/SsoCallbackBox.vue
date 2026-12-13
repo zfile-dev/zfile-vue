@@ -1,7 +1,7 @@
 <template>
   <div class="sso-callback-box" :data-testid="testId">
     <div class="min-w-0 flex-1">
-      <div class="text-xs leading-5 text-zp">{{ label }}</div>
+      <div v-if="!hideLabel" class="text-xs leading-5 text-zp">{{ label }}</div>
       <code class="sso-callback-box__value" :title="value">
         <template v-if="placeholderSegment">
           {{ prefix }}<span class="sso-callback-box__placeholder">{{ placeholderSegment }}</span
@@ -20,6 +20,7 @@ import ZCopyButton from '~/components/ZCopyButton.vue'
 withDefaults(
   defineProps<{
     label: string
+    hideLabel?: boolean
     value: string
     prefix?: string
     suffix?: string
