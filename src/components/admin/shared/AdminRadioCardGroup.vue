@@ -19,7 +19,8 @@
         :class="[
           cardClass,
           modelValue === option.value
-            ? 'border-zp bg-zp/5 ring-1 ring-zp/30 dark:border-zp/60 dark:bg-zp/10 dark:ring-zp/15'
+            ? (selectedClass?.(option) ??
+              'border-zp bg-zp/5 ring-1 ring-zp/30 dark:border-zp/60 dark:bg-zp/10 dark:ring-zp/15')
             : ['border-border bg-surface', { 'group-hover:border-zp/50': !option.disabled }],
         ]"
       >
@@ -79,6 +80,9 @@
         >
           {{ option.description }}
         </span>
+        <span v-if="$slots.detail" class="zf-admin-radio-card-group__slot mt-auto">
+          <slot name="detail" :option="option" :selected="modelValue === option.value" />
+        </span>
       </span>
     </div>
   </div>
@@ -102,6 +106,7 @@ const {
   label: string
   testIdPrefix?: string
   compact?: boolean
+  selectedClass?: (_option: T) => string
   cardClass?: string
 }>()
 
@@ -110,6 +115,7 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
+  detail?: (_props: { option: T; selected: boolean }) => any
   default?: (_props: { option: T; selected: boolean }) => any
   title?: (_props: { option: T; selected: boolean }) => any
   badge?: (_props: { option: T; selected: boolean }) => any

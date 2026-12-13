@@ -27,9 +27,9 @@
       </li>
     </ul>
     <div v-if="showTip && !minLevel" class="mt-2 text-xs leading-5 text-secondary">
-      建议同时包含字母、数字和符号，长度不少于 8 位。
+      建议同时包含字母、数字和符号，长度不少于 {{ minLength }} 位。
     </div>
-    <div v-if="minLevel > 0 && meetsMin" class="mt-2 text-xs leading-5 text-success">
+    <div v-if="minLevel > 0 && meetsRequirements" class="mt-2 text-xs leading-5 text-success">
       {{ requirementHint }}
     </div>
   </div>
@@ -37,6 +37,7 @@
 
 <script setup lang="ts">
 import {
+  getPasswordRuleError,
   getPasswordStrengthItems,
   getPasswordStrengthLevel,
   PASSWORD_STRENGTH_LABELS,
@@ -55,12 +56,14 @@ const props = withDefaults(
     showTip?: boolean
     minLevel?: number
     minLength?: number
+    maxLength?: number
     showChecklist?: boolean
   }>(),
   {
     showTip: true,
     minLevel: 0,
     minLength: 8,
+    maxLength: undefined,
     showChecklist: true,
   }
 )
@@ -106,10 +109,9 @@ const strength = computed(() => getPasswordStrength(props.password))
 
 const checklistItems = computed(() => getPasswordStrengthItems(props.password, props.minLength))
 
-const meetsMin = computed(
+const meetsRequirements = computed(
   () =>
-    props.minLevel <= 0 ||
-    getPasswordStrengthLevel(props.password, props.minLength) >= props.minLevel
+    getPasswordRuleError(props.password, props.minLevel, props.minLength, props.maxLength) === null
 )
 
 const requirementHint = computed(() => {

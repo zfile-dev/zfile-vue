@@ -57,6 +57,7 @@ $zf-base-theme-vars: (
     zf-pro-badge-ring: transparent,
     zf-pro-badge-locked: #6b6e75,
     zf-pro-badge-locked-ring: rgb(0 0 0 / 0.14),
+    zf-control-edge: #858b96,
     zf-hover-bg: #f1f5f9,
     // 亮色需要比白底略深，暗色需要比表面色略浅，因此单独定义此填充色。
     zf-tile-bg: #f8f9fb,
@@ -124,6 +125,7 @@ $zf-base-theme-vars: (
     zf-favorite-hover: #eab308,
   ),
   dark: (
+    zf-control-edge: #75757d,
     zf-hover-bg: #242427,
     zf-file-selection-bg: #233b63,
     zf-file-selection-hover-bg: #2a4574,
@@ -213,13 +215,13 @@ $zf-button-vars: (
   primary: (
     light: (
       solid: zf-button-state(
-          var(--zfile-primary),
-          var(--zfile-primary),
+          $_zf-blue-600,
+          $_zf-blue-600,
           #ffffff,
-          #2563eb,
-          #2563eb,
           #1d4ed8,
-          #1d4ed8
+          #1d4ed8,
+          #1e40af,
+          #1e40af
         ),
       plain: zf-button-state(#eff6ff, #bfdbfe, #2563eb, #dbeafe, #93c5fd, #bfdbfe, #60a5fa),
     ),
@@ -238,7 +240,15 @@ $zf-button-vars: (
   ),
   danger: (
     light: (
-      solid: zf-button-state(#ef4444, #ef4444, #ffffff, #c81e1e, #c81e1e, #991b1b, #991b1b),
+      solid: zf-button-state(
+          $_zf-red-600,
+          $_zf-red-600,
+          #ffffff,
+          #c81e1e,
+          #c81e1e,
+          #991b1b,
+          #991b1b
+        ),
       plain: zf-button-state(#fef2f2, #fecaca, #dc2626, #fee2e2, #fca5a5, #fecaca, #f87171),
     ),
     dark: (
@@ -256,7 +266,7 @@ $zf-button-vars: (
   ),
   success: (
     light: (
-      solid: zf-button-state(#16a34a, #16a34a, #ffffff, #15803d, #15803d, #166534, #166534),
+      solid: zf-button-state(#15803d, #15803d, #ffffff, #166534, #166534, #14532d, #14532d),
       plain: zf-button-state(#f0f9eb, #c2e7b0, #15803d, #e4f4da, #a9dc8a, #d9efc8, #95d475),
     ),
     dark: (
@@ -529,6 +539,7 @@ $zf-file-icon-dark-vars: (
   --el-color-primary-dark-2: #2563eb;
   --el-text-color-regular: #4b4e54;
   --el-text-color-secondary: #6b6e75;
+  --el-text-color-placeholder: #76787e;
   // 视频舞台恒深：画面需要中性深底衬托，控件在任意画面上可读，不随主题反转
   --zf-video-stage-bg: #0a0a0c;
 }
@@ -560,8 +571,8 @@ html.dark {
   --el-border-color-darker: rgb(255 255 255 / 0.22);
   --el-text-color-primary: #e7e7ea;
   --el-text-color-regular: #b4b4ba;
-  --el-text-color-secondary: #82828a;
-  --el-text-color-placeholder: #5a5a62;
+  --el-text-color-secondary: #909098;
+  --el-text-color-placeholder: #808089;
 
   --el-color-primary: #2f5ec4;
   --el-color-primary-dark-2: #{color.mix(#2f5ec4, #ffffff, 80%)};

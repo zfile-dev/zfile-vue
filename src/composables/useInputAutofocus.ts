@@ -24,3 +24,12 @@ export const useInputAutofocus = (
     input.focus({ preventScroll: true })
   }
 }
+
+export async function focusInvalidInput(form: { $el: HTMLElement }) {
+  await nextTick()
+  form.$el
+    .querySelector<HTMLElement>(
+      '.el-form-item.is-error :is(input:not([type="hidden"]),textarea,button):not(:disabled)'
+    )
+    ?.focus()
+}

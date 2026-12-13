@@ -146,7 +146,7 @@ const save = () => {
   @apply flex flex-col gap-5;
 }
 .zf-header-customize__navigation {
-  @apply flex min-w-0 items-center justify-between gap-4 rounded-t-zf-md border-b border-border-light bg-zf-tile px-3 py-2 text-secondary;
+  @apply flex min-w-0 items-center justify-between gap-4 border-b border-border-light px-3 py-2 text-secondary;
   min-height: 46px;
 }
 .zf-header-customize__storage {

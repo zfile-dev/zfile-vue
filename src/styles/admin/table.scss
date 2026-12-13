@@ -226,3 +226,21 @@
     @apply opacity-100;
   }
 }
+
+@media (max-width: 420px) {
+  .zf-table-plus__record .zf-admin-cell-identity {
+    @apply items-start;
+    .zf-admin-cell-main {
+      @apply flex-wrap;
+    }
+    .zf-admin-cell-tools {
+      @apply w-full gap-1;
+      .zf-admin-cell-tool {
+        @apply size-8;
+      }
+    }
+    .zf-admin-cell-sub {
+      @apply whitespace-normal break-all;
+    }
+  }
+}

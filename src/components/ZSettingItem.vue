@@ -51,11 +51,11 @@ function handleKeydown(e: KeyboardEvent) {
 
 <style scoped>
 .zf-setting-item {
-  @apply flex items-center justify-between gap-3 rounded-zf-md bg-zf-tile p-3 transition-colors;
+  @apply flex items-center justify-between gap-3 py-3 transition-colors;
 }
 
 .zf-setting-item--compact {
-  @apply gap-2 p-2.5;
+  @apply gap-2 py-1;
 }
 
 .zf-setting-item--clickable {

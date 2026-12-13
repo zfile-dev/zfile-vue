@@ -4,49 +4,71 @@
     :class="{ 'zf-admin-setting-nav--side': variant === 'side' }"
     aria-label="设置分组"
   >
-    <HorizontalScrollArea
-      ref="navRef"
-      :content-class="
-        variant === 'side'
-          ? 'gap-2 px-1 py-3 lg:w-full lg:flex-col lg:gap-1 lg:p-0'
-          : 'gap-2 px-1 py-3'
-      "
-      :class="{ 'lg:overflow-visible': variant === 'side' }"
-    >
-      <button
-        v-for="item in items"
-        :key="item.id"
-        type="button"
-        class="zf-admin-setting-nav__item"
-        :class="[
-          item.hue ? ADMIN_HUE_CLASS[item.hue] : '',
-          {
-            'zf-admin-setting-nav__item--active': item.id === activeId && !item.hue,
-            'zf-admin-setting-nav__item--hue-active zf-hue-soft': item.id === activeId && item.hue,
-          },
-        ]"
-        :aria-current="item.id === activeId ? 'location' : undefined"
-        @click="scrollTo(item.id)"
+    <div class="py-2 md:hidden">
+      <el-select :model-value="activeId" aria-label="跳至设置分组" size="large" @change="scrollTo">
+        <template #prefix><span class="text-sm text-secondary">跳至</span></template>
+        <template #label="{ label }"
+          ><span class="inline-flex items-center gap-2"
+            ><component :is="current?.icon" class="h-4 w-4 text-zp" aria-hidden="true" />{{ label
+            }}<span
+              v-if="current?.changed"
+              class="zf-admin-setting-nav__dot"
+              aria-label="有修改" /></span
+        ></template>
+        <el-option v-for="item in items" :key="item.id" :label="item.label" :value="item.id">
+          <span class="flex h-full items-center gap-2"
+            ><component :is="item.icon" class="h-4 w-4" aria-hidden="true" />{{ item.label
+            }}<span v-if="item.changed" class="ml-auto text-xs text-zp">有修改</span></span
+          >
+        </el-option></el-select
       >
-        <span class="zf-admin-setting-nav__label">
-          <component
-            :is="item.icon"
-            class="h-4 w-4 shrink-0"
-            :class="{ 'zf-hue-glyph': item.hue }"
-            aria-hidden="true"
-          />
-          {{ item.label }}
-          <span v-if="item.changed" class="zf-admin-setting-nav__dot" aria-hidden="true"></span>
-          <span v-if="item.changed" class="sr-only">有修改</span>
-        </span>
-        <span v-if="variant === 'side' && item.summary" class="zf-admin-setting-nav__summary">
-          {{ item.summary }}
-        </span>
-      </button>
-      <div v-if="variant === 'side' && $slots.footer" class="zf-admin-setting-nav__footer">
-        <slot name="footer"></slot>
-      </div>
-    </HorizontalScrollArea>
+    </div>
+    <div class="hidden md:block">
+      <HorizontalScrollArea
+        ref="navRef"
+        :content-class="
+          variant === 'side'
+            ? 'gap-2 px-1 py-3 lg:w-full lg:flex-col lg:gap-1 lg:p-0'
+            : 'gap-2 px-1 py-3'
+        "
+        :class="{ 'lg:overflow-visible': variant === 'side' }"
+      >
+        <button
+          v-for="item in items"
+          :key="item.id"
+          type="button"
+          class="zf-admin-setting-nav__item"
+          :class="[
+            item.hue ? ADMIN_HUE_CLASS[item.hue] : '',
+            {
+              'zf-admin-setting-nav__item--active': item.id === activeId && !item.hue,
+              'zf-admin-setting-nav__item--hue-active zf-hue-soft':
+                item.id === activeId && item.hue,
+            },
+          ]"
+          :aria-current="item.id === activeId ? 'location' : undefined"
+          @click="scrollTo(item.id)"
+        >
+          <span class="zf-admin-setting-nav__label">
+            <component
+              :is="item.icon"
+              class="h-4 w-4 shrink-0"
+              :class="{ 'zf-hue-glyph': item.hue }"
+              aria-hidden="true"
+            />
+            {{ item.label }}
+            <span v-if="item.changed" class="zf-admin-setting-nav__dot" aria-hidden="true"></span>
+            <span v-if="item.changed" class="sr-only">有修改</span>
+          </span>
+          <span v-if="variant === 'side' && item.summary" class="zf-admin-setting-nav__summary">
+            {{ item.summary }}
+          </span>
+        </button>
+        <div v-if="variant === 'side' && $slots.footer" class="zf-admin-setting-nav__footer">
+          <slot name="footer"></slot>
+        </div>
+      </HorizontalScrollArea>
+    </div>
   </nav>
 </template>
 
@@ -74,6 +96,7 @@ const props = withDefaults(
 const scrollContainer = inject<Ref<HTMLElement | null>>('adminScrollContainerRef', ref(null))
 const reducedMotion = usePreferredReducedMotion()
 const activeId = ref(props.items[0]?.id ?? '')
+const current = computed(() => props.items.find((item) => item.id === activeId.value))
 const navRef = ref<InstanceType<typeof HorizontalScrollArea> | null>(null)
 
 watch(
@@ -113,7 +136,11 @@ const updateActive = () => {
     container && container.scrollHeight > container.clientHeight
       ? container
       : document.scrollingElement
-  if (scroller && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
+  if (
+    scroller &&
+    scroller.scrollHeight > scroller.clientHeight &&
+    scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4
+  ) {
     current = props.items[props.items.length - 1]?.id ?? current
   }
   activeId.value = current
@@ -148,7 +175,7 @@ useEventListener(window, 'scrollend', releaseLock)
 }
 
 .zf-admin-setting-nav__item {
-  @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-light px-3 py-1.5 text-sm text-regular transition-colors hover:border-border hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp;
+  @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-zf-md border border-transparent px-3 py-1.5 text-sm text-regular transition-colors hover:border-border hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp;
 }
 
 .zf-admin-setting-nav__label {

@@ -30,10 +30,12 @@ const props = withDefaults(
   defineProps<{
     text: string
     label: string
+    signal?: AbortSignal
     bordered?: boolean
     size?: 'sm' | 'md'
   }>(),
   {
+    signal: undefined,
     bordered: false,
     size: 'sm',
   }
@@ -43,7 +45,7 @@ const copied = ref(false)
 let resetTimer: ReturnType<typeof setTimeout> | undefined
 
 const copy = async () => {
-  if (!(await copyToClipboard(props.text, false))) return
+  if (!(await copyToClipboard(props.text, false, props.signal))) return
   copied.value = true
   clearTimeout(resetTimer)
   resetTimer = setTimeout(() => {
@@ -52,6 +54,8 @@ const copy = async () => {
 }
 
 onBeforeUnmount(() => clearTimeout(resetTimer))
+
+defineExpose({ copy })
 </script>
 
 <style scoped>

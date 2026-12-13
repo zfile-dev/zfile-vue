@@ -2,7 +2,11 @@
   <span v-if="!value" class="zf-admin-status zf-admin-status--neutral">{{ permanentText }}</span>
   <span v-else class="zf-admin-cell-stack" :title="value">
     <span class="zf-admin-status" :class="`zf-admin-status--${state.tone}`">{{ state.text }}</span>
-    <span class="zf-admin-cell-sub tabular-nums">{{ value }}</span>
+    <time
+      :datetime="value.replace(' ', 'T')"
+      class="whitespace-nowrap text-xs tabular-nums leading-4 text-secondary"
+      >{{ value }}</time
+    >
   </span>
 </template>
 
@@ -29,8 +33,11 @@ const state = computed(() => {
   const expired = props.expired ?? isDateTimeBeforeCurrentMinute(value)
   if (expired) return { tone: 'danger', text: '已过期' }
   const until = formatTimeUntil(value)
+  if (!until) return { tone: 'warning', text: '即将到期' }
   const remaining = new Date(value.replace(' ', 'T')).getTime() - Date.now()
-  const soon = remaining < props.soonHours * 3600 * 1000
-  return { tone: soon ? 'warning' : 'success', text: until ? `${until}过期` : value }
+  return {
+    tone: remaining < props.soonHours * 3600 * 1000 ? 'warning' : 'success',
+    text: `${until}过期`,
+  }
 })
 </script>

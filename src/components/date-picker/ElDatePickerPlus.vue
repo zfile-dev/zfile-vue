@@ -1,6 +1,6 @@
 <template>
   <el-date-picker
-    v-if="isNotMobile"
+    v-if="!preferPickerSheet && !drawerVisible"
     v-bind="$attrs"
     v-model="dataRange"
     type="daterange"
@@ -20,7 +20,7 @@
       <button
         type="button"
         class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
-        @click="openDrawer"
+        @click="drawerVisible = true"
       >
         <IconCalendar class="size-4 flex-none text-secondary" aria-hidden="true" />
         <span v-if="hasValue" class="min-w-0 flex-1 truncate text-regular">
@@ -35,43 +35,28 @@
         type="button"
         class="inline-flex size-5 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-secondary transition-colors hover:text-regular focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
         aria-label="清除日期范围"
-        @click="clearValue"
+        @click="updateRange([])"
       >
         <IconCloseCircle class="size-4" aria-hidden="true" />
       </button>
     </div>
 
-    <ZDrawer
+    <DateRangeSheet
       v-model="drawerVisible"
-      title="选择时间范围"
-      variant="sheet"
-      close-on-click-modal
-      append-to-body
-      class="zf-date-range__drawer"
-    >
-      <el-date-picker-panel
-        v-model="temp"
-        type="daterange"
-        :value-format="valueFormat"
-        :default-time="defaultTime"
-        :shortcuts="shortcutList"
-        :show-footer="false"
-        class="zf-date-range__panel"
-      />
-      <template #footer>
-        <div class="flex gap-3">
-          <el-button class="flex-1" @click="clearTemp">清除</el-button>
-          <el-button type="primary" class="!ml-0 flex-1" @click="confirm">确定</el-button>
-        </div>
-      </template>
-    </ZDrawer>
+      :range="modelValue"
+      :value-format="valueFormat"
+      :default-time="defaultTime"
+      :shortcuts="shortcutList"
+      @confirm="updateRange"
+    />
   </template>
 </template>
 
 <script setup lang="ts">
 import type { PropType } from 'vue'
-import ZDrawer from '~/components/common/dialog/ZDrawer.vue'
-import { defaultTime as defaultTimeFromUtils, isNotMobile } from '~/utils'
+import DateRangeSheet from './DateRangeSheet.vue'
+import { defaultTime as defaultTimeFromUtils } from '~/utils'
+import { preferPickerSheet } from '~/utils/models/window'
 import IconCalendar from '~icons/mdi/calendar-blank-outline'
 import IconCloseCircle from '~icons/mdi/close-circle'
 
@@ -129,32 +114,15 @@ const isClearable = computed(() => attrs.clearable !== false)
 const triggerClass = computed(() => attrs.class as string | undefined)
 
 const drawerVisible = ref(false)
-const temp = ref<string[] | undefined>()
 
 const hasValue = computed(() => Boolean(props.modelValue?.[0] && props.modelValue?.[1]))
 const toDisplay = (value: unknown) => (typeof value === 'string' ? value.slice(0, 10) : '')
 const displayStart = computed(() => toDisplay(props.modelValue?.[0]))
 const displayEnd = computed(() => toDisplay(props.modelValue?.[1]))
 
-const openDrawer = () => {
-  temp.value = hasValue.value ? [...props.modelValue] : undefined
-  drawerVisible.value = true
-}
-
-const clearTemp = () => {
-  temp.value = undefined
-}
-
-const confirm = () => {
-  const value = Array.isArray(temp.value) ? [...temp.value] : []
-  emit('update:modelValue', value)
-  emit('change', value)
-  drawerVisible.value = false
-}
-
-const clearValue = () => {
-  emit('update:modelValue', [])
-  emit('change', [])
+const updateRange = (range: string[]) => {
+  emit('update:modelValue', range)
+  emit('change', range)
 }
 </script>
 
@@ -174,57 +142,6 @@ const clearValue = () => {
 
   :deep(.el-input__suffix-inner) {
     @apply w-3;
-  }
-}
-</style>
-
-<style lang="scss">
-.zf-date-range__panel {
-  width: 100%;
-  min-width: 0;
-
-  &.el-picker-panel,
-  &.el-date-range-picker {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .el-picker-panel__body-wrapper,
-  .el-picker-panel__body {
-    width: 100%;
-    min-width: 0;
-    margin-left: 0;
-  }
-
-  .el-picker-panel__sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    border-right: none;
-    border-bottom: 1px solid var(--el-border-color-light);
-    padding: 0 0 12px;
-    margin-bottom: 12px;
-  }
-
-  .el-picker-panel__shortcut {
-    width: auto;
-    padding: 4px 12px;
-    line-height: 1.6;
-    border-radius: 9999px;
-    background: var(--el-fill-color-light);
-  }
-
-  .el-date-range-picker__content {
-    display: block;
-    width: 100%;
-    padding: 8px 0;
-  }
-
-  .el-date-range-picker__content.is-left {
-    border-right: none;
   }
 }
 </style>

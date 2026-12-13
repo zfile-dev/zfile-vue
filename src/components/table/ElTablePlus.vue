@@ -1,8 +1,8 @@
 <template>
   <ElTable
-    v-if="isNotMobile"
+    v-if="showTable"
     ref="elTableRef"
-    v-bind="props"
+    v-bind="tableProps"
     @sort-change="handleSortChange"
     @selection-change="selectionChange"
   >
@@ -13,14 +13,35 @@
   </ElTable>
   <div v-else class="h-full w-full overflow-auto">
     <slot v-if="!props.data?.length" name="empty"></slot>
+    <div
+      v-else-if="isNeedSelection"
+      class="flex items-center justify-between gap-2 border-b border-border-light bg-zf-tile px-4 py-1"
+    >
+      <ElCheckbox
+        label="本页全选"
+        :model-value="selected.size === data.length"
+        :indeterminate="selected.size > 0 && selected.size < data.length"
+        @change="selectPage"
+      />
+      <span v-if="selected.size" class="text-xs text-secondary">已选 {{ selected.size }} 项</span>
+    </div>
+    <slot v-if="props.data.length" name="card-header" />
     <template v-for="(item, i) in props.data" :key="item.id">
       <section class="zf-table-plus__record border-b border-border-light p-4 last:border-b-0">
-        <ElForm label-position="left" label-width="88px">
+        <slot
+          v-if="$slots.record"
+          name="record"
+          :row="item"
+          :index="i"
+          :selected="selected.has(item)"
+          :toggle="() => toggle(item)"
+        />
+        <ElForm v-else label-position="left" label-width="88px">
           <ElCheckbox
             v-if="isNeedSelection"
-            v-model="item['_checked']"
+            :model-value="selected.has(item)"
             label="选中"
-            @change="handleSelectionChange"
+            @change="toggle(item)"
           />
           <template v-for="citem in $slots['default']?.()" :key="citem">
             <template v-if="citem.props">
@@ -52,7 +73,7 @@
 
 <script setup lang="ts">
 import type { VNode } from 'vue'
-import { isNotMobile } from '~/utils'
+import { useTableLayout } from '~/composables/useTableLayout'
 import {
   ElTable,
   ElForm,
@@ -68,7 +89,6 @@ defineOptions({
 
 type TableRow = Record<string, unknown> & {
   id?: string | number
-  _checked?: boolean
 }
 
 type ColumnVNodeLike = {
@@ -89,7 +109,8 @@ const toColumnVNodeLike = (columnVNode: unknown): ColumnVNodeLike => {
   return columnVNode as ColumnVNodeLike
 }
 
-const props = withDefaults(defineProps<TableProps<TableRow>>(), {
+const props = withDefaults(defineProps<TableProps<TableRow> & { cardBelow?: number }>(), {
+  cardBelow: 0,
   data: () => [],
   fit: true,
   showHeader: true,
@@ -109,6 +130,11 @@ const props = withDefaults(defineProps<TableProps<TableRow>>(), {
   allowDragLastColumn: true,
 })
 
+const { showTable } = useTableLayout(() => props.cardBelow)
+const tableProps = computed(() => {
+  const { cardBelow: _cardBelow, ...rest } = props
+  return rest
+})
 const slots = useSlots()
 const emit = defineEmits(['selection-change', 'sort-change'])
 
@@ -142,30 +168,37 @@ const isNeedSelection = computed(() => {
   return slots['default']().some((item) => toColumnVNodeLike(item).props?.type === 'selection')
 })
 
-const handleSelectionChange = () => {
-  const selection = props.data.filter((item) => item['_checked'])
-  selectionChange(selection)
+const selected = shallowRef(new Set<TableRow>())
+const selectPage = (checked: string | number | boolean) => {
+  selected.value = new Set(checked ? props.data : [])
+  selectionChange([...selected.value])
+}
+const toggle = (item: TableRow) => {
+  const next = new Set(selected.value)
+  if (next.has(item)) next.delete(item)
+  else next.add(item)
+  selected.value = next
+  selectionChange(props.data.filter((row) => next.has(row)))
 }
 
 const elTableRef = ref<TableInstance | null>(null)
-const getSelectionRows = (): TableRow[] => {
-  if (isNotMobile.value) {
-    return (elTableRef.value?.getSelectionRows() || []) as TableRow[]
-  }
-  return props.data.filter((item) => item._checked)
-}
+const getSelectionRows = (): TableRow[] =>
+  showTable.value
+    ? (elTableRef.value?.getSelectionRows() ?? [])
+    : props.data.filter((row) => selected.value.has(row))
 
 const clearSelection = () => {
-  props.data.forEach((item) => {
-    item._checked = false
-  })
-  if (isNotMobile.value) {
-    elTableRef.value?.clearSelection()
-  } else {
-    selectionChange([])
-  }
+  selected.value = new Set()
+  if (showTable.value) elTableRef.value?.clearSelection()
+  else selectionChange([])
 }
 
+watch([showTable, () => props.data], ([table], [previous]) => {
+  if (table !== previous || selected.value.size) {
+    selected.value = new Set()
+    selectionChange([])
+  }
+})
 defineExpose({
   getSelectionRows,
   clearSelection,

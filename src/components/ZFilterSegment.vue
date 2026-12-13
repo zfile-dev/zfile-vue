@@ -1,10 +1,12 @@
 <template>
   <el-segmented
+    ref="segment"
     v-model="model"
     :options="options"
     :aria-label="ariaLabel"
     :disabled="disabled"
     :class="[
+      { 'zf-scroll-fade--left': !arrivedState.left, 'zf-scroll-fade--right': !arrivedState.right },
       'zf-filter-segment',
       `zf-filter-segment--${activeVariant}`,
       {
@@ -18,6 +20,7 @@
       <span
         class="zf-filter-segment__item"
         :class="{ 'zf-filter-segment__item--with-icon': item.icon }"
+        :data-segment-value="item.value"
         :data-admin-search-target="item.searchTarget"
       >
         <component :is="item.icon" v-if="item.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -34,6 +37,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
+import { useResizeObserver, useScroll } from '@vueuse/core'
 
 type SegmentValue = string | number
 
@@ -79,6 +83,24 @@ const model = computed({
     emit('change', value)
   },
 })
+
+const segment = ref<{ $el: HTMLElement }>()
+const viewport = computed(() => segment.value?.$el)
+const { arrivedState, measure } = useScroll(viewport)
+const revealSelection = () => {
+  const el = viewport.value
+  if (!el) return
+  measure()
+  const selected = el.querySelector<HTMLElement>('.el-segmented__item.is-selected')
+  if (!selected || el.scrollWidth <= el.clientWidth) return
+  const { left, right } = selected.getBoundingClientRect()
+  const bounds = el.getBoundingClientRect()
+  if (left < bounds.left + 12) el.scrollLeft += left - bounds.left - 12
+  else if (right > bounds.right - 12) el.scrollLeft += right - bounds.right + 12
+  measure()
+}
+useResizeObserver(viewport, revealSelection)
+watch(() => [props.modelValue, props.options], revealSelection, { flush: 'post' })
 
 const activeVariant = computed(() => {
   const current = props.options.find((option) => option.value === props.modelValue)
@@ -284,6 +306,7 @@ const activeVariant = computed(() => {
 
     :deep(.el-segmented__item) {
       @apply flex-1;
+      min-width: max-content;
     }
   }
 }

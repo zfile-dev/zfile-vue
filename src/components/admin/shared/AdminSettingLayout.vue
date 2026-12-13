@@ -56,26 +56,6 @@
         </div>
       </Transition>
 
-      <Transition name="zf-admin-save-dock">
-        <div
-          v-if="showSaveDock"
-          class="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center"
-        >
-          <AdminSaveBar
-            class="pointer-events-auto max-w-2xl !shadow-lg"
-            :dirty="saveDirty"
-            :saving="saveLoading"
-            :save-disabled="saveDisabled"
-            :save-button-text="saveButtonText"
-            :show-reset="showResetButton"
-            :error-count="saveErrorCount"
-            :locate-error="locateError"
-            @reset="$emit('reset')"
-            @save="$emit('save')"
-          />
-        </div>
-      </Transition>
-
       <Transition name="zf-admin-float-btn">
         <div
           v-if="showFloatButton && !showSaveDock"
@@ -95,6 +75,28 @@
               保存
             </el-button>
           </slot>
+        </div>
+      </Transition>
+    </Teleport>
+    <Teleport v-if="isMounted" to="#admin-save-layer">
+      <Transition name="zf-admin-save-dock">
+        <div
+          v-if="showSaveDock"
+          class="pb-safe-3 flex justify-center border-t border-zf-edge bg-surface px-3 pt-1"
+        >
+          <AdminSaveBar
+            class="max-w-2xl"
+            docked
+            :dirty="saveDirty"
+            :saving="saveLoading"
+            :save-disabled="saveDisabled"
+            :save-button-text="saveButtonText"
+            :show-reset="showResetButton"
+            :error-count="saveErrorCount"
+            :locate-error="locateError"
+            @reset="$emit('reset')"
+            @save="$emit('save')"
+          />
         </div>
       </Transition>
     </Teleport>
@@ -215,9 +217,9 @@ const observeFooter = async () => {
 
   observer = new IntersectionObserver(
     (entries) => {
-      isFooterVisible.value = entries[0].isIntersecting
+      isFooterVisible.value = entries[0].intersectionRatio >= 0.95
     },
-    { threshold: 0 }
+    { threshold: 0.95 }
   )
   observer.observe(footerRef.value)
 }

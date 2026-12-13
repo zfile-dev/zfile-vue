@@ -61,11 +61,15 @@
       </div>
     </div>
     <div class="zf-header__context">
-      <div class="zf-header__breadcrumb">
+      <div
+        class="zf-header__breadcrumb"
+        :class="{ 'zf-header__breadcrumb--nested': !isSharePage && breadcrumbData.length > 1 }"
+      >
         <Breadcrumb
           class="min-w-0 flex-1"
           :items="breadcrumbData"
           :size="breadcrumbSize"
+          :spacing="isMobile && !isSharePage ? 4 : undefined"
           :leading-icon="!isSharePage"
           :load-siblings="isSharePage ? undefined : loadBreadcrumbSiblings"
           :status-active="showSearchResult && !isMobile"
@@ -229,6 +233,17 @@ const currentStorageName = computed(
   @apply min-w-10 shrink-0;
   width: 56%;
 }
+@media (max-width: 767px) {
+  .zf-header__breadcrumb--nested :deep(.zf-bc__row > .zf-bc__cell:first-child .zf-bc__seg-text) {
+    @apply sr-only;
+  }
+  .zf-header__breadcrumb--nested :deep(.zf-bc) {
+    --bc-pad-x: 3px;
+  }
+  .zf-header__breadcrumb--nested ~ .zf-header__actions {
+    max-width: calc(100% - 12.5rem);
+  }
+}
 @media (min-width: 768px) {
   .zf-header__global {
     height: 44px;
@@ -271,6 +286,9 @@ const currentStorageName = computed(
   }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
+  .zf-header__global {
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 1fr) auto;
+  }
   .zf-header--single {
     @apply gap-2 px-4;
     grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(40px, 20vw) 32px auto;

@@ -26,7 +26,7 @@
   &.el-checkbox {
     --el-checkbox-checked-bg-color: var(--zfile-primary);
     --el-checkbox-checked-input-border-color: var(--zfile-primary);
-    --el-checkbox-checked-text-color: var(--zfile-primary);
+    --el-checkbox-checked-text-color: rgb(var(--zf-text-zp-rgb));
   }
 
   .el-checkbox__inner {
@@ -39,4 +39,13 @@
     color: var(--el-text-color-secondary);
     font-weight: 400;
   }
+}
+
+.el-checkbox {
+  --el-checkbox-checked-text-color: rgb(var(--zf-text-zp-rgb));
+  --el-checkbox-input-border: 1px solid var(--zf-control-edge);
+}
+
+.el-form-item__error {
+  color: rgb(var(--zf-text-danger-rgb));
 }

@@ -44,7 +44,7 @@ const toneClass = computed(() => `zf-icon-tile--${props.tone}`)
 }
 
 .zf-dialog-header__title {
-  @apply truncate text-lg font-semibold leading-6 text-primary;
+  @apply line-clamp-2 break-words text-lg font-semibold leading-6 text-primary;
 }
 
 .zf-dialog-header__subtitle {

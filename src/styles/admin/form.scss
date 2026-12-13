@@ -139,3 +139,15 @@ $admin-form-item__content-max-width: 768px;
 .zf-admin-setting-pad {
   @apply px-5 py-2.5 max-sm:px-4;
 }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .admin-main-content .el-form {
+    .el-input:not(.el-input--small) .el-input__wrapper,
+    .el-select__wrapper:not(.el-select__wrapper--small) {
+      min-height: 38px;
+    }
+    .el-input-group__append .el-button {
+      min-height: 38px;
+    }
+  }
+}

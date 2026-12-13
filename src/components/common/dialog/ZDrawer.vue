@@ -63,7 +63,7 @@ import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClos
 import { useDialogFormGuard } from '~/components/common/dialog/useDialogFormGuard'
 import { useDialogScrollDivider } from '~/components/common/dialog/useDialogScrollDivider'
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
-import { isMobile } from '~/utils/models/window'
+import { isMobile, touchNavigation } from '~/utils/models/window'
 import ChevronLeftIcon from '~icons/heroicons/chevron-left'
 import XMarkIcon from '~icons/heroicons/x-mark'
 
@@ -166,7 +166,7 @@ const requestClose = () => drawerRef.value?.handleClose()
 
 useDialogBackClose({
   visible: () => visible.value,
-  enabled: () => props.closeOnBack && isMobile.value,
+  enabled: () => props.closeOnBack && (isMobile.value || (isSheet.value && touchNavigation.value)),
   close: requestClose,
 })
 

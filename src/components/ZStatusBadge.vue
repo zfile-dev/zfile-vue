@@ -100,19 +100,19 @@ withDefaults(
   --zb-dot: var(--el-text-color-placeholder);
 }
 
-:global(html.dark) .zf-status-badge--success {
+:global(html.dark .zf-status-badge--success) {
   --zb-ring: rgb(var(--zf-text-success-rgb) / 0.28);
 }
 
-:global(html.dark) .zf-status-badge--warning {
+:global(html.dark .zf-status-badge--warning) {
   --zb-ring: rgb(var(--zf-text-warning-rgb) / 0.28);
 }
 
-:global(html.dark) .zf-status-badge--danger {
+:global(html.dark .zf-status-badge--danger) {
   --zb-ring: rgb(var(--zf-text-danger-rgb) / 0.28);
 }
 
-:global(html.dark) .zf-status-badge--primary {
+:global(html.dark .zf-status-badge--primary) {
   --zb-ring: rgb(var(--zf-text-zp-rgb) / 0.28);
 }
 </style>

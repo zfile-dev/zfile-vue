@@ -23,7 +23,12 @@ export const splitByKeyword = (text: string, keyword: string) => {
 
 export const isSharePoint = (type: string) => type.indexOf('sharepoint') !== -1
 
-export const copyToClipboard = async (text: string, successMsg: string | false = '已复制') => {
+export const copyToClipboard = async (
+  text: string,
+  successMsg: string | false = '已复制',
+  signal?: AbortSignal
+) => {
+  if (signal?.aborted) return false
   const toast = useToast()
   let clipboardError: unknown
 
@@ -36,6 +41,8 @@ export const copyToClipboard = async (text: string, successMsg: string | false =
       clipboardError = error
     }
   }
+
+  if (signal?.aborted) return false
 
   if (typeof document !== 'undefined') {
     const activeElement = document.activeElement
@@ -69,7 +76,7 @@ export const copyToClipboard = async (text: string, successMsg: string | false =
     '[copyToClipboard] 自动复制失败',
     clipboardError ?? new Error('浏览器未提供可用的剪贴板写入能力')
   )
-  openManualCopyDialog(text)
+  openManualCopyDialog(text, signal)
   return false
 }
 

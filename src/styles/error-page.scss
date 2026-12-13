@@ -1,23 +1,18 @@
 .zf-error__body {
-  @apply flex h-screen flex-wrap items-center justify-around text-center;
+  @apply flex min-h-screen flex-col items-center justify-center gap-6 px-6 py-10 text-center;
 }
-
 .zf-error__code {
-  @apply mb-5 text-7xl;
+  @apply text-3xl font-semibold tracking-tight text-zp;
 }
-
 .zf-error__content {
-  @apply h-10 text-2xl;
+  @apply mt-2 break-words text-xl font-semibold text-primary sm:text-2xl;
 }
-
 .zf-error__cover {
-  @apply mx-24 h-auto max-h-full w-[600px] max-w-full;
+  @apply order-first h-auto max-h-64 w-full max-w-sm object-contain;
 }
-
 .zf-error__desc {
-  @apply w-72 flex-1 font-bold;
+  @apply w-full max-w-md;
 }
-
 .zf-error__btn {
-  @apply mt-8;
+  @apply mt-6;
 }

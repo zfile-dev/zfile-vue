@@ -54,7 +54,7 @@
   "admin": {
     "form": {
       "mobile": {
-        "size": "small",
+        "size": "default",
         "labelWidth": "120px",
         "labelPosition": "top"
       },

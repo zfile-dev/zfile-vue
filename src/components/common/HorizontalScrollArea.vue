@@ -24,29 +24,3 @@ useResizeObserver([viewport, content], measure)
 
 defineExpose({ viewport })
 </script>
-
-<style scoped>
-.zf-scroll-fade--left {
-  --zf-scroll-fade-left: var(--zf-scroll-fade-size, 1.25rem);
-}
-
-.zf-scroll-fade--right {
-  --zf-scroll-fade-right: var(--zf-scroll-fade-size, 1.25rem);
-}
-
-.zf-scroll-fade--left,
-.zf-scroll-fade--right {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--zf-scroll-fade-left, 0px),
-    black calc(100% - var(--zf-scroll-fade-right, 0px)),
-    transparent
-  );
-}
-
-.zf-scroll-fade--left:focus-within,
-.zf-scroll-fade--right:focus-within {
-  --zf-scroll-fade-size: 0.25rem;
-}
-</style>

@@ -1,6 +1,6 @@
 <template>
-  <ElTableColumn v-if="isNotMobile && props.type === 'selection'" v-bind="columnProps" />
-  <ElTableColumn v-else-if="isNotMobile" v-bind="columnProps">
+  <ElTableColumn v-if="!props.scope.row && props.type === 'selection'" v-bind="columnProps" />
+  <ElTableColumn v-else-if="!props.scope.row" v-bind="columnProps">
     <template #default="slotScope">
       <slot :row="slotScope.row" :index="slotScope.$index" :column="slotScope.column">
         <div>
@@ -24,7 +24,6 @@
 </template>
 
 <script setup lang="ts">
-import { isNotMobile } from '~/utils'
 import { ElTableColumn } from 'element-plus'
 
 defineOptions({

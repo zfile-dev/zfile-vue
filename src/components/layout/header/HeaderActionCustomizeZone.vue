@@ -250,7 +250,7 @@ const markItem = (index: number, event: DragEvent) => {
   @apply hidden shrink-0 items-center gap-1 whitespace-nowrap text-xs text-placeholder md:flex;
 }
 .zf-header-customize-zone__lane {
-  @apply flex min-w-0 flex-1 flex-wrap items-center rounded-zf-md border border-border-light bg-zf-tile p-2 transition-colors;
+  @apply flex min-w-0 flex-1 flex-wrap items-center rounded-zf-md border border-border-light p-2 transition-colors;
   min-height: 80px;
 }
 .zf-header-customize-zone__lane--primary {
@@ -266,7 +266,7 @@ const markItem = (index: number, event: DragEvent) => {
   @apply cursor-not-allowed opacity-50;
 }
 .zf-header-customize-zone__item {
-  @apply flex min-w-16 cursor-grab select-none flex-col items-center justify-center gap-1.5 rounded-zf-sm border border-transparent bg-transparent text-secondary outline-none hover:bg-surface hover:text-primary focus-visible:border-zp focus-visible:bg-zp/10;
+  @apply flex min-w-16 cursor-grab select-none flex-col items-center justify-center gap-1.5 rounded-zf-sm border border-transparent bg-transparent text-secondary outline-none hover:bg-zf-hover hover:text-primary focus-visible:border-zp focus-visible:bg-zp/10;
   min-height: 64px;
   padding: 6px 4px;
   font-size: 12px;
@@ -278,7 +278,7 @@ const markItem = (index: number, event: DragEvent) => {
   @apply pointer-events-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap;
 }
 .zf-header-customize-zone__command--button {
-  @apply h-8 rounded-zf-md border border-border bg-surface px-2 text-primary;
+  @apply h-8 rounded-zf-md px-2 text-primary;
   font-size: 13px;
 }
 .zf-header-customize-zone__item-icon {

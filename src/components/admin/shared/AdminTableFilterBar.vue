@@ -15,46 +15,48 @@
         <span class="zf-admin-filter-bar__divider" aria-hidden="true"></span>
       </template>
 
-      <el-input
-        v-if="keywordProp"
-        v-model="keyword"
-        class="zf-admin-filter-bar__search"
-        clearable
-        :placeholder="keywordPlaceholder"
-        :aria-label="keywordPlaceholder"
-        @keyup.enter="applyKeyword"
-        @clear="applyKeyword"
-      >
-        <template #prefix>
-          <MagnifyingGlassIcon class="h-4 w-4" aria-hidden="true" />
-        </template>
-        <template v-if="keywordPending" #suffix>
-          <button
-            type="button"
-            class="zf-admin-filter-bar__submit"
-            title="按回车搜索"
-            aria-label="搜索"
-            @click="applyKeyword"
-          >
-            <EnterIcon class="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </template>
-      </el-input>
+      <div v-if="keywordProp || fields.length" class="zf-admin-filter-bar__query">
+        <el-input
+          v-if="keywordProp"
+          v-model="keyword"
+          class="zf-admin-filter-bar__search"
+          clearable
+          :placeholder="keywordPlaceholder"
+          :aria-label="keywordPlaceholder"
+          @keyup.enter="applyKeyword"
+          @clear="applyKeyword"
+        >
+          <template #prefix>
+            <MagnifyingGlassIcon class="h-4 w-4" aria-hidden="true" />
+          </template>
+          <template v-if="keywordPending" #suffix>
+            <button
+              type="button"
+              class="zf-admin-filter-bar__submit"
+              title="按回车搜索"
+              aria-label="搜索"
+              @click="applyKeyword"
+            >
+              <EnterIcon class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </template>
+        </el-input>
 
-      <el-button
-        v-if="fields.length"
-        ref="triggerRef"
-        :class="{ 'is-active': panelVisible || activeFieldCount > 0 }"
-        class="zf-admin-filter-bar__trigger"
-        :aria-expanded="panelVisible"
-        @click="togglePanel"
-      >
-        <FunnelIcon class="h-4 w-4" aria-hidden="true" />
-        <span>筛选</span>
-        <span v-if="activeFieldCount" class="zf-admin-filter-bar__count">{{
-          activeFieldCount
-        }}</span>
-      </el-button>
+        <el-button
+          v-if="fields.length"
+          ref="triggerRef"
+          :class="{ 'is-active': panelVisible || activeFieldCount > 0 }"
+          class="zf-admin-filter-bar__trigger"
+          :aria-expanded="panelVisible"
+          @click="togglePanel"
+        >
+          <FunnelIcon class="h-4 w-4" aria-hidden="true" />
+          <span class="zf-admin-filter-bar__label">筛选</span>
+          <span v-if="activeFieldCount" class="zf-admin-filter-bar__count">{{
+            activeFieldCount
+          }}</span>
+        </el-button>
+      </div>
 
       <span
         v-for="chip in chips"
@@ -62,7 +64,7 @@
         class="zf-admin-filter-bar__chip"
         :title="`${chip.label}：${chip.text}`"
       >
-        <button type="button" class="zf-admin-filter-bar__chip-body" @click="openPanel">
+        <button type="button" class="zf-admin-filter-bar__chip-body" @click="openFilter(chip.prop)">
           <span class="zf-admin-filter-bar__chip-label">{{ chip.label }}：</span>
           <slot :name="`chip-${chip.prop}`" :text="chip.text" :value="chip.value">
             <span class="truncate">{{ chip.text }}</span>
@@ -82,23 +84,36 @@
         重置
       </el-button>
 
-      <span class="zf-admin-filter-bar__spacer"></span>
+      <span class="zf-admin-filter-bar__spacer zf-admin-filter-bar__spacer--query"></span>
 
-      <ZFilterSegment
-        v-if="dateProp && dateSegment"
-        :model-value="dateRangeKey"
-        :options="dateRangeOptions"
-        :responsive="false"
-        aria-label="时间范围"
-        @update:model-value="onDateRangeChange"
-      />
+      <div v-if="dateProp && dateSegment" class="zf-admin-filter-bar__dates">
+        <ZFilterSegment
+          :model-value="dateSheetVisible ? 'custom' : dateRangeKey"
+          :options="dateRangeOptions"
+          :responsive="false"
+          block
+          aria-label="时间范围"
+          @click="onDateRangeClick"
+          @update:model-value="onDateRangeChange"
+        />
+      </div>
       <div v-if="$slots.tools" class="zf-admin-filter-bar__tools zf-btn-row">
         <slot name="tools"></slot>
       </div>
     </div>
 
+    <DateRangeSheet
+      v-if="dateProp && dateSegment && (preferPickerSheet || dateSheetVisible)"
+      v-model="dateSheetVisible"
+      :range="dateRange"
+      :shortcuts="shortcuts"
+      :value-format="dateValueFormat"
+      :default-time="defaultTime"
+      @confirm="applyDateRange"
+    />
+
     <ZDrawer
-      v-if="isMobile"
+      v-if="preferPickerSheet"
       v-model="panelVisible"
       title="筛选条件"
       variant="sheet"
@@ -173,11 +188,13 @@
 </template>
 
 <script setup lang="ts" generic="T extends AdminTableFilterValues">
+import DateRangeSheet from '~/components/date-picker/DateRangeSheet.vue'
+import { dateValueFormat, defaultTime, shortcuts } from '~/utils'
 import ZFilterSegment from '~/components/ZFilterSegment.vue'
 import type { ButtonInstance } from 'element-plus'
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
 import ZDrawer from '~/components/common/dialog/ZDrawer.vue'
-import { isMobile } from '~/utils/models/window'
+import { preferPickerSheet } from '~/utils/models/window'
 import type { ZFilterSegmentOption } from '~/components/ZFilterSegment.vue'
 import {
   buildDateRange,
@@ -282,17 +299,40 @@ const dateRangeOptions: ZFilterSegmentOption[] = [
   { label: '自定义', value: 'custom' },
 ]
 
-const dateRangeKey = computed(() =>
-  props.dateProp ? detectDateRangeKey(valueOf(props.dateProp)) : 'all'
-)
+const dateSheetVisible = ref(false)
+const dateRange = computed(() => {
+  const range = valueOf(props.dateProp)
+  return Array.isArray(range) ? range : []
+})
+const dateRangeKey = computed(() => detectDateRangeKey(dateRange.value))
+
+const applyDateRange = (range: string[]) => {
+  submitFilters({ [props.dateProp]: range })
+}
+
+const openFilter = (prop: string) => {
+  if (preferPickerSheet.value && props.dateSegment && prop === props.dateProp) {
+    dateSheetVisible.value = true
+  } else {
+    openPanel()
+  }
+}
+
+// 已选中的单选项再次点击时不会触发 change，仍需允许修改自定义日期。
+const onDateRangeClick = (event: MouseEvent) => {
+  if (dateRangeKey.value !== 'custom' || !(event.target instanceof HTMLInputElement)) return
+  if (event.target.labels?.[0]?.querySelector('[data-segment-value="custom"]')) {
+    openFilter(props.dateProp)
+  }
+}
 
 const onDateRangeChange = (value: string | number) => {
   const key = value as AdminTableDateRangeKey
   if (key === 'custom') {
-    openPanel()
+    openFilter(props.dateProp)
     return
   }
-  submitFilters({ [props.dateProp]: buildDateRange(key) })
+  applyDateRange(buildDateRange(key))
 }
 
 const isDateChipHidden = (prop: string) =>
@@ -335,7 +375,7 @@ const fillDraft = () => {
 const openPanel = () => {
   fillDraft()
   panelVisible.value = true
-  if (!isMobile.value) nextTick(() => panelRef.value?.focus({ preventScroll: true }))
+  if (!preferPickerSheet.value) nextTick(() => panelRef.value?.focus({ preventScroll: true }))
 }
 
 const closePanel = () => {
@@ -381,7 +421,7 @@ const resetAll = () => {
 }
 
 const onDocumentPointerDown = (event: PointerEvent) => {
-  if (isMobile.value || !panelVisible.value) return
+  if (preferPickerSheet.value || !panelVisible.value) return
   const target = event.target as HTMLElement | null
   if (!target) return
   if (rootRef.value?.contains(target) || panelRef.value?.contains(target)) return
@@ -392,7 +432,8 @@ const onDocumentPointerDown = (event: PointerEvent) => {
 }
 
 const onEscape = (event: KeyboardEvent) => {
-  if (isMobile.value || !panelVisible.value || event.defaultPrevented || event.isComposing) return
+  if (preferPickerSheet.value || !panelVisible.value || event.defaultPrevented || event.isComposing)
+    return
   const target = event.target instanceof Element ? event.target : null
   if (target && panelRef.value?.contains(target) && target.closest('[aria-expanded="true"]')) return
   event.preventDefault()
@@ -401,7 +442,7 @@ const onEscape = (event: KeyboardEvent) => {
   triggerRef.value?.ref?.focus({ preventScroll: true })
 }
 
-useModalLayerRegistration(() => panelVisible.value && !isMobile.value, {
+useModalLayerRegistration(() => panelVisible.value && !preferPickerSheet.value, {
   source: 'table-filter',
   blocksFileInteraction: false,
   blocksUpload: false,
@@ -421,6 +462,7 @@ defineExpose({ openPanel, closePanel })
 <style scoped>
 .zf-admin-filter-bar {
   @apply relative mb-3;
+  container-type: inline-size;
 }
 
 .zf-admin-filter-bar__row {
@@ -432,11 +474,53 @@ defineExpose({ openPanel, closePanel })
 }
 
 .zf-admin-filter-bar__divider {
-  @apply mx-1 hidden h-5 w-px bg-border-light sm:block;
+  @apply mx-1 h-5 w-px bg-border-light;
+}
+
+.zf-admin-filter-bar__query {
+  @apply flex min-w-0 max-w-full items-center gap-2;
 }
 
 .zf-admin-filter-bar__search {
-  @apply w-full sm:w-64;
+  @apply w-64 min-w-0;
+}
+
+.zf-admin-filter-bar__dates {
+  @apply flex min-w-0 max-w-full max-md:w-full;
+}
+
+@container (max-width: 639px) {
+  .zf-admin-filter-bar__divider,
+  .zf-admin-filter-bar__spacer--query {
+    @apply hidden;
+  }
+
+  .zf-admin-filter-bar__query,
+  .zf-admin-filter-bar__dates {
+    @apply w-full;
+  }
+
+  .zf-admin-filter-bar__search {
+    @apply flex-1;
+  }
+
+  .zf-admin-filter-bar__tools {
+    @apply ml-auto;
+  }
+}
+
+@container (max-width: 319px) {
+  .zf-admin-filter-bar__row .zf-admin-filter-bar__dates :deep(.el-segmented__item) {
+    @apply px-1;
+  }
+
+  .zf-admin-filter-bar__label {
+    @apply sr-only;
+  }
+
+  .zf-admin-filter-bar__query .zf-admin-filter-bar__trigger {
+    @apply min-w-11 px-2;
+  }
 }
 
 .zf-admin-filter-bar__submit {
@@ -444,7 +528,7 @@ defineExpose({ openPanel, closePanel })
 }
 
 .zf-admin-filter-bar__trigger {
-  @apply ml-0;
+  @apply ml-0 shrink-0;
 
   &.is-active {
     @apply border-zp/40 bg-zp/5 text-zp;
@@ -460,7 +544,7 @@ defineExpose({ openPanel, closePanel })
 }
 
 .zf-admin-filter-bar__chip {
-  @apply inline-flex h-7 max-w-[280px] items-center rounded-full bg-zp/10 pl-2.5 pr-1 text-xs text-zp;
+  @apply inline-flex h-7 max-w-full items-center rounded-full bg-zp/10 pl-2.5 pr-1 text-xs text-zp sm:max-w-[280px];
 }
 
 .zf-admin-filter-bar__chip-body {
