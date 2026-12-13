@@ -81,9 +81,10 @@
       <AdminTableSkeleton
         v-if="!firstLoadCompleted && !loadError"
         :rows="embeddedInDialog ? 6 : 8"
-        :row-height="61"
-        :header-height="40"
         :columns="skeletonColumns"
+        :card-below="cardBelow"
+        :header-height="40"
+        :row-height="61"
       />
       <ElTablePlus
         v-if="firstLoadCompleted"
@@ -91,6 +92,7 @@
         v-loading="loading"
         :height="tableHeight"
         :max-height="tableMaxHeight"
+        :card-below="cardBelow"
         :data="list"
         :size="tableSize"
       >
@@ -103,7 +105,7 @@
             description="在文件列表中选中文件或文件夹，从菜单选择「创建分享」。"
           />
         </template>
-        <ElTableColumnPlus label="分享内容" min-width="300">
+        <ElTableColumnPlus label="分享内容" min-width="204">
           <template #default="{ row }">
             <AdminFileCell
               :path="getSharePath(row)"
@@ -190,19 +192,19 @@
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus label="存储源" min-width="130">
+        <ElTableColumnPlus label="存储源" min-width="96">
           <template #default="{ row }">
             <span class="block truncate">{{ row.storageName || row.storageKey || '-' }}</span>
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus label="有效期至" min-width="150">
+        <ElTableColumnPlus label="有效期至" width="160">
           <template #default="{ row }">
             <AdminExpiryCell :value="row.expireDate" :expired="row.expired ? true : undefined" />
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus label="访问" width="80" align="right">
+        <ElTableColumnPlus label="访问" width="64" align="right">
           <template #header>
             <el-tooltip content="统计数据可能有数秒延迟" placement="top">
               <span class="cursor-help">访问</span>
@@ -213,7 +215,7 @@
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus label="下载" width="80" align="right">
+        <ElTableColumnPlus label="下载" width="64" align="right">
           <template #header>
             <el-tooltip content="统计数据可能有数秒延迟" placement="top">
               <span class="cursor-help">下载</span>
@@ -224,7 +226,7 @@
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus label="分享权限" min-width="160">
+        <ElTableColumnPlus label="分享权限" min-width="100">
           <template #header>
             <el-tooltip
               content="未允许预览和下载时为仅浏览，访问者只能查看文件列表"
@@ -235,7 +237,10 @@
           </template>
           <template #default="{ row }">
             <span class="zf-admin-cell-stack">
-              <span class="zf-admin-cell-main zf-admin-cell-main--plain">
+              <span
+                class="zf-admin-cell-main zf-admin-cell-main--plain"
+                :title="formatSharePermission(row.permission)"
+              >
                 {{ formatSharePermission(row.permission) }}
               </span>
               <span v-if="row.ignoreFolderPassword" class="zf-admin-cell-sub">忽略文件夹密码</span>
@@ -249,7 +254,7 @@
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus v-if="canManage" width="64" align="right" fixed="right">
+        <ElTableColumnPlus v-if="canManage" width="52" align="right" fixed="right">
           <template #default="{ row }">
             <div class="zf-admin-row-actions zf-admin-row-actions--hover">
               <el-popconfirm
@@ -370,18 +375,19 @@ const hasFilters = computed(
   () => countActiveFilters(filters, [...filterFields.value, { prop: 'keyword', label: '' }]) > 0
 )
 
+const cardBelow = computed(() => (canManage.value ? 900 : 848))
 const skeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
-  { minWidth: 300, type: 'file' },
-  { minWidth: 130 },
-  { minWidth: 150, lines: 2 },
-  { width: 80, align: 'right' },
-  { width: 80, align: 'right' },
-  { minWidth: 160 },
+  { minWidth: 204, type: 'file' },
+  { minWidth: 96 },
+  { width: 160, lines: 2 },
+  { width: 64, align: 'right' },
+  { width: 64, align: 'right' },
+  { minWidth: 100 },
   { width: 160, lines: 2 },
   ...(canManage.value
     ? [
         {
-          width: 64,
+          width: 52,
           type: 'actions' as const,
           align: 'right' as const,
           label: false,

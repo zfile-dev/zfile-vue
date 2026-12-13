@@ -2,24 +2,7 @@
   <div class="zf-create-share-dialog__result-layout">
     <section class="zf-create-share-dialog__result-link-block">
       <div class="zf-link-share-result__label">分享链接</div>
-      <div class="zf-link-share-result__field">
-        <button
-          type="button"
-          class="min-w-0 flex-1 truncate text-left font-mono text-regular transition-colors hover:text-zp"
-          :title="result.shareUrl"
-          @click="emit('copyField', 'shareUrl')"
-        >
-          {{ result.shareUrl }}
-        </button>
-        <el-button
-          type="primary"
-          link
-          class="zf-link-share-result__copy-action"
-          @click="emit('copyField', 'shareUrl')"
-        >
-          复制链接
-        </el-button>
-      </div>
+      <LinkResultField label="分享链接" :value="result.shareUrl" />
     </section>
 
     <div class="zf-create-share-dialog__result-grid">
@@ -48,31 +31,14 @@
                 <i-heroicons-eye-slash v-if="showPassword" class="h-4 w-4" />
                 <i-heroicons-eye v-else class="h-4 w-4" />
               </button>
-              <el-button
-                type="primary"
-                link
-                class="zf-link-share-result__copy-action"
-                @click="emit('copyField', 'password')"
-              >
-                复制
-              </el-button>
+              <ZCopyButton :text="result.password" label="访问密码" size="md" />
             </span>
           </div>
         </div>
 
         <div class="zf-create-share-dialog__result-block">
           <div class="zf-link-share-result__label">分享码</div>
-          <div class="zf-link-share-result__field">
-            <span class="font-mono">{{ result.shareKey }}</span>
-            <el-button
-              type="primary"
-              link
-              class="zf-link-share-result__copy-action"
-              @click="emit('copyField', 'shareKey')"
-            >
-              复制
-            </el-button>
-          </div>
+          <LinkResultField label="分享码" :value="result.shareKey" />
         </div>
       </section>
 
@@ -82,10 +48,17 @@
             <i-mdi-qrcode class="h-4 w-4 text-zp" aria-hidden="true" />
             <span>二维码</span>
           </div>
-          <el-radio-group v-if="result.password" v-model="qrIncludePassword">
-            <el-radio-button :value="false">不带密码</el-radio-button>
-            <el-radio-button :value="true">带密码</el-radio-button>
-          </el-radio-group>
+          <ZFilterSegment
+            v-if="result.password"
+            :model-value="qrIncludePassword ? 'include' : 'exclude'"
+            :responsive="false"
+            aria-label="二维码密码选项"
+            :options="[
+              { value: 'exclude', label: '不带密码' },
+              { value: 'include', label: '带密码' },
+            ]"
+            @change="qrIncludePassword = $event === 'include'"
+          />
         </div>
 
         <QrCodeDisplay
@@ -103,6 +76,8 @@
 </template>
 
 <script setup lang="ts">
+import LinkResultField from '~/components/file/LinkResultField.vue'
+import ZCopyButton from '~/components/ZCopyButton.vue'
 import QrCodeDisplay from '~/components/common/QrCodeDisplay.vue'
 
 interface ShareResult {
@@ -123,7 +98,6 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  copyField: [field: 'shareUrl' | 'password' | 'shareKey']
   togglePasswordVisibility: []
 }>()
 
@@ -132,10 +106,6 @@ const qrIncludePassword = defineModel<boolean>('qrIncludePassword', { required: 
 
 <style scoped lang="scss">
 @use '../link-share-result.scss';
-
-.zf-link-share-result__field {
-  border-color: var(--el-border-color-dark);
-}
 
 .zf-create-share-dialog__result-layout {
   padding-bottom: 20px;

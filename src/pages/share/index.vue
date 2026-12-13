@@ -2,7 +2,7 @@
   <div class="zf-file-index__body h-full" data-file-surface>
     <ShareHeroShell>
       <ShareInvalidPanel
-        v-if="state.error"
+        v-if="state.error && !state.error.editCode"
         :error="state.error"
         :share-key="normalizedShareKey"
         @action="resetToIdle"
@@ -25,8 +25,13 @@
             placeholder="请输入分享码，例如 ebcdaeee"
             size="large"
             :disabled="state.pendingKind !== 'none'"
+            :aria-invalid="!!state.error"
+            :aria-describedby="state.error ? 'share-code-error' : undefined"
             @keyup.enter="handleSubmit"
           />
+          <p v-if="state.error" id="share-code-error" role="alert" class="mt-2 text-sm text-danger">
+            {{ state.error.title }}。{{ state.error.description }}
+          </p>
         </div>
 
         <transition name="el-zoom-in-top">
@@ -165,6 +170,7 @@ const handleProbe = async (shareKey: string) => {
     if (version !== state.inputVersion) return
     probeCache.value = null
     state.error = describeShareAccessError(error)
+    if (state.error.editCode) state.viewState = 'idle'
   } finally {
     if (version === state.inputVersion) {
       state.pendingKind = 'none'
@@ -206,6 +212,7 @@ const handleVerify = async (shareKey: string) => {
 
     probeCache.value = null
     state.error = describeShareAccessError(error)
+    if (state.error.editCode) state.viewState = 'idle'
   } finally {
     if (version === state.inputVersion) {
       state.pendingKind = 'none'

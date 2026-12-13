@@ -68,13 +68,15 @@
       <AdminTableSkeleton
         v-if="!firstLoadCompleted && !loadError"
         :rows="embeddedInDialog ? 6 : 8"
-        :row-height="59"
-        :header-height="40"
         :columns="skeletonColumns"
+        :card-below="cardBelow"
+        :header-height="40"
+        :row-height="58"
       />
       <ElTablePlus
         v-if="firstLoadCompleted"
         v-loading="loading"
+        :card-below="cardBelow"
         :data="list"
         :height="tableHeight"
         :max-height="tableMaxHeight"
@@ -89,29 +91,12 @@
             description="在文件列表中选中文件，从菜单选择「获取链接 → 生成短链」。"
           />
         </template>
-        <ElTableColumnPlus label="短链 Key" min-width="150">
+        <ElTableColumnPlus label="短链" min-width="150">
           <template #default="{ row }">
-            <span class="zf-admin-cell-stack">
-              <span class="zf-admin-cell-main font-mono text-xs">
-                <span class="truncate">{{ row.shortKey }}</span>
-                <span class="zf-admin-cell-tools">
-                  <ZCopyButton class="zf-admin-cell-tool" :text="row.shortLink" label="短链" />
-                </span>
-              </span>
-              <a
-                v-if="row.shortLink"
-                :href="row.shortLink"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="zf-admin-cell-sub zf-admin-cell-sub--link font-mono"
-                :title="`打开短链 ${row.shortLink}`"
-              >
-                {{ shortLinkPath(row.shortLink) }}
-              </a>
-            </span>
+            <ShortLinkCell :link="row.shortLink" hover-copy />
           </template>
         </ElTableColumnPlus>
-        <ElTableColumnPlus label="文件" min-width="260">
+        <ElTableColumnPlus label="文件" min-width="228">
           <template #default="{ row }">
             <AdminFileCell :path="row.url" />
           </template>
@@ -178,7 +163,7 @@ import AdminTablePageLayout from '~/components/admin/shared/AdminTablePageLayout
 import ListLoadError from '~/components/common/ListLoadError.vue'
 import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue'
 import AdminTimeCell from '~/components/admin/shared/AdminTimeCell.vue'
-import ZCopyButton from '~/components/ZCopyButton.vue'
+import ShortLinkCell from '~/components/short-link/ShortLinkCell.vue'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import ZPinyinSelect from '~/components/ZPinyinSelect.vue'
 import MessageBox from '~/components/messageBox/messageBox'
@@ -247,9 +232,10 @@ const hasFilters = computed(
   () => countActiveFilters(filters, [...filterFields.value, { prop: 'keyword', label: '' }]) > 0
 )
 
+const cardBelow = computed(() => (canManage.value ? 892 : 828))
 const skeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
-  { minWidth: 150, lines: 2 },
-  { minWidth: 260, type: 'file' },
+  { minWidth: 150 },
+  { minWidth: 228, type: 'file' },
   { minWidth: 130 },
   { width: 160, lines: 2 },
   { width: 160, lines: 2 },
@@ -266,15 +252,6 @@ const skeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
       ]
     : []),
 ])
-
-const shortLinkPath = (link?: string) => {
-  if (!link) return ''
-  try {
-    return new URL(link).pathname
-  } catch {
-    return link
-  }
-}
 
 const deleteShortLink = (id: number) => {
   deleteUserShortLinkReq(id).then(() => {

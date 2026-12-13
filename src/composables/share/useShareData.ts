@@ -2,7 +2,7 @@ import type { PopPasswordResult, SortChangePayload } from '~/types/file-list'
 import type { LocationQuery } from 'vue-router'
 import {
   getShareInfoReq,
-  verifySharePasswordReq,
+  getVerifiedShareInfoReq,
   getShareFileListReq,
   resolveShareFileDownloadUrl,
 } from '~/api/home/share'
@@ -22,12 +22,12 @@ import {
 } from './shareAccessError'
 
 interface ShareInfoData {
-  needPassword?: boolean
-  storageKey?: string
-  sharePath?: string
+  needPassword?: boolean | null
+  storageKey?: string | null
+  sharePath?: string | null
   shareLinkInfo?: {
-    storageKey?: string
-    sharePath?: string
+    storageKey?: string | null
+    sharePath?: string | null
   }
   [key: string]: unknown
 }
@@ -196,8 +196,11 @@ export default function useShareData(): UseShareDataResult {
 
   const verifySharePassword = async (password: string): Promise<boolean> => {
     try {
-      const res = await verifySharePasswordReq({ shareKey: shareKey.value, password })
-      return Boolean(res.data)
+      const res = await getVerifiedShareInfoReq({ shareKey: shareKey.value, password })
+      if (!res.data) return false
+      shareInfo.value = res.data
+      updateShareRuntime(res.data)
+      return true
     } catch (error) {
       if (handleUnavailableLink(error)) return false
       throw error
@@ -352,7 +355,7 @@ export default function useShareData(): UseShareDataResult {
       try {
         const shareRes = (await getShareInfoReq(shareKey.value)) as ApiResponse<ShareInfoData>
         shareInfo.value = shareRes.data
-        updateShareRuntime(shareRes.data)
+        if (!shareRes.data.needPassword) updateShareRuntime(shareRes.data)
       } catch (error) {
         if (isShareLoginRequired(error)) {
           shareError.value = describeShareAccessError(error)

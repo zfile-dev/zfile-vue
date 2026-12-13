@@ -1,5 +1,15 @@
 <template>
-  <section class="zf-create-share-dialog__summary">
+  <section
+    v-if="files.length === 1"
+    class="flex items-center gap-3 rounded-zf-lg border border-border p-4"
+  >
+    <FileTypeIcon :name="`file-type-${getFileIconName(files[0])}`" class="size-8 shrink-0" />
+    <div class="min-w-0">
+      <p class="break-all text-sm font-medium text-primary">{{ files[0].name }}</p>
+      <span class="text-xs text-secondary">{{ folderCount ? '文件夹' : '文件' }}</span>
+    </div>
+  </section>
+  <section v-else class="zf-create-share-dialog__summary">
     <div class="zf-create-share-dialog__summary-stat">
       <strong class="zf-create-share-dialog__summary-number text-primary">
         {{ files.length }}

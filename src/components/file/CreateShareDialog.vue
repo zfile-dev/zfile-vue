@@ -58,7 +58,6 @@
           :qr-code-ready="shareQrCodeReady"
           :result-summary="shareResultSummary"
           :qr-code-filename="shareQrCodeFilename"
-          @copy-field="copyField"
           @toggle-password-visibility="togglePasswordVisibility"
         />
       </div>
@@ -132,7 +131,6 @@ const {
   handlePasswordInput,
   togglePasswordInputVisibility,
   rules,
-  copyField,
   togglePasswordVisibility,
   handleCopyShareSummary,
   handleExpirationChange,

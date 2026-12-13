@@ -14,6 +14,30 @@
           <AuthHeading title="正在打开分享" />
         </div>
 
+        <ShareAccessPanel
+          v-else-if="shareError?.editCode"
+          title="输入分享码"
+          submit-text="查找分享"
+          :loading="retrying"
+          @submit="retryCode"
+        >
+          <div>
+            <label for="retry-share-code" class="zf-field-label">分享码</label>
+            <el-input
+              id="retry-share-code"
+              v-model="retryInput"
+              size="large"
+              :disabled="retrying"
+              :aria-invalid="retryInput === failedKey"
+              aria-describedby="retry-message"
+            />
+            <p id="retry-message" role="alert" class="mt-2 text-sm text-danger">
+              <template v-if="retryInput === failedKey"
+                >{{ shareError.title }}。{{ shareError.description }}</template
+              >
+            </p>
+          </div>
+        </ShareAccessPanel>
         <ShareInvalidPanel
           v-else-if="shareError"
           :error="shareError"
@@ -240,14 +264,30 @@ watch(
   }
 )
 
-const editShareCode = () =>
-  router.push({
-    path: '/share',
-    query: shareError.value?.editCode
-      ? { code: normalizeRouteValue(route.params.shareKey, '') }
-      : {},
-  })
-
+const editShareCode = () => router.push('/share')
+const failedKey = computed(() => normalizeRouteValue(route.params.shareKey, ''))
+const retryInput = ref(failedKey.value)
+const retrying = ref(false)
+const retryCode = async () => {
+  const value = retryInput.value.trim()
+  if (!value) {
+    toast.warning('请输入分享码')
+    return
+  }
+  if (retrying.value) return
+  retrying.value = true
+  try {
+    if (value !== failedKey.value || Object.keys(route.query).length) {
+      const failure = await router.replace({ path: '/share/' + encodeURIComponent(value) })
+      if (failure || failedKey.value !== value) return
+    }
+    retryInput.value = value
+    passwordInput.value = ''
+    await initShare()
+  } finally {
+    retrying.value = false
+  }
+}
 onBeforeUnmount(() => {
   clearOpeningCardTimer()
   clearShareRuntime('share-page-unmount')

@@ -83,16 +83,10 @@ export default function useShareTableOperator(options?: TableOperatorOptions): S
 
     fileDataStore.updateCurrentClickRow(row as FileListItem)
 
-    let acted = false
     if (canPreviewType && allowPreview) {
       previewFile(row)
-      acted = true
     } else if (allowDownload) {
       downloadFile(row)
-      acted = true
-    }
-
-    if (acted) {
       clearSelection()
     }
   }

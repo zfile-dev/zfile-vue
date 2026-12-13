@@ -105,21 +105,6 @@ export function useCreateShareDialog() {
     return formatLocalDateTime(expireDate)
   })
 
-  const COPY_FIELD_DEFS: Record<string, { getText: () => string; successMessage: string }> = {
-    shareKey: {
-      getText: () => shareResult.value?.shareKey || '',
-      successMessage: '分享码已复制',
-    },
-    password: {
-      getText: () => shareResult.value?.password || '',
-      successMessage: '访问密码已复制',
-    },
-    shareUrl: {
-      getText: () => shareResult.value?.shareUrl || '',
-      successMessage: '分享链接已复制',
-    },
-  }
-
   const shareKeyModeOptions = [
     { label: '随机生成', value: 'auto' },
     { label: '自定义', value: 'custom' },
@@ -287,14 +272,6 @@ export function useCreateShareDialog() {
   const copyText = async (text: string, successMessage: string) => {
     if (!text) return false
     return copyToClipboard(text, successMessage)
-  }
-
-  const copyField = (key: string) => {
-    const def = COPY_FIELD_DEFS[key]
-    if (!def) return
-    const text = def.getText()
-    if (!text) return
-    return copyText(text, def.successMessage)
   }
 
   const togglePasswordVisibility = () => {
@@ -465,7 +442,6 @@ export function useCreateShareDialog() {
 
         transitionDirection.value = 'forward'
         currentStep.value = 2
-        toast.success('分享链接已创建')
         await buildShareQr(shareUrl)
       } finally {
         creating.value = false
@@ -595,7 +571,6 @@ export function useCreateShareDialog() {
     buildShareUrl,
     resetShareResult,
     copyText,
-    copyField,
     togglePasswordVisibility,
     handleCopyShareSummary,
     buildShareQr,

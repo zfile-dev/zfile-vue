@@ -20,10 +20,16 @@
     <template #reference>
       <button type="button" class="zf-admin-cell-trigger" title="修改分享权限">
         <span class="zf-admin-cell-stack">
-          <span class="zf-admin-cell-main zf-admin-cell-main--plain">
-            <span class="truncate">{{ formatSharePermission(row.permission) }}</span>
+          <span class="flex flex-wrap gap-x-1.5 text-xs leading-4 text-regular">
+            <span v-for="label in permissionLabels" :key="label" class="whitespace-nowrap">{{
+              label
+            }}</span>
           </span>
-          <span v-if="row.ignoreFolderPassword" class="zf-admin-cell-sub">忽略文件夹密码</span>
+          <span
+            v-if="row.ignoreFolderPassword"
+            class="whitespace-normal text-xs leading-4 text-secondary"
+            >忽略文件夹密码</span
+          >
         </span>
         <PencilIcon class="zf-admin-share-permission__pen" aria-hidden="true" />
       </button>
@@ -59,7 +65,7 @@ import {
   updateAdminShareIgnoreFolderPasswordReq,
   updateAdminSharePermissionReq,
 } from '~/api/admin/admin-share'
-import { createBrowseOnlySharePermission, formatSharePermission } from '~/utils/share-permission'
+import { createBrowseOnlySharePermission, SHARE_PERMISSION_OPTIONS } from '~/utils/share-permission'
 import type { SharePermission } from '~/types/share'
 import type { ShareListRow } from '~/types/link-list-table'
 import PencilIcon from '~icons/heroicons/pencil'
@@ -67,6 +73,15 @@ import PencilIcon from '~icons/heroicons/pencil'
 const props = defineProps<{
   row: ShareListRow
 }>()
+
+const permissionLabels = computed(() => {
+  const permission = props.row.permission
+  if (!permission) return ['—']
+  const labels = SHARE_PERMISSION_OPTIONS.filter((option) => permission[option.key]).map(
+    (option) => option.label
+  )
+  return labels.length ? labels : ['仅浏览']
+})
 
 const emit = defineEmits<{
   saved: []

@@ -70,6 +70,17 @@ export const verifySharePasswordReq = (
   })
 }
 
+export const getVerifiedShareInfoReq = (
+  params: VerifySharePasswordParams
+): Promise<ApiResponse<ShareLinkInfo | null>> => {
+  return axios({
+    url: '/api/share/verify',
+    method: 'POST',
+    params: { includeInfo: true },
+    data: params,
+  })
+}
+
 export const getShareFileListReq = (
   params: ShareFileListParams
 ): Promise<ApiResponse<ShareFileInfoResult>> => {
