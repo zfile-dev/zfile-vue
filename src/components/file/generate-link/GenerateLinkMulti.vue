@@ -4,16 +4,15 @@
       class="zf-generate-link-multi__list max-h-[52vh] overflow-y-auto pr-1 md:max-h-[56vh]"
       data-dialog-scroll
     >
-      <div class="space-y-3">
-        <ZDataCard
+      <ul class="divide-y divide-border-light">
+        <li
           v-for="(item, index) in dataList"
           :key="index"
-          padding="md"
-          class="group"
+          class="min-w-0 py-4 first:pt-0 last:pb-0"
           :class="index < 6 && 'list-stagger-item'"
           :style="index < 6 ? { animationDelay: `${index * 50}ms` } : undefined"
         >
-          <div class="mb-3 flex items-center gap-2">
+          <div class="mb-2 flex items-center gap-2">
             <FileTypeIcon
               :name="`file-type-${item.icon || 'file'}`"
               class="shrink-0 text-xl text-placeholder"
@@ -26,7 +25,7 @@
             </span>
           </div>
 
-          <div class="flex flex-col gap-3 md:flex-row md:items-stretch">
+          <div class="flex flex-col gap-1 md:flex-row md:items-stretch">
             <template v-for="(column, columnIndex) in linkColumns" :key="column.type">
               <div
                 v-if="columnIndex > 0"
@@ -93,8 +92,8 @@
               </div>
             </template>
           </div>
-        </ZDataCard>
-      </div>
+        </li>
+      </ul>
     </div>
   </div>
 </template>
@@ -146,7 +145,7 @@ const handlePopoverHide = (index: number, linkType: LinkType) => {
 
 <style scoped>
 .zf-multi-link-action {
-  @apply shrink-0 rounded-zf-sm p-1 text-zp transition-colors hover:bg-zp/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp;
+  @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-zf-sm text-zp transition-colors hover:bg-zp/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp md:h-6 md:w-6;
 }
 
 .link-column-divider {

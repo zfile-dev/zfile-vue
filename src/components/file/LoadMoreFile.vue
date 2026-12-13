@@ -1,37 +1,34 @@
 <template>
-  <div v-if="isShow" class="my-2 text-center">
-    <el-tooltip placement="top">
-      <template #content>
-        <span
-          >共 {{ allSize }} 个文件，已加载 {{ fileDataStore.loadFileSize }} 个，点击再加载
-          {{ storageConfigStore.globalConfig.loadMoreSize }} 个</span
-        >
-      </template>
-      <el-button type="primary" @click="loadMoreSize">加载更多</el-button>
-    </el-tooltip>
-  </div>
+  <FileBatchFooter
+    v-if="showFooter"
+    :total="total"
+    :loaded="fileDataStore.loadFileSize"
+    :batch-size="storageConfigStore.globalConfig.loadMoreSize"
+    :auto-load-more="storageConfigStore.globalConfig.autoLoadMore && !loading"
+    :viewport="viewport"
+    @load="fileDataStore.updateLoadFileSize(fileDataStore.loadFileSize + $event)"
+  />
 </template>
 
 <script setup lang="ts">
+import FileBatchFooter from '~/components/file/FileBatchFooter.vue'
+import useFileLoading from '~/composables/file/useFileLoading'
 import useFileDataStore from '~/stores/file-data'
 import useStorageConfigStore from '~/stores/storage-config'
 
+defineProps<{ viewport?: HTMLElement | null }>()
+const { loading } = useFileLoading()
 const fileDataStore = useFileDataStore()
 const storageConfigStore = useStorageConfigStore()
 
-const allSize = computed(() => {
-  return fileDataStore.fileListSource[0]?.type === 'BACK'
-    ? fileDataStore.fileListSource.length - 1
-    : fileDataStore.fileListSource.length
+const total = computed(() => {
+  const files = fileDataStore.fileListSource
+  return files[0]?.type === 'BACK' ? files.length - 1 : files.length
 })
-
-const isShow = computed(() => {
-  return allSize.value !== 0 && fileDataStore.loadFileSize < allSize.value
-})
-
-const loadMoreSize = () => {
-  fileDataStore.updateLoadFileSize(
-    fileDataStore.loadFileSize + storageConfigStore.globalConfig.loadMoreSize
-  )
-}
+const showFooter = computed(
+  () =>
+    total.value > 0 &&
+    fileDataStore.loadFileSize >= 0 &&
+    (fileDataStore.loadFileSize < total.value || fileDataStore.hasLoadedMore)
+)
 </script>

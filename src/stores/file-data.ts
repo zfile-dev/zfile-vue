@@ -153,6 +153,7 @@ const useFileDataStore = defineStore('fileDataStore', {
       fileListSource: [] as FileListItem[],
       cacheInfo: null as DirectoryCacheInfo | null,
       loadFileSize: -1,
+      hasLoadedMore: false,
       audioArray: [] as FileListItem[],
     }
   },
@@ -224,6 +225,7 @@ const useFileDataStore = defineStore('fileDataStore', {
         storageConfigStore.globalConfig.maxShowSize
       )
       this.loadFileSize = loadSize
+      this.hasLoadedMore = false
 
       if (
         this.fileListSource.length > LARGE_LIST_THRESHOLD &&
@@ -240,6 +242,7 @@ const useFileDataStore = defineStore('fileDataStore', {
       this.oldStorageKey = val
     },
     updateLoadFileSize(val: number) {
+      this.hasLoadedMore = true
       this.loadFileSize = val
     },
   },

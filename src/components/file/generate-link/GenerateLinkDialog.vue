@@ -42,7 +42,6 @@
         :path-qr-loading="pathQrLoading"
         :short-qr-loading="shortQrLoading"
         :short-link-expire-label="currentExpireTimeLabel"
-        @copy="copyText"
       >
         <template #config>
           <LinkConfigForm

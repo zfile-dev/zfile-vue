@@ -721,6 +721,7 @@ export default function useFileActions(options: ActionOption = {}) {
     actions,
     primaryActions,
     moreActions,
+    isContextMenuCustomized,
     contextMenuGroups,
     contextMenuMore,
     actionCatalog,

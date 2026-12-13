@@ -307,7 +307,7 @@ export default function useFilePwd() {
     fullZFilePasswordCache.value = {}
     zfileSharePasswordCache.value = {}
     fullZFileSharePasswordCache.value = {}
-    toast.success('操作成功')
+    toast.success('密码缓存已清空')
   }
 
   const getPwdCacheList = (): PwdCacheItem[] => {

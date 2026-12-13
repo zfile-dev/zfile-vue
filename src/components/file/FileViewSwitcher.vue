@@ -41,7 +41,7 @@ const switchView = (value: FileView) => {
 
 <template>
   <div
-    class="zf-file-view-switcher zf-file-view-switcher--segmented inline-flex shrink-0 items-center rounded-zf-md border p-0.5"
+    class="zf-file-view-switcher inline-flex shrink-0 items-center"
     role="group"
     aria-label="文件视图"
   >
@@ -49,12 +49,7 @@ const switchView = (value: FileView) => {
       v-for="option in options"
       :key="option.value"
       type="button"
-      class="zf-file-view-switcher__seg-btn flex size-7 items-center justify-center rounded-zf-sm border-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp disabled:cursor-not-allowed disabled:opacity-40"
-      :class="
-        activeView === option.value
-          ? 'zf-file-view-switcher__seg-btn--active text-primary'
-          : 'bg-transparent text-secondary hover:bg-zf-hover hover:text-primary'
-      "
+      class="zf-file-view-switcher__button flex h-[34px] w-8 items-center justify-center rounded-zf-md border-0 bg-transparent text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp disabled:cursor-not-allowed disabled:opacity-40"
       :aria-label="option.label"
       :title="option.label"
       :aria-pressed="activeView === option.value"
@@ -62,19 +57,22 @@ const switchView = (value: FileView) => {
       :data-testid="`file-view-${option.value}`"
       @click="switchView(option.value)"
     >
-      <component :is="option.icon" class="size-4" aria-hidden="true" />
+      <span
+        class="zf-file-view-switcher__icon flex h-[26px] w-7 items-center justify-center rounded-zf-md transition-colors"
+      >
+        <component :is="option.icon" class="size-4" aria-hidden="true" />
+      </span>
     </button>
   </div>
 </template>
 
 <style scoped>
-.zf-file-view-switcher--segmented {
-  background-color: var(--zf-segment-track-bg);
-  border-color: var(--zf-segment-track-border);
+.zf-file-view-switcher__button:where(:enabled):hover .zf-file-view-switcher__icon {
+  @apply bg-zf-hover text-primary;
 }
 
-.zf-file-view-switcher__seg-btn--active {
-  background-color: var(--zf-segment-thumb-bg);
-  box-shadow: var(--zf-segment-thumb-shadow);
+.zf-file-view-switcher__button[aria-pressed='true'] .zf-file-view-switcher__icon {
+  @apply text-zp;
+  background-color: rgb(var(--zf-text-zp-rgb) / 0.12);
 }
 </style>

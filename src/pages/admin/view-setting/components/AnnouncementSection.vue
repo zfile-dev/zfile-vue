@@ -17,19 +17,49 @@
           全站公告
         </span>
       </template>
-      <div class="overflow-hidden rounded-zf-md border border-border-light">
-        <MdEditor
-          v-model="announcementEditorValue"
-          :theme="isDark ? 'dark' : 'light'"
-          :style="{ height: '480px' }"
-          :toolbars="toolbars"
-          :footers="['markdownTotal']"
-          :sync-scroll="true"
-          preview-theme="default"
-          no-upload-img
-          no-echarts
-        />
-      </div>
+      <DefineEditor>
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <ZFilterSegment v-model="mode" :options="modes" aria-label="公告显示方式" />
+          <el-button
+            :aria-label="expanded ? '缩小公告编辑器' : '放大公告编辑器'"
+            @click="expanded = !expanded"
+            ><i-heroicons-arrows-pointing-in
+              v-if="expanded"
+              class="h-4 w-4"
+              aria-hidden="true"
+            /><i-heroicons-arrows-pointing-out v-else class="h-4 w-4" aria-hidden="true" /><span
+              class="ml-1 hidden sm:inline"
+              >{{ expanded ? '缩小' : '放大' }}</span
+            ></el-button
+          >
+        </div>
+        <div
+          class="overflow-hidden rounded-zf-md border border-border"
+          :style="{ height: expanded ? 'calc(100dvh - 160px)' : 'clamp(320px, 48vh, 480px)' }"
+        >
+          <div v-if="mode === 'preview'" class="h-full overflow-auto p-4">
+            <MarkdownContentPreview :text="announcementEditorValue" />
+          </div>
+          <MdEditor
+            v-show="mode !== 'preview'"
+            ref="editor"
+            v-model="announcementEditorValue"
+            :preview="mode === 'split'"
+            :theme="isDark ? 'dark' : 'light'"
+            :style="{ height: '100%', border: 'none' }"
+            :toolbars="toolbars"
+            :footers="['markdownTotal']"
+            :sync-scroll="true"
+            preview-theme="default"
+            no-upload-img
+            no-echarts
+          />
+        </div>
+      </DefineEditor>
+      <EditorBody v-if="!expanded" />
+      <ZDialog v-model="expanded" title="全站公告" :fullscreen="true"
+        ><EditorBody v-if="expanded"
+      /></ZDialog>
       <div class="mt-2 flex items-center justify-end gap-3 text-xs text-secondary">
         <el-button v-if="announcementEditorValue" link type="danger" @click="handleClear">
           清空内容
@@ -40,7 +70,12 @@
 </template>
 
 <script setup lang="ts">
-import { MdEditor as MdEditorComponent } from 'md-editor-v3'
+import { createReusableTemplate } from '@vueuse/core'
+import { isMobile } from '~/utils/models/window'
+import ZDialog from '~/components/common/dialog/ZDialog.vue'
+import ZFilterSegment from '~/components/ZFilterSegment.vue'
+import MarkdownContentPreview from '~/components/md-preview/MarkdownContentPreview.vue'
+import { MdEditor as MdEditorComponent, type ExposeParam } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import {
   ALL_MARKDOWN_EXTENSIONS,
@@ -66,6 +101,19 @@ const MdEditor = defineAsyncComponent(() =>
   })
 )
 
+const [DefineEditor, EditorBody] = createReusableTemplate()
+const expanded = ref(false)
+const mode = ref(isMobile.value ? 'edit' : 'split')
+const editor = ref<ExposeParam>()
+const modes = computed(() => [
+  { value: 'edit', label: '编辑' },
+  { value: 'preview', label: '预览' },
+  ...(isMobile.value ? [] : [{ value: 'split', label: '分栏' }]),
+])
+watch(isMobile, (mobile) => {
+  if (mobile && mode.value === 'split') mode.value = 'edit'
+})
+watch(mode, (value) => editor.value?.togglePreview(value === 'split'), { flush: 'post' })
 const toolbars: any[] = [
   'bold',
   'underline',
@@ -91,10 +139,7 @@ const toolbars: any[] = [
   'revoke',
   'next',
   '=',
-  'preview',
-  'htmlPreview',
   'catalog',
-  'github',
 ]
 
 const announcementEditorValue = computed({

@@ -7,7 +7,7 @@ import { getToken } from '~/utils/auth'
 
 export type TreeNames = 'fit' | 'full'
 
-export default function useFileTreePreferences() {
+export default function useFileTreePreferences(drawer = isMobile) {
   const config = useStorageConfigStore()
   const account = computed(() => {
     if (config.loginInfo.isLogin === null && getToken()) return null
@@ -49,7 +49,7 @@ export default function useFileTreePreferences() {
       prefs.value.names.value = v
     },
   })
-  const device = computed(() => (isMobile.value ? prefs.value.mobile : prefs.value.desktop))
+  const device = computed(() => (drawer.value ? prefs.value.mobile : prefs.value.desktop))
   const open = computed({
     get: () => account.value !== null && device.value.value,
     set: (v: boolean) => {

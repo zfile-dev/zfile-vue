@@ -12,7 +12,7 @@ const source = await readFile(
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 })
-function fixture(t) {
+function fixture(t, drawer) {
   const user = vue.reactive({ isLogin: false, username: '' }),
     mobile = vue.ref(false)
   const data = new Map(),
@@ -39,7 +39,7 @@ function fixture(t) {
   new Function('require', 'exports', 'localStorage', outputText)((id) => deps[id], exports, storage)
   const scope = vue.effectScope()
   t.after(() => scope.stop())
-  const prefs = scope.run(exports.default)
+  const prefs = scope.run(() => exports.default(drawer))
   function login(username) {
     Object.assign(user, { username, isLogin: !!username })
   }
@@ -75,4 +75,17 @@ test('切换账号和退出登录时分别恢复自己的设置，访客不占�
   assert.equal(registered.size, 0)
   assert.equal(open.value, true)
   assert.equal(names.value, 'fit')
+})
+
+test('平板在侧栏和抽屉之间切换时分别保存展开状态', (t) => {
+  const drawer = vue.ref(true)
+  const { open } = fixture(t, drawer)
+  assert.equal(open.value, false)
+  open.value = true
+  drawer.value = false
+  open.value = false
+  drawer.value = true
+  assert.equal(open.value, true)
+  drawer.value = false
+  assert.equal(open.value, false)
 })

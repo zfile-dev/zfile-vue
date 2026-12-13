@@ -2,7 +2,7 @@
   <div
     class="space-y-3"
     data-admin-search-anchor="下载确认"
-    data-admin-search-field="下载前弹窗确认"
+    data-admin-search-field="常规下载确认"
     data-admin-search-keywords="单文件下载 批量下载 打包下载"
   >
     <div
@@ -193,7 +193,7 @@
       </div>
     </div>
     <fieldset>
-      <legend class="mb-2 text-xs font-semibold text-regular">下载前弹窗确认</legend>
+      <legend class="mb-2 text-xs font-semibold text-regular">常规下载确认</legend>
       <div class="grid grid-cols-3 gap-1.5">
         <div
           v-for="option in options"
@@ -221,6 +221,9 @@
           </div>
         </div>
       </div>
+      <p class="mt-2 text-xs text-secondary">
+        批量或打包任务过大，或打包前无法确定总大小时，仍需确认。
+      </p>
     </fieldset>
   </div>
 </template>

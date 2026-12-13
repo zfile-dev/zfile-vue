@@ -58,6 +58,7 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
         siteHomeLogoTargetMode: '',
         maxShowSize: 1000,
         loadMoreSize: 50,
+        autoLoadMore: false,
         defaultSortField: 'name',
         defaultSortOrder: 'asc',
         folderFirst: true,

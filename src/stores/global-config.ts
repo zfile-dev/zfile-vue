@@ -92,7 +92,7 @@ const useGlobalConfigStore = defineStore('globalConfigStore', {
         admin: {
           form: {
             mobile: {
-              size: 'mini',
+              size: 'default',
               labelWidth: '120px',
               labelPosition: 'left',
             },

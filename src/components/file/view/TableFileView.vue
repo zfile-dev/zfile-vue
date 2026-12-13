@@ -68,6 +68,7 @@
       </template>
 
       <el-table-column
+        v-if="!isStorageRoot"
         class-name="zf-file-table__col-selection"
         :width="selectionColPx"
         type="selection"
@@ -76,7 +77,7 @@
 
       <el-table-column
         prop="name"
-        label="文件名"
+        :label="isStorageRoot ? '存储源名称' : '文件名'"
         sortable="custom"
         class-name="zf-file-table__col-name"
         label-class-name="table-header-left"
@@ -84,7 +85,7 @@
       >
         <template #header>
           <i-heroicons-document-text />
-          <span>文件名</span>
+          <span>{{ isStorageRoot ? '存储源名称' : '文件名' }}</span>
         </template>
         <template #default="scope">
           <div v-if="skeletonLoading">
@@ -133,7 +134,17 @@
             />
             <div class="min-w-0 flex-1">
               <div class="flex min-w-0 items-center gap-1">
+                <button
+                  v-if="scope.row.type === 'ROOT'"
+                  type="button"
+                  class="min-w-0 truncate text-left font-medium text-regular hover:text-zp focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
+                  :aria-label="'进入' + (scope.row.displayName || scope.row.name)"
+                  @click.stop="tableClickRow(scope.row)"
+                >
+                  {{ scope.row.displayName || scope.row.name }}
+                </button>
                 <FileDisplayName
+                  v-else
                   class="zf-file-table__filename"
                   :class="{ 'zf-file-table__filename--label': scope.row.type !== 'FILE' }"
                   :name="scope.row.displayName || scope.row.name"
@@ -148,7 +159,7 @@
                 />
                 <FavoriteStar
                   v-if="
-                    !isNotMobile &&
+                    compactRows &&
                     !shareMode &&
                     storageConfigStore.favoriteEnabled &&
                     favorite.canFavorite(scope.row)
@@ -159,7 +170,7 @@
                 />
               </div>
               <div
-                v-if="!isNotMobile && (scope.row.type === 'FILE' || scope.row.type === 'FOLDER')"
+                v-if="compactRows && (scope.row.type === 'FILE' || scope.row.type === 'FOLDER')"
                 class="mt-0.5 text-xs text-secondary"
               >
                 <span v-if="scope.row.type === 'FOLDER'">文件夹</span>
@@ -180,7 +191,7 @@
             </div>
             <FavoriteStar
               v-if="
-                isNotMobile &&
+                !compactRows &&
                 !shareMode &&
                 storageConfigStore.favoriteEnabled &&
                 favorite.canFavorite(scope.row)
@@ -189,8 +200,18 @@
               class="zf-file-table__name-cell-star ml-2"
               @toggle="favorite.toggleFavorite(scope.row)"
             />
+            <i-heroicons-chevron-right
+              v-if="isStorageRoot"
+              class="ml-auto h-4 w-4 shrink-0 text-secondary"
+              aria-hidden="true"
+            />
             <button
-              v-if="!isNotMobile && contextMenuEnabled && scope.row.type !== 'BACK'"
+              v-if="
+                (compactRows || touchNavigation) &&
+                !isStorageRoot &&
+                contextMenuEnabled &&
+                scope.row.type !== 'BACK'
+              "
               type="button"
               class="zf-file-table__more ml-1 inline-flex size-11 shrink-0 items-center justify-center rounded-zf-md text-secondary hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
               :aria-label="'打开' + (scope.row.displayName || scope.row.name) + '的操作菜单'"
@@ -207,7 +228,7 @@
       </el-table-column>
 
       <el-table-column
-        v-if="isNotMobile && !isStorageRoot"
+        v-if="!compactRows && !isStorageRoot"
         prop="time"
         label="修改时间"
         sortable="custom"
@@ -233,7 +254,7 @@
       </el-table-column>
 
       <el-table-column
-        v-if="isNotMobile && !isStorageRoot"
+        v-if="!compactRows && !isStorageRoot"
         prop="size"
         label="大小"
         class-name="zf-file-table__col-size"
@@ -282,10 +303,11 @@
 </template>
 
 <script setup lang="ts">
+import { touchNavigation } from '~/utils/models/window'
 import { ElTableColumn as TableColumn } from 'element-plus'
 import '~/assets/table-animation.scss'
 
-import { concatPathAndEncodeAll, fileSizeFilter, formatPathForDisplay, isNotMobile } from '~/utils'
+import { concatPathAndEncodeAll, fileSizeFilter, formatPathForDisplay, isMobile } from '~/utils'
 import useFileDataStore, { type FileListItem } from '~/stores/file-data'
 const fileDataStore = useFileDataStore()
 
@@ -361,6 +383,10 @@ const { checkSelectable, selectRows, selectRowsChange, clearSelection, tableRowC
 
 const fileRef = ref()
 const fileViewRootRef = ref<HTMLElement | null>(null)
+const { width: tableWidth } = useElementSize(fileViewRootRef)
+const compactRows = computed(
+  () => isMobile.value || (tableWidth.value > 0 && tableWidth.value < 700)
+)
 const syncingTableSelection = ref(false)
 
 const blankClickIgnoreSelector = [
@@ -502,7 +528,7 @@ const { fileListAnimationStyle, enableListAnimation, enableEntranceStagger } = u
   }
 )
 
-const nameColMinWidth = computed(() => (isNotMobile.value ? 260 : 100))
+const nameColMinWidth = computed(() => (!compactRows.value ? 260 : 100))
 
 const sizeColPx = computed(() => {
   switch (storageConfigStore.globalConfig?.tableSize) {
@@ -682,6 +708,9 @@ const ElTableColumn = TableColumn<TableRenderRow>
     padding-left: var(--zf-table-gutter);
   }
 
+  :deep(.zf-file-table__col-name:first-child .cell) {
+    padding-left: var(--zf-table-gutter);
+  }
   :deep(.zf-file-table__col-name .cell) {
     @apply pl-1;
   }

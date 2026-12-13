@@ -64,7 +64,7 @@
                 <button
                   type="button"
                   :class="actionButtonClass"
-                  :style="{ width: actionButtonWidth }"
+                  :style="{ minWidth: actionButtonWidth }"
                   :disabled="action.disabled"
                   :aria-label="action.label"
                   aria-haspopup="true"
@@ -80,7 +80,7 @@
                 v-else
                 type="button"
                 :class="actionButtonClass"
-                :style="{ width: actionButtonWidth }"
+                :style="{ minWidth: actionButtonWidth }"
                 :disabled="action.disabled"
                 :aria-label="action.label"
                 @click="handleAction(action)"
@@ -97,7 +97,7 @@
               v-if="moreActions.length && isMobileDevice"
               type="button"
               :class="actionButtonClass"
-              :style="{ width: actionButtonWidth }"
+              :style="{ minWidth: actionButtonWidth }"
               aria-label="更多操作"
               aria-haspopup="true"
               @click="openMobileMoreDrawer"
@@ -119,7 +119,7 @@
                 <button
                   type="button"
                   :class="actionButtonClass"
-                  :style="{ width: actionButtonWidth }"
+                  :style="{ minWidth: actionButtonWidth }"
                   aria-label="更多操作"
                   aria-haspopup="true"
                   :aria-expanded="morePopoverVisible"
@@ -199,7 +199,7 @@
 import HorizontalScrollArea from '~/components/common/HorizontalScrollArea.vue'
 import MobileActionDrawer from '~/components/file/MobileActionDrawer.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { isMobile } from '~/utils'
+import { isMobile, touchNavigation } from '~/utils/models/window'
 import { registerDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
 import useFileSelect from '~/composables/file/useFileSelect'
 import useFileActions from '~/composables/file/useFileActions'
@@ -263,7 +263,7 @@ const positionStyle = computed(() => {
   }
 })
 
-const isMobileDevice = computed(() => isMobile.value === true)
+const isMobileDevice = computed(() => isMobile.value || touchNavigation.value)
 const actionButtonWidth = computed(
   () => `${isMobileDevice.value ? ACTION_BAR_BUTTON_WIDTH_MOBILE : ACTION_BAR_BUTTON_WIDTH_PC}px`
 )

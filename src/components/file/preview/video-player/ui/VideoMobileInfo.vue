@@ -172,6 +172,6 @@ const currentTrack = computed(
 }
 
 .zf-video-info__setting {
-  @apply mx-4 mt-3 flex items-center justify-between gap-3 rounded-zf-md border border-border-light bg-zf-tile px-3 py-2.5;
+  @apply mx-4 flex items-center justify-between gap-3 py-3;
 }
 </style>

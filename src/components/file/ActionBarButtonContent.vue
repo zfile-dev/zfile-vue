@@ -9,7 +9,7 @@
   <span
     class="flex max-w-full items-center gap-0.5 text-3xs font-medium leading-none tracking-wide text-secondary transition-colors group-hover:text-primary md:text-xs"
   >
-    <span class="min-w-0 truncate">{{ label }}</span>
+    <span class="min-w-0 whitespace-nowrap text-center leading-tight">{{ label }}</span>
     <IconChevronDown v-if="hasChildren" class="size-3 flex-none opacity-70" aria-hidden="true" />
   </span>
 </template>

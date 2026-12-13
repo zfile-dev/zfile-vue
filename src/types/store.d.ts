@@ -88,6 +88,7 @@ interface GlobalConfig {
   headerLayout: import('~/types/header-action').HeaderLayout
   maxShowSize: number
   loadMoreSize: number
+  autoLoadMore: boolean
   defaultSortField: string
   defaultSortOrder: string
   folderFirst: boolean

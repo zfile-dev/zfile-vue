@@ -131,8 +131,14 @@ const {
   resetContextMenuTarget,
   contextMenuTargetFile,
 } = useFileContextMenu()
-const { contextMenuGroups, contextMenuMore, actionCatalog, contextMenuCatalog, promotableSubKeys } =
-  useFileActions({ mode: props.mode })
+const {
+  isContextMenuCustomized,
+  contextMenuGroups,
+  contextMenuMore,
+  actionCatalog,
+  contextMenuCatalog,
+  promotableSubKeys,
+} = useFileActions({ mode: props.mode })
 const { saveContextMenuConfig, resetContextMenuConfig } = useContextMenuCustomize()
 const { selectRows } = useFileSelect()
 const { currentPath } = useRouterData()
@@ -183,7 +189,11 @@ const {
   back,
   keydown,
   onScroll,
-} = useContextMenuOverlay(actions, resetContextMenuTarget)
+} = useContextMenuOverlay(
+  actions,
+  resetContextMenuTarget,
+  () => !isMobile.value && !!contextMenuTargetFile.value && !isContextMenuCustomized.value
+)
 const contextMenu = { show, hide }
 const mobileBranch = computed(() => (isMobile.value ? branches.value.at(-1) : undefined))
 const displayedGroups = computed(() =>

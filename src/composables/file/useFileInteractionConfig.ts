@@ -1,8 +1,8 @@
-import { isMobile } from '~/utils'
-
+import { isMobile, touchNavigation } from '~/utils/models/window'
 import useSetting from '~/composables/header/useSetting'
 import useStorageConfigStore from '~/stores/storage-config'
 
+const useTouchActions = computed(() => isMobile.value || touchNavigation.value)
 const ACTION_MODE_CONTEXT = 'context'
 const ACTION_MODE_TOOLBAR = 'toolbar'
 const ACTION_MODE_BOTH = 'both'
@@ -42,7 +42,7 @@ export default function useFileInteractionConfig() {
     const fileClickMode = (globalConfig.fileClickMode as string | undefined) || null
     const folderClickMode = (globalConfig.folderClickMode as string | undefined) || fileClickMode
 
-    if (isMobile.value) {
+    if (useTouchActions.value) {
       return {
         fileClickMode: mobileFileClickMode,
         folderClickMode: mobileFolderClickMode,
@@ -94,7 +94,7 @@ export default function useFileInteractionConfig() {
     interaction[key] = value
     zfileSettingCache.value.interaction = interaction
     console.info('[interaction] set override', {
-      device: isMobile.value ? 'mobile' : 'pc',
+      device: useTouchActions.value ? 'mobile' : 'pc',
       key,
       value,
     })
@@ -107,7 +107,7 @@ export default function useFileInteractionConfig() {
     }
     interaction[key] = null
     console.info('[interaction] clear override', {
-      device: isMobile.value ? 'mobile' : 'pc',
+      device: useTouchActions.value ? 'mobile' : 'pc',
       key,
     })
   }

@@ -11,7 +11,7 @@ export const VIEW_ROW_FIELDS = {
   showFolderPasswordBadge: ['showFolderPasswordBadge'],
   defaultSavePwd: ['defaultSavePwd'],
   sort: ['defaultSortField', 'defaultSortOrder', 'folderFirst'],
-  batchLoad: ['maxShowSize', 'loadMoreSize'],
+  batchLoad: ['maxShowSize', 'loadMoreSize', 'autoLoadMore'],
   fileClickMode: ['fileClickMode'],
   mobileFileClickMode: ['mobileFileClickMode'],
   folderClickMode: ['folderClickMode'],

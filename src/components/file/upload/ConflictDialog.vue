@@ -331,7 +331,7 @@ const handleCancel = () => {
 }
 
 .zf-upload-conflict-dialog__toolbar {
-  @apply flex flex-col gap-3 rounded-zf-lg border border-border-light bg-zf-tile p-4 sm:flex-row sm:items-center sm:justify-between;
+  @apply flex flex-col gap-3 border-b border-border-light pb-4 sm:flex-row sm:items-center sm:justify-between;
 
   strong {
     @apply text-sm font-semibold text-primary;

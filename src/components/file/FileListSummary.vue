@@ -88,7 +88,7 @@ const statisticsLabel = computed(() => {
             <span class="zf-file-summary__state w-6 text-xs leading-normal text-regular">
               {{ selectStatistics.isSelected ? '已选' : '全部' }}
             </span>
-            <span class="text-sm font-medium leading-normal text-primary">{{
+            <span class="zf-file-summary__total text-sm font-medium leading-normal text-primary">{{
               displayedTotal
             }}</span>
             <span class="zf-file-summary__unit text-xs leading-normal text-regular">项</span>
@@ -116,11 +116,9 @@ const statisticsLabel = computed(() => {
             </span>
           </div>
           <button
+            v-if="selectStatistics.isSelected"
             type="button"
             class="zf-file-summary__clear flex size-7 shrink-0 items-center justify-center rounded-zf-md border-0 bg-transparent p-1 text-secondary transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
-            :class="{ invisible: !selectStatistics.isSelected }"
-            :tabindex="selectStatistics.isSelected ? 0 : -1"
-            :aria-hidden="!selectStatistics.isSelected"
             aria-label="取消选择"
             title="取消选择"
             @click="clearSelection"
@@ -151,6 +149,7 @@ const statisticsLabel = computed(() => {
 
 .zf-file-summary__stats {
   height: 46px;
+  container-type: inline-size;
   -webkit-font-smoothing: auto;
   -moz-osx-font-smoothing: auto;
 }
@@ -181,8 +180,9 @@ const statisticsLabel = computed(() => {
     padding-block: 8px;
   }
 
-  .zf-file-summary__state {
-    font-size: 11px;
+  .zf-file-summary__state,
+  .zf-file-summary__total {
+    @apply w-auto text-sm leading-5;
   }
 
   .zf-file-summary__unit {
@@ -207,6 +207,11 @@ const statisticsLabel = computed(() => {
   .zf-file-summary__clear {
     width: 22px;
     padding: 2px;
+  }
+}
+@container (max-width: 139px) {
+  .zf-file-summary__breakdown {
+    display: none;
   }
 }
 </style>

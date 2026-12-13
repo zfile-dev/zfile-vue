@@ -5,18 +5,20 @@ import useFileTree, { type TreeLine } from '~/composables/file/useFileTree'
 import useFileTreePreferences from '~/composables/file/useFileTreePreferences'
 import { isMobile } from '~/utils'
 
-const { names, open, account } = useFileTreePreferences()
+const workspace = ref<HTMLElement>()
+const { width } = useElementSize(workspace)
+const drawer = computed(() => isMobile.value || (width.value > 0 && width.value < 920))
+const { names, open, account } = useFileTreePreferences(drawer)
 const { rows, active, load, toggle, navigate, retry, storageListLoaded } = useFileTree(
   open,
   account
 )
-const workspace = ref<HTMLElement>()
 const main = computed(() => workspace.value?.closest<HTMLElement>('.el-main'))
 const { height } = useElementSize(main)
 const panel = computed(() => ({
   rows: rows.value,
   active: active.value,
-  mobile: isMobile.value,
+  mobile: drawer.value,
   sourcesLoaded: storageListLoaded.value,
   visible: open.value,
   loadChildren: (line: TreeLine) => load(line.dir),
@@ -30,19 +32,19 @@ function focusTrigger() {
 }
 function close() {
   open.value = false
-  if (!isMobile.value) focusTrigger()
+  if (!drawer.value) focusTrigger()
 }
 const actions = {
   close,
   toggle: (line: TreeLine) => toggle(line.dir),
   retry: (line: TreeLine) => retry(line.dir),
   go: async (line: TreeLine) => {
-    if ((await navigate(line.dir)) && isMobile.value) close()
+    if ((await navigate(line.dir)) && drawer.value) close()
   },
 }
 function expand() {
   open.value = true
-  if (!isMobile.value)
+  if (!drawer.value)
     nextTick(() =>
       workspace.value
         ?.querySelector<HTMLElement>('[data-close-file-tree]')
@@ -54,11 +56,11 @@ function expand() {
   <div
     ref="workspace"
     class="zf-tree-workspace"
-    :class="{ 'is-open': open && !isMobile }"
+    :class="{ 'is-open': open && !drawer, 'is-drawer': drawer }"
     :style="{ '--tree-height': height + 'px' }"
   >
     <aside
-      v-if="!isMobile"
+      v-if="!drawer"
       class="zf-tree-workspace__rail"
       :inert="!open"
       aria-label="目录导航"
@@ -81,7 +83,7 @@ function expand() {
     >
       <FileTreePanel v-model:names="names" v-bind="panel" v-on="actions" />
     </ZDrawer>
-    <slot :open="open" :expand="expand" :ready="account !== null" />
+    <slot :open="open" :drawer="drawer" :expand="expand" :ready="account !== null" />
   </div>
 </template>
 <style scoped lang="scss">
@@ -122,10 +124,8 @@ function expand() {
     transition: grid-template-columns 180ms ease-out;
   }
 }
-@media (max-width: 767px) {
-  .zf-tree-workspace {
-    display: block;
-  }
+.zf-tree-workspace.is-drawer {
+  display: block;
 }
 @media (prefers-reduced-motion: reduce) {
   :global(.el-drawer-fade-enter-active:has(.zf-tree-drawer)),

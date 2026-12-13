@@ -2,7 +2,8 @@
   <ZDialog
     v-model="visible"
     show-full-btn
-    dialog-class="zf-preview-dialog zf-text-viewer-dialog__dialog zf-dialog-fill"
+    dialog-class="zf-text-viewer-dialog__dialog zf-dialog-fill"
+    :title-class="previewFormat ? 'zf-text-heading--modes' : ''"
     body-class="zf-text-viewer-dialog__body"
     top="5vh"
     layout="canvas"
@@ -12,27 +13,56 @@
     :before-close="handleBeforeClose"
   >
     <template #header>
-      <div class="zf-preview-dialog__header">
-        <span class="zf-preview-dialog__filename" :title="name">{{ name }}</span>
+      <div class="zf-text-heading">
+        <div class="zf-text-heading__file">
+          <FileTypeIcon :name="fileIcon" class="size-6 shrink-0" />
+          <div class="min-w-0">
+            <div
+              class="truncate text-sm font-semibold leading-5 text-primary sm:text-base"
+              :title="name"
+            >
+              {{ name }}
+            </div>
+            <div v-if="codeEditor" class="flex items-center gap-2 text-xs leading-4 text-secondary">
+              <span
+                v-if="codeEditor.encodingHint"
+                :title="codeEditor.encodingHint"
+                :class="{ 'text-warning': codeEditor.encodingFallback }"
+                >{{ codeEditor.config.encoding }}</span
+              >
+              <span v-if="codeEditor.encodingHint" aria-hidden="true">·</span>
+              <span class="truncate">{{
+                fileSizeFormat(codeEditor.fileSize, { zeroLabel: '0 B' })
+              }}</span>
+            </div>
+          </div>
+        </div>
         <FilePreviewEditorToolbar
-          v-if="previewFormat && mdEditableRef?.mode"
-          :editor="mdEditableRef"
+          v-if="codeEditor || mdEditableRef"
+          :preview="mdEditableRef"
+          :editor="codeEditor"
           :format="previewFormat"
-          class="zf-preview-dialog__toolbar"
         />
       </div>
     </template>
+    <p
+      v-if="codeEditor?.encodingFallback"
+      role="status"
+      class="shrink-0 px-4 py-1 text-xs text-warning"
+    >
+      未能识别编码，暂用 UTF-8。可在设置中切换。
+    </p>
     <TextViewer
       v-if="visible && !previewFormat"
       ref="textRef"
-      class="px-4"
+      class="min-h-0 px-4"
       :file-name="name"
       :file-url="url"
     />
     <FilePreviewEditor
       v-if="visible && previewFormat"
       ref="mdEditableRef"
-      class="px-4"
+      class="min-h-0 px-4"
       :file-name="name"
       :file-url="url"
       :format="previewFormat"
@@ -45,6 +75,8 @@
 import type TextViewerComponent from '~/components/file/preview/TextViewer.vue'
 import type FilePreviewEditorComponent from '~/components/file/preview/FilePreviewEditor.vue'
 import { ref, computed } from 'vue'
+import { fileSizeFormat, getFileIconName } from '~/utils'
+import FileTypeIcon from '~/components/FileTypeIcon.vue'
 import ZDialog from '~/components/common/dialog/ZDialog.vue'
 import PreviewDialogSkeleton from '~/components/file/preview/PreviewDialogSkeleton.vue'
 import MessageBox from '~/components/messageBox/messageBox'
@@ -53,7 +85,10 @@ const loadFilePreviewEditorToolbar = () =>
   import('~/components/file/preview/FilePreviewEditorToolbar.vue')
 const FilePreviewEditorToolbar = defineAsyncComponent(loadFilePreviewEditorToolbar)
 const TextViewer = defineAsyncComponent({
-  loader: () => import('~/components/file/preview/TextViewer.vue'),
+  loader: () => {
+    void loadFilePreviewEditorToolbar()
+    return import('~/components/file/preview/TextViewer.vue')
+  },
   loadingComponent: PreviewDialogSkeleton,
 })
 const FilePreviewEditor = defineAsyncComponent({
@@ -77,9 +112,13 @@ const previewFormat = computed(() => {
   return null
 })
 
+const codeEditor = computed(() =>
+  previewFormat.value ? mdEditableRef.value?.codeEditor : textRef.value?.codeEditor
+)
+const fileIcon = computed(() => 'file-type-' + getFileIconName({ type: 'FILE', name: name.value }))
+
 const handleBeforeClose = (done: () => void) => {
-  const activeRef = previewFormat.value ? mdEditableRef.value : textRef.value
-  if (!activeRef?.isDirty?.()) {
+  if (!codeEditor.value?.isDirty) {
     done()
     return
   }
@@ -104,7 +143,32 @@ const handleBeforeClose = (done: () => void) => {
 </script>
 
 <style scoped lang="scss">
-@use './preview-dialog-shared.scss' as *;
+.zf-text-heading {
+  @apply flex min-w-0 flex-1 items-center gap-3;
+}
+
+.zf-text-heading__file {
+  @apply flex min-w-0 flex-1 items-center gap-2.5;
+}
+
+@media (max-width: 767px) {
+  :global(.zf-text-heading--modes .zf-text-heading) {
+    @apply flex-wrap gap-y-1.5;
+  }
+  :global(.zf-text-heading--modes .zf-text-heading__file) {
+    @apply basis-full pr-12;
+  }
+  :global(.zf-text-viewer-dialog__dialog .el-dialog__header) {
+    position: relative;
+  }
+  :global(.zf-text-viewer-dialog__dialog .zf-dialog__title-btns) {
+    @apply self-start;
+  }
+  :global(.zf-text-heading--modes + .zf-dialog__title-btns) {
+    @apply absolute right-0;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+}
 
 :global(.zf-text-viewer-dialog__body) {
   @apply p-0;

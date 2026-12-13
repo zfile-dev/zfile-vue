@@ -55,10 +55,10 @@
     aria-label="分批加载"
     data-preview-control="batch"
     data-admin-search-field="分批加载"
-    data-admin-search-keywords="文件列表 首次显示 每次追加 加载更多"
+    data-admin-search-keywords="文件列表 首次显示 每次追加 加载更多 自动滚动 滚动到底部自动加载 触底"
   >
     <div
-      class="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-sm leading-6 text-regular"
+      class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm leading-6 text-regular"
     >
       <div class="inline-flex items-center gap-1.5">
         首次显示
@@ -82,7 +82,7 @@
         </AdminSettingField>
       </div>
       <div class="inline-flex flex-wrap items-center gap-1.5">
-        点击「加载更多」时追加
+        每次追加
         <AdminSettingField
           label-for="view-setting-load-more-size"
           :error="changes.errorOf('loadMoreSize')"
@@ -101,6 +101,10 @@
             <template #suffix>条</template>
           </el-input-number>
         </AdminSettingField>
+      </div>
+      <div class="inline-flex items-center gap-1.5">
+        <label for="view-setting-auto-load-more">滚动到底部自动加载</label>
+        <el-switch id="view-setting-auto-load-more" v-model="config.autoLoadMore" size="small" />
       </div>
     </div>
   </fieldset>

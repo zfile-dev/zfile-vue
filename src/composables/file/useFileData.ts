@@ -457,9 +457,8 @@ export default function useFileData() {
         openWithPreviewer(row, fileType)
       } else {
         downloadSingleFile(row)
+        clearSelection()
       }
-
-      clearSelection()
     } else {
       const rowPath = (row.path as string) || ''
       if (row.type === 'ROOT') {

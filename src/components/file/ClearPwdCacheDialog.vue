@@ -162,8 +162,8 @@ const handleRemove = (row: PwdCacheItem) => {
 const handleClearAll = async () => {
   try {
     await MessageBox.confirm(
-      `确定要清除所有 ${cacheList.value.length} 条密码缓存吗？`,
-      '清除密码缓存',
+      `确定要清空所有 ${cacheList.value.length} 条密码缓存吗？`,
+      '清空密码缓存',
       {
         type: 'warning',
         confirmButtonText: '清空',
@@ -171,11 +171,12 @@ const handleClearAll = async () => {
         danger: true,
       }
     )
-    clearPwdCache()
-    visible.value = false
-  } catch {
-    // 用户取消
+  } catch (reason) {
+    if (reason === 'cancel' || reason === 'close') return
+    throw reason
   }
+  clearPwdCache()
+  visible.value = false
 }
 
 const ElTableColumn = TableColumn<PwdCacheItem>

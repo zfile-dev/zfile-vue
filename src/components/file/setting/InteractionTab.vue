@@ -131,7 +131,7 @@
 
 <script setup lang="ts">
 import { computed, useId, type Component } from 'vue'
-import { isMobile } from '~/utils'
+import { isMobile, touchNavigation } from '~/utils/models/window'
 import useSetting from '~/composables/header/useSetting'
 import useFileInteractionConfig from '~/composables/file/useFileInteractionConfig'
 import DocumentTextIcon from '~icons/heroicons/document-text'
@@ -157,7 +157,9 @@ const {
   setOverride: setInteractionOverride,
   clearOverride: clearInteractionOverride,
 } = useFileInteractionConfig()
-const contextMenuLabel = computed(() => (isMobile.value ? '长按菜单' : '右键菜单'))
+const contextMenuLabel = computed(() =>
+  isMobile.value || touchNavigation.value ? '操作菜单' : '右键菜单'
+)
 const formatFileClickMode = (mode: string | null) => (mode === 'click' ? '单击' : '双击')
 const formatActionMode = (mode: string | null) => {
   if (mode === 'toolbar') return '悬浮操作条'

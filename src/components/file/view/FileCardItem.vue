@@ -13,7 +13,7 @@
     @contextmenu.prevent="emit('contextmenu', $event)"
   >
     <button
-      v-if="item.type !== 'BACK'"
+      v-if="item.type !== 'BACK' && item.type !== 'ROOT'"
       type="button"
       class="zf-file-card__selection-toggle zf-glass--chip"
       :class="{ 'is-selected': selected }"

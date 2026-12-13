@@ -11,9 +11,9 @@ interface FileListAnimationConfig {
 }
 
 interface UseFileListAnimationOptions {
-  fileListLengthRef?: Ref<number> | ComputedRef<number>
-  loadingRef?: Ref<boolean> | ComputedRef<boolean>
-  skeletonLoadingRef?: Ref<boolean> | ComputedRef<boolean>
+  fileListLengthRef: Ref<number> | ComputedRef<number>
+  loadingRef: Ref<boolean> | ComputedRef<boolean>
+  skeletonLoadingRef: Ref<boolean> | ComputedRef<boolean>
 }
 
 const ENTRANCE_STAGGER_MAX_ITEMS = 200
@@ -60,49 +60,48 @@ export default function useFileListAnimation({
     return parseMaxAnimatedItems(fileListAnimationConfig.value.maxAnimatedItems, 20)
   })
 
-  const enableListAnimation = computed(() => {
-    return (
-      loadingRef?.value !== true &&
+  const animationsEnabled = computed(
+    () =>
       !isMobile.value &&
-      (fileListLengthRef?.value || 0) <= fileListMaxAnimatedItems.value &&
       fileListAnimationConfig.value.enable !== false &&
       fileListAnimationConfig.value.mode !== 'none'
-    )
-  })
+  )
 
-  const entranceActive = ref(false)
-  let entranceTimer: ReturnType<typeof setTimeout> | null = null
-
-  if (skeletonLoadingRef) {
-    watch(skeletonLoadingRef, (visible, wasVisible) => {
-      if (entranceTimer !== null) {
-        clearTimeout(entranceTimer)
-        entranceTimer = null
+  const animationMode = ref<'light' | 'stagger' | null>(null)
+  watch(
+    [loadingRef, skeletonLoadingRef],
+    ([loading, skeletonVisible], [, wasSkeletonVisible], onCleanup) => {
+      if (loading || skeletonVisible) {
+        animationMode.value = null
+        return
       }
-      entranceActive.value = Boolean(wasVisible && !visible)
-      if (entranceActive.value) {
-        entranceTimer = setTimeout(() => {
-          entranceActive.value = false
-          entranceTimer = null
+
+      if (wasSkeletonVisible && fileListLengthRef.value <= ENTRANCE_STAGGER_MAX_ITEMS) {
+        animationMode.value = 'stagger'
+        const timer = setTimeout(() => {
+          animationMode.value = null
         }, ENTRANCE_STAGGER_DURATION)
+        onCleanup(() => clearTimeout(timer))
+      } else {
+        animationMode.value = 'light'
       }
-    })
-    onBeforeUnmount(() => {
-      if (entranceTimer !== null) {
-        clearTimeout(entranceTimer)
-      }
-    })
-  }
+    },
+    { immediate: true }
+  )
 
-  const enableEntranceStagger = computed(() => {
-    return (
-      entranceActive.value &&
-      !isMobile.value &&
-      (fileListLengthRef?.value || 0) <= ENTRANCE_STAGGER_MAX_ITEMS &&
-      fileListAnimationConfig.value.enable !== false &&
-      fileListAnimationConfig.value.mode !== 'none'
-    )
-  })
+  const enableListAnimation = computed(
+    () =>
+      animationMode.value === 'light' &&
+      animationsEnabled.value &&
+      fileListLengthRef.value <= fileListMaxAnimatedItems.value
+  )
+
+  const enableEntranceStagger = computed(
+    () =>
+      animationMode.value === 'stagger' &&
+      animationsEnabled.value &&
+      fileListLengthRef.value <= ENTRANCE_STAGGER_MAX_ITEMS
+  )
 
   return {
     fileListAnimationStyle,

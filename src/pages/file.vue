@@ -33,19 +33,14 @@
 
         <FileListSummary>
           <template #leading>
-            <button
+            <FileTreeTrigger
               v-if="tree?.ready && !tree.open"
-              type="button"
               data-open-file-tree
-              class="zf-file-index__tree-trigger"
-              aria-label="展开目录树"
               aria-controls="zfile-file-tree"
               :aria-expanded="tree.open"
-              :aria-haspopup="isMobile ? 'dialog' : undefined"
+              :aria-haspopup="tree.drawer ? 'dialog' : undefined"
               @click="tree.expand"
-            >
-              <PanelOpen aria-hidden="true" />目录
-            </button>
+            />
             <DialogReadme />
           </template>
         </FileListSummary>
@@ -118,7 +113,7 @@
 <script setup lang="ts">
 import { isMobile, normalizeAbsolutePath } from '~/utils'
 import FileTreeWorkspace from '~/components/file/tree/FileTreeWorkspace.vue'
-import PanelOpen from '~icons/lucide/panel-left-open'
+import FileTreeTrigger from '~/components/file/tree/FileTreeTrigger.vue'
 import FileListSummary from '~/components/file/FileListSummary.vue'
 const markViewLeaving = (el: Element) => el.setAttribute('data-file-view-leaving', '')
 
@@ -439,13 +434,6 @@ const loadUserRootPath = () => {
 </script>
 
 <style lang="scss" scoped>
-.zf-file-index__tree-trigger {
-  @apply inline-flex shrink-0 items-center gap-1 rounded-zf-md border border-border-light px-2 py-1 text-xs text-regular hover:bg-zf-hover;
-  svg {
-    width: 15px;
-    height: 15px;
-  }
-}
 .zf-file-index__content--fill-height {
   @apply flex h-full min-h-0 flex-col;
 }

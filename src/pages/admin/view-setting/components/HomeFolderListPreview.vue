@@ -62,34 +62,26 @@
               data-preview-fallback="tree"
               class="zf-browse-preview__summary flex min-h-14 items-center gap-2 py-2"
             >
-              <button
+              <FileTreeTrigger
                 v-if="config.fileTreeEnabled && (mobile || !desktopTreeOpen)"
                 ref="treeButton"
-                type="button"
-                class="inline-flex shrink-0 items-center gap-1 rounded-zf-md border border-border-light px-2 py-1 text-xs hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
                 data-preview-target="tree"
+                icon-anchor="horizontal"
                 :aria-controls="mobile && mobileTreeOpen ? treeId : undefined"
                 :aria-expanded="mobile ? mobileTreeOpen : desktopTreeOpen"
                 :aria-haspopup="mobile ? 'dialog' : undefined"
-                aria-label="展开目录树"
                 @click="openTree"
-              >
-                <i-lucide-panel-left-open
-                  class="size-3.5"
-                  data-preview-anchor="horizontal"
-                  aria-hidden="true"
-                />
-                目录
-              </button>
+              />
               <div
-                class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap tabular-nums text-secondary"
+                class="zf-browse-preview__counts flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap tabular-nums text-secondary"
+                :title="`${fileCount} 个文件，${folderCount} 个文件夹`"
               >
                 <span
                   >{{ selection.size ? '已选' : '全部' }}
                   <b class="font-medium text-primary">{{ summaryTotal }}</b></span
                 >
                 <span
-                  class="flex items-center gap-1.5 border-l border-border-light pl-2"
+                  class="zf-browse-preview__breakdown flex items-center gap-1.5 border-l border-border-light pl-2"
                   :aria-label="`${fileCount} 个文件，${folderCount} 个文件夹`"
                 >
                   <FileTypeIcon name="file-type-file" class="size-3.5" aria-hidden="true" />{{
@@ -101,12 +93,12 @@
                 </span>
               </div>
               <span
-                class="zf-browse-preview__view-switcher ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-zf-md border p-0.5"
+                class="ml-auto inline-flex shrink-0 items-center gap-1"
                 role="img"
                 aria-label="文件视图：列表、网格、画廊"
               >
                 <i-heroicons-list-bullet
-                  class="zf-browse-preview__view-current size-6 rounded-zf-sm p-1"
+                  class="zf-browse-preview__view-current size-6 rounded-zf-md p-1 text-zp"
                   aria-hidden="true"
                 />
                 <GridIcon class="size-6 p-1 text-secondary" aria-hidden="true" />
@@ -193,24 +185,20 @@
                       @favorite="toggleFavorite(entry.name)"
                     />
                   </div>
-                  <div v-if="hasMore" class="my-2 text-center">
-                    <el-tooltip
-                      placement="top"
-                      :content="`共 ${browseFiles.length} 个文件，已加载 ${loadedCount} 个，点击再加载 ${batchSize} 个`"
-                    >
-                      <el-button
-                        ref="loadButton"
-                        type="primary"
-                        size="small"
-                        :disabled="!batchSize"
-                        @click="loadMore"
-                        >加载更多</el-button
-                      >
-                    </el-tooltip>
-                  </div>
+                  <FileBatchFooter
+                    v-if="initialCount < sortedFiles.length"
+                    ref="batchFooter"
+                    :total="sortedFiles.length"
+                    :loaded="loadedCount"
+                    :batch-size="batchSize"
+                    :auto-load-more="config.autoLoadMore"
+                    :viewport="containerProps.ref.value"
+                    @load="appended += $event"
+                  />
                 </div>
               </div>
               <el-backtop
+                v-if="!batchFooterVisible || (hasMore && !mobile)"
                 class="zf-browse-preview__backtop"
                 :target="'#' + viewportId"
                 :bottom="8"
@@ -254,8 +242,14 @@
         <span data-preview-target="batch" role="status"
           >预览进度 · 已加载 {{ loadedCount }} / {{ browseFiles.length }} 项</span
         >
-        <el-button v-if="canJumpToLoadMore" link type="primary" size="small" @click="jumpToLoadMore"
-          >跳到加载更多</el-button
+        <el-button
+          v-if="canJumpToLoadMore"
+          link
+          type="primary"
+          size="small"
+          :disabled="config.autoLoadMore && !batchSize"
+          @click="jumpToLoadMore"
+          >{{ config.autoLoadMore ? '滚到底部试加载' : '跳到加载更多' }}</el-button
         >
       </div>
       <slot name="batch" />
@@ -264,8 +258,9 @@
 </template>
 
 <script setup lang="ts">
-import { useVirtualList } from '@vueuse/core'
-import type { ButtonInstance } from 'element-plus'
+import { useElementVisibility, useVirtualList } from '@vueuse/core'
+import { isAtScrollEnd } from '~/composables/file/useAutoLoadMore'
+import FileBatchFooter from '~/components/file/FileBatchFooter.vue'
 import CalendarDaysIcon from '~icons/heroicons/calendar-days'
 import CircleStackIcon from '~icons/heroicons/circle-stack'
 import DocumentTextIcon from '~icons/heroicons/document-text'
@@ -276,6 +271,7 @@ import type { ViewConfigVO } from '~/types/admin-setting'
 import { getFileIconName } from '~/utils'
 import BrowsePreviewHeader from './BrowsePreviewHeader.vue'
 import BrowsePreviewRow from './BrowsePreviewRow.vue'
+import FileTreeTrigger from '~/components/file/tree/FileTreeTrigger.vue'
 import BrowsePreviewTree from './BrowsePreviewTree.vue'
 import {
   browseFiles,
@@ -313,7 +309,7 @@ async function closeTree() {
   if (props.mobile) mobileTreeOpen.value = false
   else desktopTreeOpen.value = false
   await nextTick()
-  treeButton.value?.focus({ preventScroll: true })
+  treeButton.value?.focus()
 }
 
 const columns = [
@@ -424,14 +420,17 @@ function focusViewport() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) scrollTo(0)
   viewport?.focus({ preventScroll: true })
 }
-const loadButton = useTemplateRef<ButtonInstance>('loadButton')
+const batchFooter = useTemplateRef('batchFooter')
+const batchFooterVisible = useElementVisibility(() => batchFooter.value?.$el)
 function jumpToLoadMore() {
   const viewport = containerProps.ref.value
-  if (viewport) viewport.scrollTop = viewport.scrollHeight
-  loadButton.value?.ref?.focus({ preventScroll: true })
-}
-function loadMore() {
-  appended.value += Math.min(batchSize.value, sortedFiles.value.length - loadedCount.value)
+  if (!viewport) return
+  if (props.config.autoLoadMore && isAtScrollEnd(viewport)) {
+    batchFooter.value?.loadMore()
+    return
+  }
+  viewport.scrollTop = viewport.scrollHeight
+  if (!props.config.autoLoadMore) batchFooter.value?.focus()
 }
 </script>
 
@@ -470,13 +469,16 @@ function loadMore() {
 .zf-browse-preview-frame--mobile .zf-browse-preview__summary {
   @apply min-h-16;
 }
-.zf-browse-preview__view-switcher {
-  background: var(--zf-segment-track-bg);
-  border-color: var(--zf-segment-track-border);
+.zf-browse-preview__counts {
+  container-type: inline-size;
+}
+@container (max-width: 10.5rem) {
+  .zf-browse-preview__breakdown {
+    display: none;
+  }
 }
 .zf-browse-preview__view-current {
-  background: var(--zf-segment-thumb-bg);
-  box-shadow: var(--zf-segment-thumb-shadow);
+  background-color: rgb(var(--zf-text-zp-rgb) / 0.12);
 }
 .zf-browse-preview__columns {
   @apply grid items-center gap-2 tabular-nums;

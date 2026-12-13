@@ -956,10 +956,10 @@ useEventListener(
   gap: 28px;
 }
 .zf-file-menu-customize__stage {
-  @apply rounded-zf-md border border-border-light bg-zf-tile p-4;
+  @apply p-4;
 }
 .zf-file-menu-customize__stage--context {
-  @apply border-0 bg-transparent p-0;
+  @apply p-0;
 }
 .zf-file-menu-customize__surface {
   @apply rounded-zf-md border border-border-light bg-overlay p-1 shadow-lg;
@@ -1052,7 +1052,7 @@ useEventListener(
     gap: 16px;
   }
   .zf-file-menu-customize__stage {
-    @apply border-0 bg-transparent p-0;
+    @apply p-0;
   }
 }
 </style>

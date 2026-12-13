@@ -16,13 +16,10 @@
         :file-name="fileName"
         :model-value="blob"
         :language="format"
-        :compact="mode === 'split'"
-        :show-toolbar="false"
         :readonly="!!storageConfigStore.textEditUnavailableReason"
         :readonly-reason="storageConfigStore.textEditUnavailableReason"
         @load-text="onLoadText"
-        @change="onTextChange"
-        @saved="onSaved"
+        @change="text = $event"
       />
 
       <div
@@ -115,18 +112,11 @@ const codeWrap = computed({
 const text = ref('')
 const debouncedText = refDebounced(text, 250)
 const previewText = computed(() => (mode.value === 'split' ? debouncedText.value : text.value))
-const initialText = ref('')
-const baselineSet = ref(false)
 const loaded = ref(false)
 const blob = shallowRef<Blob | null>(null)
 
 const markdownViewer = ref<InstanceType<typeof MarkdownFileViewer>>()
 const vceRef = ref<InstanceType<typeof FileCodeEditor>>()
-
-// 换行归一化，避免 \r\n 与 \n 差异导致的误判
-const normalize = (s: string) => s.replace(/\r\n/g, '\n')
-
-const currentText = () => vceRef.value?.getCode() ?? ''
 
 const modeItems = computed(() => [
   { value: 'preview' as const, label: '预览', icon: EyeOutlineIcon, disabled: false },
@@ -143,62 +133,6 @@ const modeItems = computed(() => [
     disabled: !canEdit.value || !!storageConfigStore.textEditUnavailableReason,
   },
 ])
-
-const editorConfig = computed(() => vceRef.value?.config)
-const availableLanguages = computed(() => Object.keys(vceRef.value?.languages || {}))
-const availableEncodings = computed(() => vceRef.value?.encodings || {})
-const availableThemes = computed(() =>
-  vceRef.value?.themes ? Object.keys(vceRef.value.themes) : []
-)
-
-const editorLanguage = computed({
-  get: () => editorConfig.value?.language || props.format,
-  set: (val: string) => {
-    handleSelectLanguage(val)
-  },
-})
-
-const editorEncoding = computed({
-  get: () => editorConfig.value?.encoding || 'UTF-8',
-  set: (val: string) => {
-    handleSelectEncoding(val)
-  },
-})
-
-const editorTheme = computed({
-  get: () => editorConfig.value?.theme || 'default',
-  set: (val: string) => {
-    if (editorConfig.value) {
-      editorConfig.value.theme = val
-    }
-  },
-})
-
-const editorLineWrapping = computed({
-  get: () => !!editorConfig.value?.lineWrapping,
-  set: (val: boolean) => {
-    if (editorConfig.value) {
-      editorConfig.value.lineWrapping = val
-    }
-  },
-})
-
-const editorLineNumbers = computed({
-  get: () => !!editorConfig.value?.lineNumbers,
-  set: (val: boolean) => {
-    if (editorConfig.value) {
-      editorConfig.value.lineNumbers = val
-    }
-  },
-})
-
-const handleSelectLanguage = (lang: string) => {
-  vceRef.value?.ensureLanguageCode(lang)
-}
-
-const handleSelectEncoding = (enc: string) => {
-  vceRef.value?.ensureEncoding(enc)
-}
 
 onMounted(() => {
   if (!canEdit.value) {
@@ -218,29 +152,10 @@ onMounted(() => {
 
 const onLoadText = (value: string) => {
   text.value = value
-  if (!baselineSet.value) {
-    initialText.value = normalize(value)
-    baselineSet.value = true
-    if (normalize(value) === '' && !storageConfigStore.textEditUnavailableReason) {
-      autoEditEmptyFile.value = true
-    }
+  if (!loaded.value && value === '' && !storageConfigStore.textEditUnavailableReason) {
+    autoEditEmptyFile.value = true
   }
   loaded.value = true
-}
-
-const onSaved = () => {
-  initialText.value = normalize(currentText())
-}
-
-const onTextChange = (value: string) => {
-  text.value = value
-}
-
-const isDirty = () => {
-  if (!baselineSet.value) {
-    return false
-  }
-  return normalize(currentText()) !== initialText.value
 }
 
 const setMode = (value: FilePreviewMode) => {
@@ -252,44 +167,16 @@ const setMode = (value: FilePreviewMode) => {
   }
 }
 
-const toggleCodeWrap = () => {
-  codeWrap.value = !codeWrap.value
-}
-
-const setEditorTheme = (value: string) => {
-  editorTheme.value = value
-}
-
-const setEditorLineWrapping = (value: boolean) => {
-  editorLineWrapping.value = value
-}
-
-const setEditorLineNumbers = (value: boolean) => {
-  editorLineNumbers.value = value
-}
-
 defineExpose({
+  codeEditor: vceRef,
   markdownViewer,
-  isDirty,
   mode,
   codeWrap,
+  setCodeWrap: (value: boolean) => {
+    codeWrap.value = value
+  },
   modeItems,
-  editorConfig,
-  editorLanguage,
-  editorEncoding,
-  editorTheme,
-  editorLineWrapping,
-  editorLineNumbers,
-  availableLanguages,
-  availableEncodings,
-  availableThemes,
-  handleSelectLanguage,
-  handleSelectEncoding,
   setMode,
-  toggleCodeWrap,
-  setEditorTheme,
-  setEditorLineWrapping,
-  setEditorLineNumbers,
 })
 </script>
 

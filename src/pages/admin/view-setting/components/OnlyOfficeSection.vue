@@ -2,6 +2,7 @@
   <div>
     <AdminSettingGroup
       id="view-setting-onlyoffice"
+      class="zf-admin-onlyoffice"
       variant="card"
       :hue="VIEW_SECTION_HUES['view-setting-onlyoffice']"
       :icon="ServerStackIcon"
@@ -369,6 +370,22 @@ watch(config, () => {
 </script>
 
 <style scoped>
+.zf-admin-onlyoffice :deep(.zf-admin-setting-group__header) {
+  @apply flex-nowrap items-center;
+}
+.zf-admin-onlyoffice :deep(.zf-admin-setting-group__header > .min-w-0) {
+  min-width: 0;
+}
+.zf-admin-onlyoffice :deep(.zf-admin-setting-group__action) {
+  @apply flex-col items-end gap-0.5 self-center;
+}
+.zf-admin-onlyoffice :deep(.zf-admin-setting-group__title) {
+  @apply flex-wrap;
+}
+.zf-admin-onlyoffice :deep(.zf-admin-setting-group__description) {
+  @apply max-sm:text-xs max-sm:leading-5;
+}
+
 .zf-service-suggestion {
   @apply flex w-full flex-wrap items-start gap-x-3 gap-y-1 rounded-zf-md bg-zf-tile px-3 py-2 text-xs leading-5 text-regular;
 }

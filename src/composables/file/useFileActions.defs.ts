@@ -234,7 +234,6 @@ export function createActionDefs(env: ActionDefsEnv): ActionDef[] {
     {
       key: 'copyLink',
       label: '复制下载链接',
-      shortLabel: '复制链接',
       icon: IconLinkPlus,
       group: 'main',
       order: 60,

@@ -39,29 +39,11 @@
                 有效期 {{ row.expireLabel }}
               </small>
             </div>
-            <div class="zf-link-share-result__field">
-              <button
-                type="button"
-                class="min-w-0 flex-1 truncate text-left font-mono transition-colors"
-                :class="
-                  row.ready ? 'text-regular hover:text-zp' : 'cursor-default text-placeholder'
-                "
-                :title="row.ready ? row.value : ''"
-                :disabled="!row.ready"
-                @click="copyResultLink(row)"
-              >
-                {{ row.ready ? row.value : row.loading ? '生成中…' : '生成失败' }}
-              </button>
-              <el-button
-                type="primary"
-                link
-                class="zf-link-share-result__copy-action"
-                :disabled="!row.ready"
-                @click="copyResultLink(row)"
-              >
-                复制
-              </el-button>
-            </div>
+            <LinkResultField
+              :label="row.label"
+              :value="row.ready ? row.value : ''"
+              :loading="row.loading"
+            />
           </div>
         </section>
 
@@ -71,10 +53,17 @@
               <i-lucide-qr-code class="h-4 w-4 text-zp" aria-hidden="true" />
               <span>{{ activeQrLabel }}二维码</span>
             </div>
-            <el-radio-group v-if="showPathLink && showShortLink" v-model="activeQrType">
-              <el-radio-button value="pathLink">直链</el-radio-button>
-              <el-radio-button value="shortLink">短链</el-radio-button>
-            </el-radio-group>
+            <ZFilterSegment
+              v-if="showPathLink && showShortLink"
+              :model-value="activeQrType"
+              :responsive="false"
+              aria-label="二维码链接类型"
+              :options="[
+                { value: 'pathLink', label: '直链' },
+                { value: 'shortLink', label: '短链' },
+              ]"
+              @change="activeQrType = $event === 'pathLink' ? 'pathLink' : 'shortLink'"
+            />
           </div>
 
           <QrCodeDisplay
@@ -101,6 +90,7 @@
 
 <script setup lang="ts">
 import { formatPathForDisplay } from '~/utils'
+import LinkResultField from '~/components/file/LinkResultField.vue'
 import QrCodeDisplay from '~/components/common/QrCodeDisplay.vue'
 
 type LinkType = 'pathLink' | 'shortLink'
@@ -139,10 +129,6 @@ const props = defineProps<{
   pathQrLoading: boolean
   shortQrLoading: boolean
   shortLinkExpireLabel?: string
-}>()
-
-const emit = defineEmits<{
-  (_e: 'copy', _text: string): void
 }>()
 
 const fileInfo = computed(() => ({
@@ -206,11 +192,6 @@ const qrFilename = computed(
   () => `${fileInfo.value.name || 'link'}-${activeQrType.value}-qrcode.png`
 )
 
-const copyResultLink = (row: ResultRow) => {
-  if (!row.ready || !row.value) return
-  emit('copy', row.value)
-}
-
 watch(
   [() => props.showPathLink, pathQrReady, shortQrReady],
   ([showPath, pathReady, shortReady]) => {
@@ -226,10 +207,6 @@ watch(
 
 <style scoped lang="scss">
 @use '../link-share-result.scss';
-
-.zf-link-share-result__field {
-  border-color: var(--el-border-color-dark);
-}
 
 .zf-generate-link-single__file-summary {
   display: flex;

@@ -490,7 +490,7 @@
           />
         </div>
         <div class="zf-gallery__load-more" data-file-list-end="bottom">
-          <LoadMoreFile />
+          <LoadMoreFile :viewport="galleryBodyRef" />
         </div>
       </div>
       <aside

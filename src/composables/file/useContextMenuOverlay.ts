@@ -30,7 +30,8 @@ import type {
 
 export default function useContextMenuOverlay(
   actions: Ref<ContextMenuAction[]>,
-  onHide: () => void
+  onHide: () => void,
+  expandRoot: () => boolean
 ) {
   const visible = ref(false)
   const path = ref<string[]>([])
@@ -38,6 +39,7 @@ export default function useContextMenuOverlay(
   const panels = shallowReactive(new Map<number, ContextMenuPanelInstance>())
   const positions = ref<Record<number, ContextMenuPosition & { width?: number }>>({})
   const maxHeight = ref(640)
+  const availableHeight = ref(640)
   const maxWidth = ref(300)
   const scrolls = new Map<number, number>()
   const mobileBackEntries: Array<() => void> = []
@@ -61,7 +63,7 @@ export default function useContextMenuOverlay(
       left: position ? position.left + 'px' : '0px',
       top: position ? position.top + 'px' : '0px',
       maxWidth: (position?.width === undefined ? maxWidth.value : position.width) + 'px',
-      maxHeight: maxHeight.value + 'px',
+      maxHeight: (depth === 0 && expandRoot() ? availableHeight.value : maxHeight.value) + 'px',
       visibility: position ? 'visible' : 'hidden',
     }
   }
@@ -86,6 +88,7 @@ export default function useContextMenuOverlay(
     if (!visible.value || ticket !== revision) return
     const available = viewport()
     maxHeight.value = contextMenuMaxHeight(available)
+    availableHeight.value = available.height - 16
     maxWidth.value = available.width - 16
     await nextTick()
     if (!visible.value || ticket !== revision) return

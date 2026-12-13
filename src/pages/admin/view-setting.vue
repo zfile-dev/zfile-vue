@@ -6,8 +6,10 @@
       save-bar
     >
       <AdminPageHeader :title="PAGE_TITLE" />
-      <div class="-mx-1 overflow-x-auto px-1">
+      <div class="min-w-0">
+        <el-skeleton-item v-if="isMobile" variant="button" class="!h-10 !w-full" />
         <ZFilterSegment
+          v-else
           :model-value="activeTab"
           :options="tabOptions"
           :responsive="false"
@@ -37,8 +39,44 @@
     >
       <AdminPageHeader :title="PAGE_TITLE" />
 
-      <div class="-mx-1 overflow-x-auto px-1">
+      <div class="min-w-0">
+        <el-select
+          v-if="isMobile"
+          :model-value="activeTab"
+          size="large"
+          :data-admin-search-target="activeTab"
+          aria-label="切换显示设置分区"
+          @change="switchTab"
+        >
+          <template #label="{ label }"
+            ><span class="flex w-full items-center gap-2"
+              ><component
+                :is="tabOptions[tabIndex(activeTab)]?.icon"
+                class="h-4 w-4 text-zp"
+                aria-hidden="true"
+              />{{ label
+              }}<span class="ml-auto text-xs text-secondary"
+                >{{ tabIndex(activeTab) + 1 }} / {{ tabs.length }}</span
+              ></span
+            ></template
+          >
+          <el-option
+            v-for="tab in tabOptions"
+            :key="tab.value"
+            :value="tab.value"
+            :label="tab.label"
+          >
+            <span class="flex h-full items-center gap-2"
+              ><component :is="tab.icon" class="h-4 w-4" aria-hidden="true" />{{ tab.label
+              }}<span v-if="tab.dot" :class="['status-dot-sm ml-auto', tab.dot]"></span
+              ><span v-if="tab.dotLabel" class="text-xs text-secondary">{{
+                tab.dotLabel
+              }}</span></span
+            ></el-option
+          ></el-select
+        >
         <ZFilterSegment
+          v-else
           :model-value="activeTab"
           :options="tabOptions"
           :responsive="false"
@@ -95,6 +133,7 @@
 </template>
 
 <script setup lang="ts">
+import { isMobile } from '~/utils/models/window'
 import type { Component } from 'vue'
 import SwatchIcon from '~icons/heroicons/swatch'
 import EyeIcon from '~icons/heroicons/eye'
@@ -186,6 +225,7 @@ const {
     data.fileTreeEnabled ??= true
     data.rootViewMode ??= 'all'
     data.folderFirst ??= true
+    data.autoLoadMore ??= false
     data.announcement ??= ''
     return data
   },

@@ -1,5 +1,5 @@
 <template>
-  <div class="mb-4 shrink-0 rounded-zf-xl border border-zp/20 bg-zp/5 p-4 shadow-sm md:p-5">
+  <div class="mb-4 shrink-0 border-b border-border-light pb-4">
     <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
       <div class="flex min-w-0 flex-1 items-start gap-4">
         <div class="group relative mt-1 flex h-10 w-[72px] shrink-0 items-center">

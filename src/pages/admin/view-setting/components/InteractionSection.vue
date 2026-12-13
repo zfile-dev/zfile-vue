@@ -167,6 +167,7 @@ const downloadConfirm = computed(() => {
 
 const scene = ref<'pc' | 'mobile' | 'download'>('pc')
 const device = computed(() => (scene.value === 'download' ? null : devices[scene.value]))
+const confirmedCount = computed(() => downloads.filter((item) => config.value[item.key]).length)
 const sceneOptions = computed(() => [
   ...Object.values(devices).map((item) => ({
     value: item.value,
@@ -179,7 +180,9 @@ const sceneOptions = computed(() => [
     value: 'download' as const,
     title: '下载确认',
     icon: ArrowDownTrayIcon,
-    description: `${downloads.filter((item) => config.value[item.key]).length} 类下载需确认`,
+    description: confirmedCount.value
+      ? `${confirmedCount.value} 类下载开启常规确认`
+      : '常规确认已关闭',
   },
 ])
 </script>
