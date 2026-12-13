@@ -13,6 +13,7 @@ import QrCodeIcon from '~icons/heroicons/qr-code'
 import FingerPrintIcon from '~icons/heroicons/finger-print'
 import LockClosedIcon from '~icons/heroicons/lock-closed'
 import CloudArrowUpIcon from '~icons/heroicons/cloud-arrow-up'
+import ServerStackIcon from '~icons/heroicons/server-stack'
 import SignalIcon from '~icons/heroicons/signal'
 import GlobeAsiaAustraliaIcon from '~icons/heroicons/globe-asia-australia'
 import Squares2x2Icon from '~icons/heroicons/squares-2x2'
@@ -176,6 +177,14 @@ const buildCoreAdminMenuGroups = (options: AdminMenuOptions): AdminSidebarMenuGr
         href: '/admin/proxy-list',
         icon: GlobeAsiaAustraliaIcon,
         keywords: ['网络代理'],
+      },
+      {
+        id: 'mcp-setting',
+        order: 400,
+        name: 'MCP 服务',
+        href: '/admin/mcp-setting',
+        icon: ServerStackIcon,
+        keywords: ['MCP', 'AI', 'Agent', 'API Key'],
       },
     ],
   },
