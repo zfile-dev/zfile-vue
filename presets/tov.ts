@@ -1,8 +1,7 @@
-import { existsSync } from 'fs'
 import { resolve } from 'path'
 import { env, isProduction } from './shared/env.ts'
 import Vue from '@vitejs/plugin-vue'
-import Pages from 'vite-plugin-pages'
+import { filePages } from './pages.ts'
 import Icons from 'unplugin-icons/vite'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import ViteRestart from 'vite-plugin-restart'
@@ -43,25 +42,7 @@ export default () => {
     Vue({
       include: [/\.vue$/, /\.md$/],
     }),
-    Pages({
-      dirs: [
-        'src/pages',
-        ...(existsSync(resolve(import.meta.dirname, '../src/pro/pages')) ? ['src/pro/pages'] : []),
-      ],
-      extensions: ['vue', 'md', 'tsx'],
-      exclude: [
-        '**/pages/file.vue',
-        '401.vue',
-        '403.vue',
-        '404.vue',
-        '500.vue',
-        // 排除所有页面私有组件目录，防止注册为页面路由
-        '**/components/**',
-        '**/_*/**',
-        '**/_*.vue',
-        ...(isProduction ? ['dev/**'] : []),
-      ],
-    }),
+    filePages(isProduction),
     Layouts(),
     Icons({
       autoInstall: true,

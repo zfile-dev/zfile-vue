@@ -17,6 +17,7 @@ presets/types/components.d.ts
 !/docs/dialog-usage.md
 !/docs/admin-settings-usage.md
 !/docs/admin-user-filter.md
+!/docs/login-policy.md
 !/docs/download-tasks.md
 !/docs/frontend-dependencies.md
 !/docs/markdown-resources.md
@@ -27,5 +28,6 @@ presets/types/components.d.ts
 /.claude/settings.local.json
 
 /.design-refs/
+/.oil-ui/
 
 /.zfile-opensource-output
