@@ -24,12 +24,15 @@
       class="zf-audio-queue__list"
       role="listbox"
       aria-label="歌曲"
-      @keydown="navigateQueue"
+      @keydown="navigate"
     >
+      <div v-if="before" aria-hidden="true" :style="before" />
       <button
-        v-for="(track, index) in store.playlist"
+        v-for="{ item: track, index } in rows"
         :key="track.key"
-        :ref="(element) => setTrackRow(element, track.key)"
+        :data-media-index="index"
+        :aria-posinset="index + 1"
+        :aria-setsize="store.playlist.length"
         type="button"
         class="zf-audio-queue__track"
         role="option"
@@ -63,70 +66,32 @@
           class="h-4 w-4 shrink-0 animate-spin"
         />
       </button>
+      <div v-if="after" aria-hidden="true" :style="after" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
+import { useMediaWindow } from '~/composables/file/useMediaWindow'
+import { ref } from 'vue'
 import AudioButton from '~/components/file/preview/audio-player/ui/AudioButton.vue'
 import AudioCover from '~/components/file/preview/audio-player/ui/AudioCover.vue'
 import { useAudioPresentation } from '~/composables/audio/useAudioPresentation'
 const { store, playlistName, expanded, closeQueue, minimize, seek, play } = useAudioPresentation()
 const listRef = ref<HTMLElement | null>(null)
-const trackRows = new Map<string, HTMLElement>()
-function setTrackRow(element: Element | ComponentPublicInstance | null, key: string) {
-  if (element instanceof HTMLElement) trackRows.set(key, element)
-  else trackRows.delete(key)
-}
-function revealCurrent() {
-  const list = listRef.value
-  const track = store.currentTrack
-  const currentRow = track ? trackRows.get(track.key) : undefined
-  if (!list || !currentRow) return
-  const listRect = list.getBoundingClientRect()
-  const rowRect = currentRow.getBoundingClientRect()
-  if (rowRect.top < listRect.top) list.scrollTop += rowRect.top - listRect.top
-  else if (rowRect.bottom > listRect.bottom) list.scrollTop += rowRect.bottom - listRect.bottom
-}
+const { rows, before, after, navigate } = useMediaWindow(
+  listRef,
+  () => store.playlist,
+  () => store.currentIndex,
+  () => false,
+  68
+)
 function playTrack(index: number) {
   if (index === store.currentIndex) {
     seek(0)
     play()
   } else store.playTrackAt(index)
 }
-function navigateQueue(event: KeyboardEvent) {
-  if (
-    !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) ||
-    !(event.target instanceof HTMLButtonElement)
-  )
-    return
-  const buttons = Array.from(
-    listRef.value?.querySelectorAll<HTMLButtonElement>('button[data-track-key]') ?? []
-  )
-  const index = buttons.indexOf(event.target)
-  if (index < 0) return
-  event.preventDefault()
-  event.stopPropagation()
-  const next =
-    event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? buttons.length - 1
-        : Math.min(buttons.length - 1, Math.max(0, index + (event.key === 'ArrowUp' ? -1 : 1)))
-  buttons[next]?.focus({ preventScroll: true })
-  buttons[next]?.scrollIntoView({ block: 'nearest' })
-}
-watch(
-  () => store.currentIndex,
-  () => {
-    void nextTick(revealCurrent)
-  },
-  { flush: 'post' }
-)
-onMounted(() => {
-  void nextTick(revealCurrent)
-})
 </script>
 
 <style scoped>
@@ -175,7 +140,7 @@ onMounted(() => {
   gap: 10px;
   border: none;
   border-radius: var(--zf-radius-md);
-  min-height: 68px;
+  height: 68px;
   padding: 11px 10px;
   text-align: left;
   background: transparent;

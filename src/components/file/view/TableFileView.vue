@@ -29,8 +29,9 @@
     <el-table
       v-else-if="!fileDataStore.imgMode"
       id="ListTable"
-      ref="fileRef"
+      ref="fileTable"
       v-loading="basicLoading || refreshPill"
+      :data-file-loaded="fileDataStore.fileList.length"
       data-file-list-table
       :size="storageConfigStore.globalConfig?.tableSize as any"
       empty-text=""
@@ -44,15 +45,14 @@
         { 'zf-file-view--refreshing': refreshDim },
       ]"
       :span-method="groupSpanMethod"
-      :style="[fileListAnimationStyle, tableGutterStyle]"
-      :data="skeletonLoading ? skeletonData : tableData"
+      :style="[fileListAnimationStyle, tableGutterStyle, windowStyle]"
+      :data="skeletonLoading ? skeletonData : visible.items"
       @sort-change="sortChangeMethod"
       @row-click="tableClickRowWrapper"
       @row-dblclick="tableDbClickRowWrapper"
       @cell-mouse-enter="tableHoverRowWrapper"
       @cell-mouse-leave="tableLeaveRowWrapper"
       @row-contextmenu="rowContextMenuWrapper"
-      @selection-change="handleSelectionChange"
     >
       <template #empty>
         <div v-show="!fileListLoading">
@@ -69,11 +69,31 @@
 
       <el-table-column
         v-if="!isStorageRoot"
-        class-name="zf-file-table__col-selection"
+        class-name="zf-file-table__col-selection el-table-column--selection"
+        column-key="selection"
         :width="selectionColPx"
-        type="selection"
-        :selectable="checkSelectableWrapper"
-      />
+        :resizable="false"
+      >
+        <template #header>
+          <el-checkbox
+            aria-label="全选"
+            :size="storageConfigStore.globalConfig?.tableSize as any"
+            :disabled="skeletonLoading || !visibleSelectableRows.length"
+            :model-value="allVisibleSelected"
+            :indeterminate="selectedVisibleCount > 0 && !allVisibleSelected"
+            @change="toggleAllSelection"
+          />
+        </template>
+        <template #default="{ row }">
+          <FileRowCheckbox
+            v-if="!isGroupHeaderRow(row)"
+            :row="row"
+            :disabled="!checkSelectable(asFileItem(row))"
+            :size="storageConfigStore.globalConfig?.tableSize as any"
+            @toggle="toggleRowSelection(asFileItem(row))"
+          />
+        </template>
+      </el-table-column>
 
       <el-table-column
         prop="name"
@@ -149,6 +169,7 @@
                   :class="{ 'zf-file-table__filename--label': scope.row.type !== 'FILE' }"
                   :name="scope.row.displayName || scope.row.name"
                   :preserve-tail="scope.row.type === 'FILE'"
+                  :compact-name="compactNames?.get(scope.row.displayName || scope.row.name)"
                   :keyword="searchHighlightKeyword"
                 />
                 <FolderPasswordBadge
@@ -240,14 +261,14 @@
           <span>修改时间</span>
         </template>
         <template #default="scope">
-          <div v-show="skeletonLoading">
+          <div v-if="skeletonLoading">
             <el-skeleton animated>
               <template #template>
                 <el-skeleton-item variant="text" class="zf-file-table__skeleton-time" />
               </template>
             </el-skeleton>
           </div>
-          <div v-if="!skeletonLoading && !isGroupHeaderRow(scope.row)">
+          <div v-else-if="!isGroupHeaderRow(scope.row)">
             {{ scope.row.time }}
           </div>
         </template>
@@ -267,7 +288,7 @@
           <span>大小</span>
         </template>
         <template #default="scope">
-          <div v-show="skeletonLoading">
+          <div v-if="skeletonLoading">
             <el-skeleton animated>
               <template #template>
                 <el-skeleton-item
@@ -278,7 +299,7 @@
               </template>
             </el-skeleton>
           </div>
-          <div v-if="!skeletonLoading && !isGroupHeaderRow(scope.row)">
+          <div v-else-if="!isGroupHeaderRow(scope.row)">
             {{ fileSizeFilter(scope.row, null, scope.row.size) }}
           </div>
         </template>
@@ -296,7 +317,12 @@
           @chip="onEmptyChip"
         />
         <LoadMoreFile v-show="skeletonLoading !== true && basicLoading !== true" />
-        <div class="zf-file-table__audio-spacer" data-file-list-end="top" aria-hidden="true"></div>
+        <div
+          class="zf-file-table__audio-spacer"
+          :style="{ height: uiLayout.fileListOffset + 'px' }"
+          data-file-list-end="top"
+          aria-hidden="true"
+        ></div>
       </template>
     </el-table>
   </div>
@@ -309,7 +335,11 @@ import '~/assets/table-animation.scss'
 
 import { concatPathAndEncodeAll, fileSizeFilter, formatPathForDisplay, isMobile } from '~/utils'
 import useFileDataStore, { type FileListItem } from '~/stores/file-data'
+import { distinguishFileNames } from '~/utils/file-display-name'
 const fileDataStore = useFileDataStore()
+const compactNames = computed(() =>
+  compactRows.value ? distinguishFileNames(fileDataStore.fileList) : undefined
+)
 
 import useFileSearch from '~/composables/file/useFileSearch'
 const { showSearchResult, suspendSearch, searchResultKeyword } = useFileSearch()
@@ -319,6 +349,10 @@ const searchHighlightKeyword = computed(() =>
 )
 
 const router = useRouter()
+
+import useUiLayoutStore from '~/stores/ui-layout'
+import FileRowCheckbox from './FileRowCheckbox.vue'
+const uiLayout = useUiLayoutStore()
 
 import FileGroupHeader from '~/components/file/FileGroupHeader.vue'
 import FileDisplayName from '~/components/file/view/FileDisplayName.vue'
@@ -332,7 +366,11 @@ import useFileGrouping, { isGroupHeaderRow } from '~/composables/file/useFileGro
 import type { TableRenderRow } from '~/composables/file/grouping/types'
 import useFavorite from '~/composables/file/useFavorite'
 import useFileLocate, { setLocateReveal } from '~/composables/file/useFileLocate'
-import { isElementPlusTableScrollbarTarget } from '~/utils/element-plus-table'
+import { useFileGrid } from '~/composables/file/useFileViewport'
+import {
+  getTableScrollContent,
+  isElementPlusTableScrollbarTarget,
+} from '~/utils/element-plus-table'
 import useSetting from '~/composables/header/useSetting'
 import useRouterData from '~/composables/useRouterData'
 
@@ -377,17 +415,23 @@ const skeletonNameWidth = (index: number) =>
   `${SKELETON_NAME_WIDTHS[index % SKELETON_NAME_WIDTHS.length]}%`
 const skeletonSizeWidth = (index: number) => `${36 + ((index * 13) % 28)}%`
 
-import useFileSelect, { asFileItem, isSameFileItem } from '~/composables/file/useFileSelect'
-const { checkSelectable, selectRows, selectRowsChange, clearSelection, tableRowClassName } =
-  useFileSelect()
+import useFileSelect, { asFileItem, selectionKey } from '~/composables/file/useFileSelect'
+const {
+  checkSelectable,
+  selectRows,
+  selectedKeys,
+  toggleRowSelection,
+  toggleAllSelection,
+  retainVisibleSelection,
+  clearSelection,
+  tableRowClassName,
+} = useFileSelect()
 
-const fileRef = ref()
 const fileViewRootRef = ref<HTMLElement | null>(null)
 const { width: tableWidth } = useElementSize(fileViewRootRef)
 const compactRows = computed(
   () => isMobile.value || (tableWidth.value > 0 && tableWidth.value < 700)
 )
-const syncingTableSelection = ref(false)
 
 const blankClickIgnoreSelector = [
   '[data-file-item]',
@@ -504,6 +548,8 @@ const visibleSelectableRows = computed(() => {
   return sourceRows.filter((row) => checkSelectable(row as any))
 })
 
+watch(visibleSelectableRows, retainVisibleSelection)
+
 import useTableOperator from '~/composables/file/useTableOperator'
 import useShareTableOperator from '~/composables/file/useShareTableOperator'
 const { tableClickRow, tableDbClickRow, tableHoverRow, tableLeaveRow } = props.shareMode
@@ -561,6 +607,27 @@ const tableData = computed(() => {
   return grouped.value.tableRows
 })
 
+const fileTable = shallowRef<{ $el: HTMLElement } | null>(null)
+const tableContent = shallowRef<HTMLElement | null>(null)
+watch(
+  fileTable,
+  (table) => {
+    tableContent.value = table ? getTableScrollContent(table.$el) : null
+  },
+  { flush: 'post' }
+)
+const { visible, reveal } = useFileGrid(
+  tableContent,
+  () => (skeletonLoading.value ? [] : tableData.value),
+  46,
+  'table',
+  () => fileDataStore.fileListSource
+)
+const windowStyle = computed(() => ({
+  '--zf-table-before': visible.value.before + 'px',
+  '--zf-table-after': visible.value.after + 'px',
+}))
+
 const isStorageRoot = computed(
   () =>
     !props.shareMode &&
@@ -589,12 +656,16 @@ const forFileRow =
     handler(row, ...args)
   }
 
-const checkSelectableWrapper = (row: TableRenderRow) =>
-  !isGroupHeaderRow(row) && checkSelectable(asFileItem(row))
+// 行重新渲染时补回选中类。选择变化由 FileRowCheckbox 更新，不让整张表订阅选中集合。
+let selectionSnapshot = selectedKeys.value
+watch(selectedKeys, (keys) => {
+  selectionSnapshot = keys
+})
 
 const tableRowClassNameWrapper = ({ row, rowIndex }: { row: TableRenderRow; rowIndex: number }) => {
   if (isGroupHeaderRow(row)) return 'group-header-row'
-  return tableRowClassName({ row: asFileItem(row), rowIndex })
+  const base = tableRowClassName({ row: asFileItem(row), rowIndex: visible.value.start + rowIndex })
+  return selectionSnapshot.has(selectionKey(row)) ? base + ' select-row' : base
 }
 
 const bindTableRowElement = (element: unknown, row: TableRenderRow) => {
@@ -604,20 +675,23 @@ const bindTableRowElement = (element: unknown, row: TableRenderRow) => {
 
   const rowElement = element.closest<HTMLElement>('tr')
   if (rowElement) {
-    rowElement.dataset.fileItem = isGroupHeaderRow(row) ? 'group' : 'file'
+    const kind = isGroupHeaderRow(row) ? 'group' : 'file'
+    if (rowElement.dataset.fileItem !== kind) rowElement.dataset.fileItem = kind
+    if (!isGroupHeaderRow(row) && rowElement.dataset.fileType !== row.type)
+      rowElement.dataset.fileType = row.type
   }
 }
 
 const tableClickRowWrapper = (
   row: TableRenderRow,
-  column: { type?: string } | null,
+  column: { columnKey?: string } | null,
   event: MouseEvent
 ) => {
   if (isGroupHeaderRow(row)) {
     toggleGroup(row.__groupKey)
     return
   }
-  tableClickRow(row, event, column?.type === 'selection')
+  tableClickRow(row, event, column?.columnKey === 'selection')
 }
 
 const tableDbClickRowWrapper = forFileRow(tableDbClickRow)
@@ -625,51 +699,26 @@ const rowContextMenuWrapper = forFileRow(showFileMenu)
 const tableHoverRowWrapper = forFileRow(tableHoverRow)
 const tableLeaveRowWrapper = forFileRow(tableLeaveRow)
 
-const syncTableSelection = () => {
-  const table = fileRef.value
-  if (!table || skeletonLoading.value) {
-    return
-  }
-
-  syncingTableSelection.value = true
-  table.clearSelection()
-  visibleSelectableRows.value.forEach((row) => {
-    const matched = selectRows.value.some((selected) => isSameFileItem(selected, row))
-    table.toggleRowSelection(row, matched)
-  })
-
-  nextTick(() => {
-    syncingTableSelection.value = false
-  })
-}
-
-const handleSelectionChange = (selection: any[]) => {
-  if (syncingTableSelection.value) {
-    return
-  }
-  selectRowsChange(selection)
-}
-
-watch(
-  [() => selectRows.value, visibleSelectableRows, () => skeletonLoading.value],
-  () => {
-    if (skeletonLoading.value) {
-      return
-    }
-    nextTick(() => {
-      syncTableSelection()
-    })
-  },
-  { deep: false }
+// 表头和每行直接读取同一份选择状态，避免逐行回写表格触发重复计算。
+const selectableKeys = computed(() => new Set(visibleSelectableRows.value.map(selectionKey)))
+const selectedVisibleCount = computed(() => {
+  if (skeletonLoading.value || !selectRows.value.length) return 0
+  let count = 0
+  for (const key of selectedKeys.value) if (selectableKeys.value.has(key)) count++
+  return count
+})
+const allVisibleSelected = computed(
+  () =>
+    selectedVisibleCount.value > 0 &&
+    selectedVisibleCount.value === visibleSelectableRows.value.length
 )
 
-onMounted(() => {
-  nextTick(() => {
-    syncTableSelection()
+onMounted(() =>
+  setLocateReveal((name, type) => {
+    revealItem(name, type)
+    void reveal(name, type)
   })
-})
-
-onMounted(() => setLocateReveal(revealItem))
+)
 onBeforeUnmount(() => setLocateReveal(null))
 
 const ElTableColumn = TableColumn<TableRenderRow>
@@ -688,6 +737,11 @@ const ElTableColumn = TableColumn<TableRenderRow>
   @apply h-full;
   --el-table-header-bg-color: var(--zf-tile-bg);
   --el-table-row-hover-bg-color: var(--zf-hover-bg);
+
+  :deep(.el-table__body-wrapper .el-scrollbar__view) {
+    padding-block: var(--zf-table-before) var(--zf-table-after);
+    overflow-anchor: none;
+  }
 
   :deep(.el-table__header .cell) {
     @apply text-xs font-medium text-regular;
@@ -860,7 +914,6 @@ const ElTableColumn = TableColumn<TableRenderRow>
 }
 
 .zf-file-table__audio-spacer {
-  height: max(var(--audio-main-offset, 0px), var(--selection-bar-offset, 0px));
   pointer-events: none;
 }
 

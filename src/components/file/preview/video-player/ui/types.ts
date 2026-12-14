@@ -1,4 +1,7 @@
+import type { FileListItem } from '~/stores/file-data'
+
 export interface VideoTrack {
+  source?: FileListItem
   /** 文件名，同时作为列表内的唯一 key */
   name: string
   url?: string

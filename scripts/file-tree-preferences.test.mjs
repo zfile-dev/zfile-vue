@@ -1,17 +1,9 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as vue from 'vue'
 import { useStorage } from '@vueuse/core'
-import ts from 'typescript'
 
-const source = await readFile(
-  new URL('../src/composables/file/useFileTreePreferences.ts', import.meta.url),
-  'utf8'
-)
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-})
 function fixture(t, drawer) {
   const user = vue.reactive({ isLogin: false, username: '' }),
     mobile = vue.ref(false)
@@ -35,8 +27,9 @@ function fixture(t, drawer) {
       },
     },
   }
-  const exports = {}
-  new Function('require', 'exports', 'localStorage', outputText)((id) => deps[id], exports, storage)
+  const exports = loadModule('../src/composables/file/useFileTreePreferences.ts', deps, {
+    localStorage: storage,
+  })
   const scope = vue.effectScope()
   t.after(() => scope.stop())
   const prefs = scope.run(() => exports.default(drawer))

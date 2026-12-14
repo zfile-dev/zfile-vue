@@ -8,6 +8,7 @@
       :theme="currentTheme"
       :language="currentLangCode"
       :code="encodeModelValue"
+      :hide-save="hideSave"
       :readonly-reason="readonlyReason"
       @saved="onSaved"
       @change="emit('change', $event)"
@@ -106,6 +107,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  hideSave: Boolean,
   readonlyReason: {
     type: String,
     default: '',

@@ -1,3 +1,4 @@
+import { bindDeferredUrls } from './deferredUrls'
 import { createEventHook } from '@vueuse/core'
 import type { FileListResponse, SortChangePayload } from '~/types/file-list'
 import { concatPathAndEncodeAll, getPathBaseName } from '~/utils'
@@ -44,12 +45,6 @@ interface FileListRequestParam {
   orderDirection?: string
 }
 
-interface LoadFileConfigParam {
-  password?: string
-  storageKey?: string
-  path?: string
-}
-
 interface FileDataRow extends Partial<FileListItem> {
   name?: string
   type?: string
@@ -75,9 +70,20 @@ const {
 } = useFileLoading()
 const fileDataStore = useFileDataStore()
 const storageConfigStore = useStorageConfigStore()
+let activeLoad: { controller: AbortController; initial?: FileListRequestParam } | undefined
+
+const configFailure = shallowRef<{ message: string; retry: () => void } | null>(null)
+
+const cancelDirectoryLoad = () => {
+  configFailure.value = null
+  activeLoad?.controller.abort()
+  activeLoad = undefined
+}
+
 watch(
   [storageKey, currentPath],
   () => {
+    cancelDirectoryLoad()
     storageConfigStore.folderConfig.readmeText = null
   },
   { flush: 'sync' }
@@ -136,14 +142,9 @@ export default function useFileData() {
       loading.value = false
       return
     }
-    clearError()
-    loading.value = true
-
     const loadPath = (initParam?.path as string) || currentPath.value
-    markLoadingLocation(storageKey.value, loadPath)
     const resolvedPassword =
-      (initParam?.password as string) ||
-      getPathPwd(loadPath, { ignoreTempPassword: initParam?.init })
+      initParam?.password ?? getPathPwd(loadPath, { ignoreTempPassword: initParam?.init })
     const requestParam: FileListRequestParam = {
       storageKey: storageKey.value,
       path: loadPath,
@@ -152,6 +153,26 @@ export default function useFileData() {
       orderDirection: (searchParam.orderDirection ||
         storageConfigStore.globalConfig.defaultSortOrder) as string,
     }
+    // 只合并尚未完成的相同初始化。手动刷新和写入后的刷新必须读取新数据。
+    const pending = activeLoad?.initial
+    if (
+      initParam?.init &&
+      pending &&
+      pending.storageKey === requestParam.storageKey &&
+      pending.path === requestParam.path &&
+      pending.password === requestParam.password &&
+      pending.orderBy === requestParam.orderBy &&
+      pending.orderDirection === requestParam.orderDirection
+    ) {
+      return
+    }
+
+    cancelDirectoryLoad()
+    clearError()
+    loading.value = true
+    markLoadingLocation(storageKey.value, loadPath)
+    const controller = new AbortController()
+    activeLoad = { controller, initial: initParam?.init ? requestParam : undefined }
     const loadStartAt = Date.now()
 
     const requestStorageId = storageKey.value as string
@@ -162,21 +183,68 @@ export default function useFileData() {
       orderDirection: requestParam.orderDirection,
       skeletonLoading: skeletonLoading.value,
     })
-    loadFileListReq(requestParam)
-      .then((response: FileListResponse<FileDataRow>) => {
+    const isCurrent = () =>
+      activeLoad?.controller === controller &&
+      requestStorageId === storageKey.value &&
+      loadPath === currentPath.value
+    const listing = loadFileListReq({ ...requestParam, deferUrls: true }, controller.signal)
+    // 配置可先返回，但列表通过密码和访问校验后才能更新页面。
+    const fetchConfig = () =>
+      loadStorageConfigReq(
+        {
+          storageKey: requestStorageId,
+          path: loadPath,
+          password: resolvedPassword,
+        },
+        controller.signal
+      )
+        .then(({ data }) => {
+          if (!data?.permission || !data.metadata) throw new Error('目录配置不完整')
+          return { data }
+        })
+        .catch((error: unknown) => ({ error }))
+    const config = fetchConfig()
+    const applyConfig = async (request: ReturnType<typeof fetchConfig>) => {
+      const result = await request
+      if (!isCurrent()) return
+      if ('error' in result) {
+        const message =
+          getErrorPayload(result.error).msg ||
+          (result.error instanceof Error ? result.error.message : '目录配置读取失败')
+        configFailure.value = {
+          message,
+          retry: () => {
+            if (!isCurrent() || !configFailure.value) return
+            configFailure.value = null
+            void applyConfig(fetchConfig())
+          },
+        }
+        return
+      }
+      const raw = result.data
+      const folderConfig = {
+        ...raw,
+        ...normalizeGalleryPolicy(raw),
+      } as typeof storageConfigStore.folderConfig
+      storageConfigStore.updateFolderConfig(folderConfig)
+      if (typeof raw.rootPath === 'string') storageConfigStore.updateUserRootPath(raw.rootPath)
+      fileDataStore.updateOldStorageKey(requestStorageId)
+      return folderConfig
+    }
+    void listing
+      .then(async (response: FileListResponse<FileDataRow>) => {
+        if (!isCurrent()) return
         const passwordPattern = response.data.passwordPattern || ''
         putPathPwd(passwordPattern, requestParam.password, initParam?.rememberPassword)
 
-        if (requestStorageId !== storageKey.value || loadPath !== currentPath.value) {
-          logLoadFile('取消渲染', {
-            storageKey: requestStorageId,
-            path: loadPath,
-            costMs: Date.now() - loadStartAt,
-          })
-          return
-        }
-
         const fileList: FileDataRow[] = [...(response.data.files || [])]
+
+        if (response.data.deferredUrls) {
+          bindDeferredUrls(fileList, async (urlNames, signal) => {
+            const result = await loadFileListReq({ ...requestParam, urlNames }, signal)
+            return result.data.files
+          })
+        }
 
         if (loadPath !== '' && loadPath !== '/') {
           fileList.unshift({
@@ -187,9 +255,7 @@ export default function useFileData() {
         }
 
         const commitFileList = (galleryPolicy: GalleryPolicyInput) => {
-          if (requestStorageId !== storageKey.value || loadPath !== currentPath.value) {
-            return
-          }
+          if (!isCurrent()) return
 
           applyGalleryPolicy({
             storageKey: requestStorageId,
@@ -225,38 +291,17 @@ export default function useFileData() {
           }
         }
 
-        const configParam: LoadFileConfigParam = {
-          password: requestParam.password,
-          storageKey: requestStorageId,
-          path: loadPath,
-        }
-
-        if (requestStorageId === fileDataStore.oldStorageKey) {
-          commitFileList(storageConfigStore.folderConfig)
-          void loadFileConfig(configParam).catch((error: unknown) => {
-            console.warn('[文件列表加载] 更新目录配置失败', {
-              storageKey: requestStorageId,
-              path: loadPath,
-              error,
-            })
-          })
-          return
-        }
-
-        void loadFileConfig(configParam)
-          .then((folderConfig) => {
-            commitFileList(folderConfig || {})
-          })
-          .catch((error: unknown) => {
-            console.warn('[文件列表加载] 首次加载存储源配置失败，使用关闭自动画廊的安全默认值', {
-              storageKey: requestStorageId,
-              path: loadPath,
-              error,
-            })
-            commitFileList({})
-          })
+        const sameStorage = requestStorageId === fileDataStore.oldStorageKey
+        const lastPolicy = storageConfigStore.folderConfig
+        // 同源目录可先展示列表，但权限和可用操作必须等本次配置确认。
+        storageConfigStore.invalidateFolderConfig()
+        if (sameStorage) commitFileList(lastPolicy)
+        const folderConfig = await applyConfig(config)
+        if (!sameStorage && isCurrent()) commitFileList(folderConfig ?? {})
       })
       .catch((error: unknown) => {
+        if (!isCurrent()) return
+        controller.abort()
         const data = { code: getErrorCode(error) || undefined, msg: getErrorPayload(error).msg }
         const err = error as { message?: string }
         logLoadFile('失败', {
@@ -267,9 +312,10 @@ export default function useFileData() {
           costMs: Date.now() - loadStartAt,
         })
         const onConfirm = (password: string, rememberPassword: boolean) => {
-          loadFile({ password, rememberPassword })
+          if (isCurrent()) loadFile({ password, rememberPassword })
         }
         const onCancel = () => {
+          if (!isCurrent()) return
           loading.value = false
           if (
             (loadPath === '/' || loadPath === '') &&
@@ -320,6 +366,9 @@ export default function useFileData() {
             storageKey: requestStorageId,
           })
         }
+      })
+      .finally(() => {
+        if (activeLoad?.controller === controller) activeLoad.initial = undefined
       })
   }
 
@@ -402,33 +451,6 @@ export default function useFileData() {
     })
   }
 
-  const loadFileConfig = (loadFileParam: LoadFileConfigParam) => {
-    const requestStorageKey = loadFileParam.storageKey || storageKey.value
-    const requestPath = loadFileParam.path || currentPath.value
-    const param = {
-      storageKey: requestStorageKey,
-      path: requestPath,
-      password: loadFileParam.password,
-    }
-    return loadStorageConfigReq(param).then((res: { data: unknown }) => {
-      if (requestStorageKey !== storageKey.value || requestPath !== currentPath.value) {
-        return null
-      }
-
-      const rawFolderConfig = res.data as typeof storageConfigStore.folderConfig
-      const folderConfig = {
-        ...rawFolderConfig,
-        ...normalizeGalleryPolicy(rawFolderConfig),
-      }
-      storageConfigStore.updateFolderConfig(folderConfig)
-
-      if (requestStorageKey !== fileDataStore.oldStorageKey) {
-        fileDataStore.updateOldStorageKey(requestStorageKey || null)
-      }
-      return folderConfig
-    })
-  }
-
   const openRow = (row: FileDataRow, fromContextMenu?: boolean) => {
     if (!row?.name) {
       return
@@ -480,6 +502,7 @@ export default function useFileData() {
   }
 
   return {
+    configFailure,
     onDirectoryListed: directoryListed.on,
     loadFile,
     openRow,
@@ -489,6 +512,6 @@ export default function useFileData() {
     skeletonData,
     basicLoading,
     loading,
-    loadFileConfig,
+    cancelDirectoryLoad,
   }
 }

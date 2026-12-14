@@ -1,5 +1,9 @@
 <template>
-  <span :class="{ 'flex min-w-0 max-w-full whitespace-nowrap': preserveTail }" :title="name">
+  <span
+    :class="{ 'flex min-w-0 max-w-full whitespace-nowrap': preserveTail }"
+    :title="name"
+    :aria-label="compactName ? name : undefined"
+  >
     <span
       v-for="(parts, section) in sections"
       :key="section"
@@ -26,12 +30,12 @@
 import { splitByKeyword } from '~/utils'
 
 const props = withDefaults(
-  defineProps<{ name: string; preserveTail?: boolean; keyword?: string }>(),
+  defineProps<{ name: string; compactName?: string; preserveTail?: boolean; keyword?: string }>(),
   { preserveTail: true, keyword: '' }
 )
 
 const sections = computed(() => {
-  const name = props.name
+  const name = props.compactName || props.name
   const parts = splitByKeyword(name, props.keyword)
   if (!props.preserveTail) return [parts]
 

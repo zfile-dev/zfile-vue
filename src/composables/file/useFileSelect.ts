@@ -35,9 +35,22 @@ export const isSameFileItem = (left?: FileIdentity | null, right?: FileIdentity 
   return left.type === right.type && left.name === right.name && left.path === right.path
 }
 
-const includesFileItem = (list: FileItem[], target?: FileItem | null) => {
-  if (!target) return false
-  return list.some((item) => isSameFileItem(item, target))
+export const selectionKey = (item: FileIdentity) =>
+  JSON.stringify([item.type, item.path, item.name])
+const selectedKeys = computed(() => new Set(selectRows.value.map(selectionKey)))
+export const isSelected = (row: FileIdentity) => selectedKeys.value.has(selectionKey(row))
+
+export const mergeFileSelection = (base: FileItem[], additions: FileItem[]) => {
+  const keys = new Set(base.map(selectionKey))
+  const result = [...base]
+  for (const item of additions) {
+    const key = selectionKey(item)
+    if (!keys.has(key)) {
+      keys.add(key)
+      result.push(item)
+    }
+  }
+  return result
 }
 
 const activeSelectableItems = computed<FileItem[]>(() => {
@@ -54,7 +67,7 @@ const syncAnchorRow = (selection: FileItem[]) => {
     return
   }
 
-  if (!includesFileItem(selection, anchorRow.value)) {
+  if (!anchorRow.value || !selectedKeys.value.has(selectionKey(anchorRow.value))) {
     anchorRow.value = selection[selection.length - 1] || null
   }
 }
@@ -69,6 +82,13 @@ const findSelectableIndex = (target?: FileItem | null) => {
 }
 
 export default function useFileSelect() {
+  const retainVisibleSelection = (items: FileIdentity[]) => {
+    if (!selectRows.value.length) return
+    const visibleKeys = new Set(items.map(selectionKey))
+    const visibleSelection = selectRows.value.filter((item) => visibleKeys.has(selectionKey(item)))
+    if (visibleSelection.length !== selectRows.value.length) selectRows.value = visibleSelection
+  }
+
   const registerActiveView = (options: ActiveFileViewOptions) => {
     const token = Symbol(options.type || 'file-view')
     activeView.value = {
@@ -76,14 +96,7 @@ export default function useFileSelect() {
       token,
     }
 
-    if (selectRows.value.length > 0) {
-      const visibleSelection = selectRows.value.filter((item) =>
-        includesFileItem(activeSelectableItems.value, item)
-      )
-      if (visibleSelection.length !== selectRows.value.length) {
-        selectRows.value = visibleSelection
-      }
-    }
+    retainVisibleSelection(activeSelectableItems.value)
 
     devLog('file-select', 'register-view', {
       type: options.type,
@@ -119,7 +132,7 @@ export default function useFileSelect() {
     }
 
     const currentSelection = selectRows.value
-    const wasSelected = currentSelection.includes(row)
+    const wasSelected = isSelected(row)
     const shouldSelect = selected ?? !wasSelected
 
     if (shouldSelect) {
@@ -131,7 +144,7 @@ export default function useFileSelect() {
     }
 
     if (wasSelected) {
-      const nextSelection = currentSelection.filter((item) => item !== row)
+      const nextSelection = currentSelection.filter((item) => !isSameFileItem(item, row))
       selectRows.value = nextSelection
       syncAnchorRow(nextSelection)
     }
@@ -139,7 +152,7 @@ export default function useFileSelect() {
 
   const toggleAllSelection = () => {
     const selectableItems = activeSelectableItems.value
-    const shouldClear = selectRows.value.length === selectableItems.length
+    const shouldClear = selectableItems.every(isSelected)
     const nextSelection = shouldClear ? [] : [...selectableItems]
     selectRowsChange(nextSelection, { anchor: nextSelection[nextSelection.length - 1] || null })
   }
@@ -167,20 +180,10 @@ export default function useFileSelect() {
     const start = Math.min(anchorIndex, currentIndex)
     const end = Math.max(anchorIndex, currentIndex)
     const rangeItems = activeSelectableItems.value.slice(start, end + 1)
-    const nextSelection = [...selectRows.value]
-
-    for (const item of rangeItems) {
-      if (!includesFileItem(nextSelection, item)) {
-        nextSelection.push(item)
-      }
-    }
+    const nextSelection = mergeFileSelection(selectRows.value, rangeItems)
 
     selectRowsChange(nextSelection, { anchor: row })
     return nextSelection
-  }
-
-  const isSelected = (row: FileItem) => {
-    return includesFileItem(selectRows.value, row)
   }
 
   const tableRowClassName = ({
@@ -200,8 +203,7 @@ export default function useFileSelect() {
           ? 'zf-file-row--back'
           : 'zf-file-row--file'
     const openingClass = isNavigationTarget(row) ? ' zf-file-row--opening' : ''
-    const base = `zf-file-row ${typeClass}${openingClass}`
-    return isSelected(row) ? `${base} select-row` : base
+    return `zf-file-row ${typeClass}${openingClass}`
   }
 
   const selectRow = computed(() => {
@@ -245,8 +247,10 @@ export default function useFileSelect() {
 
   return {
     registerActiveView,
+    retainVisibleSelection,
     checkSelectable,
     tableRowClassName,
+    selectedKeys,
     selectRowsChange,
     selectRow,
     selectRows,

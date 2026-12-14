@@ -90,24 +90,6 @@
             <i-heroicons-plus class="mr-1 h-3.5 w-3.5" />添加文件夹
           </el-button>
         </template>
-        <el-dropdown v-if="isDev" trigger="click">
-          <button
-            type="button"
-            class="zf-icon-btn zf-icon-btn--md"
-            aria-label="开发调试操作"
-            title="开发调试操作"
-          >
-            <i-heroicons-ellipsis-horizontal class="h-4 w-4" />
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="loadMockInDialog">生成样例</el-dropdown-item>
-              <el-dropdown-item :disabled="!uploadMockMode" @click="clearMockInDialog">
-                清空样例
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
       </div>
     </div>
 
@@ -163,7 +145,6 @@ import { formatCount } from '~/composables/file/upload/formatCount'
 import useFileUpload from '~/composables/file/upload/useFileUpload'
 import useUploadDialogActions from '~/composables/file/upload/useUploadDialogActions'
 import useUploadPresentation from '~/composables/file/upload/useUploadPresentation'
-import useGlobalConfigStore from '~/stores/global-config'
 
 defineProps<{
   canUploadFile: boolean
@@ -191,18 +172,8 @@ const {
   totalSizeText,
   loadedSizeText,
 } = useUploadPresentation()
-const {
-  uploadMockMode,
-  clearFinishedInDialog,
-  loadMockInDialog,
-  clearMockInDialog,
-  pauseAllInDialog,
-  resumeAllInDialog,
-  cancelAllInDialog,
-} = useUploadDialogActions()
-
-const globalConfigStore = useGlobalConfigStore()
-const isDev = computed(() => globalConfigStore.zfileConfig?.env === 'dev')
+const { clearFinishedInDialog, pauseAllInDialog, resumeAllInDialog, cancelAllInDialog } =
+  useUploadDialogActions()
 
 const runningCount = computed(
   () => counts.value.uploading - counts.value.relay + counts.value.queued

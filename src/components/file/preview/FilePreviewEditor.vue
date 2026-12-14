@@ -87,7 +87,9 @@ const props = defineProps({
 })
 
 // 分享或搜索上下文可能尚未提供权限对象；可选链避免预览与关闭判定抛错。
-const canEdit = computed(() => !!storageConfigStore?.permission?.textEdit)
+const canEdit = computed(
+  () => !storageConfigStore.isSharePreview && !!storageConfigStore?.permission?.textEdit
+)
 
 const autoEditEmptyFile = ref(false)
 const mode = computed<FilePreviewMode>(() => {

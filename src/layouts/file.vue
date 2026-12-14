@@ -3,14 +3,7 @@
     <el-header>
       <FileHeader />
     </el-header>
-    <el-main
-      :class="
-        'el-main-' +
-        (isMobile
-          ? storageConfigStore.globalConfig?.mobileLayout
-          : storageConfigStore.globalConfig?.layout)
-      "
-    >
+    <el-main :class="'el-main-' + activeLayout">
       <router-view />
     </el-main>
     <el-footer>
@@ -21,7 +14,8 @@
 </template>
 
 <script setup lang="ts">
-import { isMobile, stripTrailingSlash } from '~/utils'
+import { stripTrailingSlash } from '~/utils'
+import { useActiveFileLayout } from '~/composables/file/useFilePageLayout'
 import FileFooter from '~/components/layout/FileFooter.vue'
 import FileHeader from '~/components/layout/FileHeader.vue'
 const DownloadTaskPanel = defineAsyncComponent(
@@ -38,6 +32,7 @@ import useStorageConfigStore from '~/stores/storage-config'
 
 const toast = useToast()
 const storageConfigStore = useStorageConfigStore()
+const activeLayout = useActiveFileLayout()
 
 import useGlobalConfigStore from '~/stores/global-config'
 const globalConfigStore = useGlobalConfigStore()

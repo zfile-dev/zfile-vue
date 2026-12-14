@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="zf-audio-button"
+    class="zf-btn-action zf-audio-button"
     :class="[
       { 'zf-audio-button--play': play, 'zf-audio-button--mobile-plain': plainOnMobile },
       size && `zf-audio-button--${size}`,
@@ -28,18 +28,11 @@ defineProps<{ play?: boolean; size?: 'large' | 'small'; plainOnMobile?: boolean 
   color: var(--zf-audio-muted);
   background: transparent;
   cursor: pointer;
-  transition:
-    background-color 200ms,
-    color 200ms,
-    transform 160ms;
 }
 .zf-audio-button:hover,
 .zf-audio-button[data-active='true'] {
   color: var(--zf-audio-accent-text);
   background: var(--zf-audio-hover);
-}
-.zf-audio-button:active {
-  transform: scale(0.94);
 }
 .zf-audio-button:focus-visible {
   outline: 2px solid var(--zf-audio-accent);
@@ -102,11 +95,6 @@ defineProps<{ play?: boolean; size?: 'large' | 'small'; plainOnMobile?: boolean 
   .zf-audio-button--play.zf-audio-button--small:hover {
     width: 44px;
     height: 44px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .zf-audio-button {
-    transition: none;
   }
 }
 </style>

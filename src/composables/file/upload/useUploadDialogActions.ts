@@ -7,9 +7,6 @@ export default function useUploadDialogActions() {
     pauseAllUploadTask,
     resumeAllUploadTask,
     cancelAllUploadTask,
-    uploadMockMode,
-    loadMockUploadTasks,
-    clearMockUploadTasks,
     clearALlFinishedUploadFile,
     clearALlErrorUploadFile,
     uploadProgressInfoStatistics,
@@ -31,24 +28,6 @@ export default function useUploadDialogActions() {
       return
     }
     toast.info('没有失败任务')
-  }
-
-  const loadMockInDialog = () => {
-    const result = loadMockUploadTasks()
-    if (result?.enabled) {
-      toast.success(`已生成 ${result.count} 个样例任务（仅用于预览样式，不会真实上传）`)
-      return
-    }
-    toast.warning('仅开发环境支持生成样例任务')
-  }
-
-  const clearMockInDialog = () => {
-    const result = clearMockUploadTasks()
-    if (result?.cleared) {
-      toast.success(`已清空样例任务（${result.count} 个）`)
-      return
-    }
-    toast.info('当前未开启预览模式')
   }
 
   const pauseAllInDialog = () => {
@@ -125,11 +104,8 @@ export default function useUploadDialogActions() {
   }
 
   return {
-    uploadMockMode,
     clearFinishedInDialog,
     clearErrorInDialog,
-    loadMockInDialog,
-    clearMockInDialog,
     pauseAllInDialog,
     resumeAllInDialog,
     cancelAllInDialog,

@@ -31,11 +31,13 @@
       control-width="lg"
       v-bind="changes.rowBinding('ignoreList')"
     >
-      <template #description> 上传时自动跳过，支持 <code class="code">*</code> 通配符。 </template>
+      <template #description>
+        上传时自动跳过，支持 <code class="code">*</code> 通配符。输入规则后按回车确认。
+      </template>
       <TagInput
         v-model="config.uploadIgnoreList"
         input-label="忽略上传文件规则"
-        placeholder="+ 添加规则，回车确认"
+        placeholder="+ 添加规则"
         :parse-input="parseUploadIgnoreInput"
         class="w-full"
       />

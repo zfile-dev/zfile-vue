@@ -2,6 +2,7 @@
   <teleport v-if="visible && urlList.length > 0" to="body">
     <div
       :class="{
+        'zf-image-preview--failed': imageError,
         'zf-image-preview--thumbnails': showThumbnails && canShowThumbnails && imageList.length > 1,
       }"
       class="zf-image-preview"
@@ -12,6 +13,7 @@
       @error.capture="handleViewerImageComplete"
     >
       <ElImageViewer
+        :key="viewerVersion"
         ref="viewerRef"
         :url-list="urlList"
         :initial-index="activeIndex"
@@ -25,6 +27,16 @@
         @error="handleError"
       >
         <template #default>
+          <div v-if="imageError" class="zf-image-preview__error">
+            <PreviewErrorState title="图片加载失败" :description="imageError">
+              <template #actions>
+                <el-button @click="reloadImage">
+                  <i-heroicons-arrow-path class="size-4" aria-hidden="true" />
+                  <span>重新加载</span>
+                </el-button>
+              </template>
+            </PreviewErrorState>
+          </div>
           <PreviewLoadingState
             v-if="currentImageLoading"
             class="pointer-events-none absolute inset-0"
@@ -47,7 +59,7 @@
               <button
                 v-if="enableFullscreen"
                 type="button"
-                class="zf-image-preview__header-button zf-image-preview__mobile-hidden"
+                class="zf-btn-action zf-image-preview__header-button zf-image-preview__mobile-hidden"
                 :class="{ active: isFullscreen }"
                 :aria-pressed="isFullscreen"
                 :title="isFullscreen ? '退出全屏' : '全屏'"
@@ -59,7 +71,7 @@
               </button>
               <button
                 type="button"
-                class="zf-image-preview__close-btn"
+                class="zf-btn-action zf-image-preview__close-btn"
                 title="关闭"
                 aria-label="关闭"
                 @click="handleClose"
@@ -101,7 +113,7 @@
         <template #toolbar="{ actions, prev, next, reset, setActiveItem }">
           <transition name="zf-image-preview-fade-up">
             <div
-              v-show="!isUiHidden"
+              v-show="!isUiHidden && !imageError"
               v-toolbar-api="{ actions, prev, next, reset, setActiveItem }"
               class="zf-image-preview__toolbar-container"
               :class="{ 'is-mobile': isMobile }"
@@ -122,7 +134,7 @@
                 <div class="zf-image-preview__zoom">
                   <button
                     type="button"
-                    class="zf-image-preview__tool-btn"
+                    class="zf-btn-action zf-image-preview__tool-btn"
                     title="缩小"
                     aria-label="缩小"
                     @click="actions('zoomOut')"
@@ -131,7 +143,7 @@
                   </button>
                   <button
                     type="button"
-                    class="zf-image-preview__zoom-value"
+                    class="zf-btn-action zf-image-preview__zoom-value"
                     title="重置缩放"
                     aria-label="重置缩放"
                     @click="reset()"
@@ -140,7 +152,7 @@
                   </button>
                   <button
                     type="button"
-                    class="zf-image-preview__tool-btn"
+                    class="zf-btn-action zf-image-preview__tool-btn"
                     title="放大"
                     aria-label="放大"
                     @click="actions('zoomIn')"
@@ -153,7 +165,7 @@
 
                 <button
                   type="button"
-                  class="zf-image-preview__tool-btn"
+                  class="zf-btn-action zf-image-preview__tool-btn"
                   title="向右旋转"
                   aria-label="向右旋转"
                   @click="actions('clockwise')"
@@ -162,7 +174,7 @@
                 </button>
                 <button
                   type="button"
-                  class="zf-image-preview__tool-btn"
+                  class="zf-btn-action zf-image-preview__tool-btn"
                   title="适应屏幕"
                   aria-label="适应屏幕"
                   @click="reset()"
@@ -175,7 +187,7 @@
                 <button
                   v-if="canShowThumbnails && imageList.length > 1"
                   type="button"
-                  class="zf-image-preview__tool-btn"
+                  class="zf-btn-action zf-image-preview__tool-btn"
                   :class="{ active: showThumbnails }"
                   :aria-pressed="showThumbnails"
                   title="图片列表"
@@ -187,7 +199,7 @@
 
                 <button
                   type="button"
-                  class="zf-image-preview__tool-btn zf-image-preview__mobile-hidden"
+                  class="zf-btn-action zf-image-preview__tool-btn zf-image-preview__mobile-hidden"
                   :class="{ active: isToolbarPinned }"
                   :aria-pressed="isToolbarPinned"
                   :title="isToolbarPinned ? '取消固定工具条' : '固定工具条'"
@@ -199,7 +211,7 @@
                 <button
                   v-if="enableDownload"
                   type="button"
-                  class="zf-image-preview__tool-btn"
+                  class="zf-btn-action zf-image-preview__tool-btn"
                   title="下载原图"
                   aria-label="下载原图"
                   @click="downloadCurrentImage"
@@ -226,6 +238,7 @@ import { ElImageViewer, type ImageViewerAction } from 'element-plus'
 import { useIdle } from '@vueuse/core'
 import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
 import ImagePreviewThumbs from '~/components/file/preview/ImagePreviewThumbs.vue'
+import PreviewErrorState from '~/components/file/preview/PreviewErrorState.vue'
 import PreviewLoadingState from '~/components/file/preview/PreviewLoadingState.vue'
 import useImagePreviewDialog from '~/composables/file/useImagePreviewDialog'
 import useStorageConfigStore from '~/stores/storage-config'
@@ -248,6 +261,8 @@ const {
   activeIndex,
   currentImage,
   currentImageLoading,
+  imageError,
+  retryImage,
   completeCurrentImageRequest,
   imagePreviewConfig,
   setActiveIndex,
@@ -292,7 +307,12 @@ const handleControlBlur = (event: FocusEvent) => {
     event.currentTarget.contains(event.relatedTarget)
 }
 const isUiHidden = computed(
-  () => isIdle.value && !isToolbarPinned.value && !isControlsHovered.value && !hasControlFocus.value
+  () =>
+    !imageError.value &&
+    isIdle.value &&
+    !isToolbarPinned.value &&
+    !isControlsHovered.value &&
+    !hasControlFocus.value
 )
 
 const canShowThumbnails = computed(() => imagePreviewConfig.value.showThumbnails !== false)
@@ -334,6 +354,15 @@ const startZoomObserver = () => {
   })
 }
 
+const viewerVersion = ref(0)
+const reloadImage = () => {
+  // 重建查看器以重新请求相同地址，保留原有签名参数。
+  viewerVersion.value++
+  zoomPercent.value = 100
+  void retryImage()
+  startZoomObserver()
+}
+
 const handleImageDoubleClick = (event: MouseEvent) => {
   if (!isElementPlusImageViewerImage(event.target) || !toolbarApi.value) return
   if (zoomPercent.value > 100) {
@@ -361,7 +390,6 @@ const downloadCurrentImage = () => {
   window.open(target.url, '_blank')
   logImagePreview('download', {
     name: target.name,
-    url: target.url,
     activeIndex: activeIndex.value,
   })
 }
@@ -439,7 +467,7 @@ const onGlobalKeyDown = (event: KeyboardEvent) => {
   if (event.defaultPrevented || !visible.value || !enableKeyboard.value) {
     return
   }
-  if (hasEditableFocus()) {
+  if (imageError.value || hasEditableFocus()) {
     return
   }
   const key = event.key?.toLowerCase?.()
@@ -507,11 +535,10 @@ const handleRotate = (deg: number) => {
   logImagePreview('rotate', { deg })
 }
 
-const handleError = (error: Event) => {
-  console.warn('[image-preview] 图片加载失败', error)
+const handleError = () => {
   logImagePreview('image.error', {
     activeIndex: activeIndex.value,
-    currentImage: currentImage.value,
+    name: currentImage.value?.name,
   })
 }
 
@@ -539,7 +566,8 @@ watch(
     } else {
       clearZoomObserver()
     }
-  }
+  },
+  { immediate: true }
 )
 
 onMounted(() => {
@@ -573,6 +601,15 @@ onBeforeUnmount(() => {
 .zf-image-preview--thumbnails {
   --zf-preview-bottom-space: 180px;
 }
+.zf-image-preview--failed .el-image-viewer__canvas {
+  visibility: hidden;
+}
+
+.zf-image-preview__error {
+  @apply absolute left-1/2 top-1/2 max-h-[70vh] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-zf-xl bg-surface px-4;
+  width: min(380px, calc(100% - 96px));
+}
+
 .zf-image-preview .el-image-viewer__wrapper {
   &.viewer-fade-enter-active,
   &.viewer-fade-leave-active {

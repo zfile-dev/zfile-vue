@@ -1,3 +1,4 @@
+import { needsUrl } from './deferredUrls'
 import { buildKkFileViewUrl } from '~/utils/models/path'
 import useKkFileViewOptions from '~/composables/file/useKkFileViewOptions'
 
@@ -63,7 +64,7 @@ export default function useFilePreview() {
   }
 
   const openImage = (row: PreviewRow) => {
-    const images: Array<{ name: string; url: string; thumbnailUrl?: string | null }> = []
+    const images: Array<{ name: string; url?: string; thumbnailUrl?: string | null }> = []
     let currIndex = 0
     const imagePreviewMode = globalConfigStore.zfileConfig.imagePreview.mode
     if (imagePreviewMode === 'only') {
@@ -74,18 +75,14 @@ export default function useFilePreview() {
         })
       }
     } else {
-      fileDataStore.filterFileByType('image').forEach((image, index) => {
-        if (!image.name || !image.url) {
+      fileDataStore.filterFileByType('image').forEach((image) => {
+        if (!image.name || (!image.url && !needsUrl(image))) {
           return
         }
         if (row.name === image.name) {
-          currIndex = index
+          currIndex = images.length
         }
-        images.push({
-          name: image.name,
-          url: image.url,
-          thumbnailUrl: image.thumbnailUrl,
-        })
+        images.push(image)
       })
     }
 

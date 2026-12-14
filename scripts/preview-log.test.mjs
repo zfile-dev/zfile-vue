@@ -1,20 +1,12 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
 import { ref } from 'vue'
 
 const createPreview = async (pathname, shareKey) => {
-  const source = await readFile(
-    new URL('../src/composables/file/useFilePreview.ts', import.meta.url),
-    'utf8'
-  )
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
   const calls = []
   const dependencies = {
+    './deferredUrls': loadModule('composables/file/deferredUrls.ts'),
     '~/utils/models/path': {},
     '~/utils': { concatPath: (dir, name) => `${dir}/${name}` },
     '~/composables/file/useKkFileViewOptions': { default: () => ({}) },
@@ -26,7 +18,7 @@ const createPreview = async (pathname, shareKey) => {
       default: () => ({ storageKey: ref('local-source'), routeRef: ref({ params: { shareKey } }) }),
     },
   }
-  for (const name of ['global-config', 'storage-config', 'file-data'])
+  for (const name of ['global-config', 'storage-config'])
     dependencies[`~/stores/${name}`] = { default: () => ({}) }
   for (const name of [
     'TextViewer',
@@ -38,15 +30,15 @@ const createPreview = async (pathname, shareKey) => {
     'ImagePreview',
   ])
     dependencies[`~/composables/file/use${name}Dialog`] = { default: () => ({ open() {} }) }
-  const exports = {}
-  vm.runInNewContext(outputText, {
-    exports,
+  dependencies['~/stores/file-data'] = {
+    default: () => ({
+      updateCurrentClickRow(row) {
+        this.currentClickRow = row
+      },
+    }),
+  }
+  const exports = loadModule('composables/file/useFilePreview.ts', dependencies, {
     window: { location: { pathname } },
-    console,
-    require: (name) => {
-      assert.ok(name in dependencies, `未配置依赖：${name}`)
-      return dependencies[name]
-    },
   })
   return { preview: exports.default(), calls }
 }
@@ -54,13 +46,13 @@ const createPreview = async (pathname, shareKey) => {
 for (const shareKey of ['qa-share', ['qa-share']]) {
   test(`分享预览上报包含当前分享的存储源和分享标识（${typeof shareKey}）`, async () => {
     const { preview, calls } = await createPreview('/share/qa-share', shareKey)
-    preview.reportPreviewLog({ path: '/images', name: 'sample.png' })
-    assert.deepEqual(calls, [['local-source', 'qa-share', '/images/sample.png']])
+    preview.openWithPreviewer({ path: '/images', name: 'sample.pdf', url: '/file' }, 'pdf')
+    assert.deepEqual(calls, [['local-source', 'qa-share', '/images/sample.pdf']])
   })
 }
 
 test('主站预览上报存储源，不带分享标识', async () => {
   const { preview, calls } = await createPreview('/local-source/images', undefined)
-  preview.reportPreviewLog({ path: '/images', name: 'sample.png' })
-  assert.deepEqual(calls, [['local-source', undefined, '/images/sample.png']])
+  preview.openWithPreviewer({ path: '/images', name: 'sample.pdf', url: '/file' }, 'pdf')
+  assert.deepEqual(calls, [['local-source', undefined, '/images/sample.pdf']])
 })

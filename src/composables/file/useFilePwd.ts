@@ -62,7 +62,6 @@ const normalizePasswordPattern = (pattern: string): string => {
     normalizedPattern = removeDuplicateSeparator(
       normalizedPattern.substring(0, normalizedPattern.length - 2) + '/**'
     )
-    console.log('检测到密码文件夹通配符 ** 前未写 /，自动将其修正为：', normalizedPattern)
   }
 
   return normalizedPattern
@@ -83,7 +82,6 @@ const initSessionCacheFromPersistent = (
     Object.keys(persistentCache.value).length !== 0
   ) {
     sessionCache.value = JSON.parse(JSON.stringify(persistentCache.value)) as PasswordCacheMap
-    console.log('检测到全量密码缓存为空，自动将其初始化为：', sessionCache.value)
   }
 }
 
@@ -348,6 +346,7 @@ export default function useFilePwd() {
     popPassword,
     clearPwdCache,
     getPwdCacheList,
+    hasSavedPassword: (key: string) => Object.keys(zfilePasswordCache.value[key] || {}).length > 0,
     removePwdCacheItem,
   }
 }

@@ -41,7 +41,6 @@ export default function useFileDownload() {
     const normalConfirmEnabled = globalConfig.enableNormalDownloadConfirm !== false
 
     const performDownload = () => {
-      console.log('进行指定文件下载, 文件:', targetRow)
       const filePath = removeDuplicateSeparator(`${targetRow.path || ''}/${targetRow.name}`)
       reportFileDownload(storageKey.value, filePath, 'file', 1, [targetRow.name as string])
       downloadFileUrl(targetRow.url as string, targetRow.name as string, targetRow.downloadUrl)

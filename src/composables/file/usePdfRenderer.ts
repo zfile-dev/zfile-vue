@@ -1,3 +1,4 @@
+import { previewHttpError } from '~/utils/preview-error'
 import { shallowRef, type Ref } from 'vue'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 import {
@@ -772,7 +773,7 @@ export default function usePdfRenderer({
       if (error instanceof InvalidPDFException) {
         loadError.value = '文件内容无效，请检查源文件是否为完整的 PDF。'
       } else if (error instanceof ResponseException && error.status) {
-        loadError.value = `文件服务返回 HTTP ${error.status}，请检查文件地址和访问权限。`
+        loadError.value = previewHttpError(error.status)
       } else if (error instanceof Error && error.name === 'PasswordException') {
         loadError.value = '此 PDF 受密码保护，请下载后使用支持密码的阅读器打开。'
       } else {

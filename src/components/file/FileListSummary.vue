@@ -118,7 +118,7 @@ const statisticsLabel = computed(() => {
           <button
             v-if="selectStatistics.isSelected"
             type="button"
-            class="zf-file-summary__clear flex size-7 shrink-0 items-center justify-center rounded-zf-md border-0 bg-transparent p-1 text-secondary transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
+            class="zf-btn-action zf-file-summary__clear flex size-7 shrink-0 items-center justify-center rounded-zf-md border-0 bg-transparent p-1 text-secondary transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
             aria-label="取消选择"
             title="取消选择"
             @click="clearSelection"

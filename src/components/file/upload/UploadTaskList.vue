@@ -18,7 +18,7 @@
         <button
           v-if="counts.error"
           type="button"
-          class="zf-upload-list__link"
+          class="zf-btn-action zf-upload-list__link"
           @click="retryAllErrorUploads"
         >
           全部重试
@@ -26,7 +26,7 @@
         <button
           v-if="counts.conflict"
           type="button"
-          class="zf-upload-list__link"
+          class="zf-btn-action zf-upload-list__link"
           @click="resolveAllConflictUploads"
         >
           处理 {{ counts.conflict }} 个同名冲突
@@ -60,7 +60,11 @@
         <span class="zf-upload-list__title">已暂停</span>
         <span class="tabular-nums">{{ formatCount(groups.paused.length) }}</span>
         <span class="flex-1" />
-        <button type="button" class="zf-upload-list__link" @click="resumeAllUploadTask">
+        <button
+          type="button"
+          class="zf-btn-action zf-upload-list__link"
+          @click="resumeAllUploadTask"
+        >
           全部继续
         </button>
       </div>
@@ -72,7 +76,7 @@
       />
       <div v-if="groups.paused.length > visiblePaused.length" class="zf-upload-list__more">
         <span>还有 {{ formatCount(groups.paused.length - visiblePaused.length) }} 项</span>
-        <button type="button" @click="pausedShown += PAGE_SIZE">
+        <button type="button" class="zf-btn-action" @click="pausedShown += PAGE_SIZE">
           再显示 {{ Math.min(PAGE_SIZE, groups.paused.length - visiblePaused.length) }} 项
         </button>
       </div>
@@ -95,7 +99,7 @@
       >
         <template v-if="groups.queued.length > visibleQueued.length">
           <span>还有 {{ formatCount(groups.queued.length - visibleQueued.length) }} 项</span>
-          <button type="button" @click="showMoreQueued">
+          <button type="button" class="zf-btn-action" @click="showMoreQueued">
             {{
               queuedShown === QUEUE_PREVIEW
                 ? '展开'
@@ -106,6 +110,7 @@
         <button
           v-if="queuedShown > QUEUE_PREVIEW"
           type="button"
+          class="zf-btn-action"
           @click="queuedShown = QUEUE_PREVIEW"
         >
           收起
@@ -137,7 +142,7 @@
         <span class="flex-1" />
         <button
           type="button"
-          class="zf-upload-list__link zf-upload-list__link--muted"
+          class="zf-btn-action zf-upload-list__link zf-upload-list__link--muted"
           @click.stop="clearALlFinishedUploadFile"
         >
           清除
@@ -152,7 +157,7 @@
         />
         <div v-if="groups.finished.length > visibleFinished.length" class="zf-upload-list__more">
           <span>还有 {{ formatCount(groups.finished.length - visibleFinished.length) }} 项</span>
-          <button type="button" @click="finishedShown += PAGE_SIZE">
+          <button type="button" class="zf-btn-action" @click="finishedShown += PAGE_SIZE">
             再显示 {{ Math.min(PAGE_SIZE, groups.finished.length - visibleFinished.length) }} 项
           </button>
         </div>

@@ -4,6 +4,7 @@ import {
   getAvailablePreviewers,
   sortPreviewersByPriority,
 } from '../utils'
+import { needsUrl, resolveFileUrls } from '~/composables/file/deferredUrls'
 import { defineStore } from 'pinia'
 import type { DirectoryCacheInfo } from '~/types/home'
 
@@ -87,39 +88,29 @@ export const resolveFileIconName = (
   return 'file'
 }
 
-const processFileItem = (
+const resolveFilePresentation = (
   item: FileListItem,
   previewerPriorityMap: Record<string, number> | null,
   kkFileViewConfigured: boolean,
   onlyOfficeConfigured: boolean
-): FileListItem => {
-  if (item.type === 'FILE' && item.preview !== null) {
-    const effectiveName = item.displayName || item.name
-    const previewers = sortPreviewersByPriority(
-      getAvailablePreviewers(effectiveName).filter(
-        (previewer) =>
-          (previewer.key !== 'kkfileview' || kkFileViewConfigured) &&
-          (previewer.key !== 'office' || onlyOfficeConfigured)
-      ),
-      previewerPriorityMap
-    )
+) => {
+  const effectiveName = item.displayName || item.name
+  const previewers = sortPreviewersByPriority(
+    getAvailablePreviewers(effectiveName).filter(
+      (previewer) =>
+        (previewer.key !== 'kkfileview' || kkFileViewConfigured) &&
+        (previewer.key !== 'office' || onlyOfficeConfigured)
+    ),
+    previewerPriorityMap
+  )
 
-    item.availablePreviewers = previewers
-
-    const defaultPreviewer = previewers[0]
-    if (defaultPreviewer) {
-      item.fileType = defaultPreviewer.key
-      item.preview = constant.previewFileType.indexOf(defaultPreviewer.key) !== -1
-    } else {
-      item.fileType = undefined
-      item.preview = false
-    }
+  const fileType = previewers[0]?.key
+  return {
+    availablePreviewers: previewers,
+    fileType,
+    preview: !!fileType && constant.previewFileType.includes(fileType),
+    icon: resolveFileIconName({ type: item.type, name: effectiveName, fileType }),
   }
-
-  if (!item.icon) {
-    item.icon = resolveFileIconName(item)
-  }
-  return item
 }
 
 const parsePreviewerPriorityMap = (raw: string): Record<string, number> | null => {
@@ -132,6 +123,45 @@ const parsePreviewerPriorityMap = (raw: string): Record<string, number> | null =
   }, {})
 
   return Object.keys(normalized).length > 0 ? normalized : null
+}
+
+const processFileList = (items: FileListItem[]) => {
+  const storageConfigStore = useStorageConfigStore()
+  const kkFileViewConfigured = Boolean(storageConfigStore.globalConfig.kkFileViewUrl?.trim())
+  const onlyOfficeConfigured = Boolean(storageConfigStore.globalConfig.onlyOfficeUrl?.trim())
+  let previewerPriorityMap: Record<string, number> | null = null
+  try {
+    const priorityStr = storageConfigStore.globalConfig?.previewerPriority
+    if (priorityStr) {
+      previewerPriorityMap = parsePreviewerPriorityMap(priorityStr)
+    }
+  } catch (e) {
+    // 解析失败，使用默认优先级
+  }
+  // 文件类型映射和预览器优先级可以随站点配置变化，按本批列表复用。
+  const bySuffix = new Map<string, ReturnType<typeof resolveFilePresentation>>()
+  return items.map((item) => {
+    if (item.type !== 'FILE' || item.preview === null) {
+      if (!item.icon) item.icon = resolveFileIconName(item)
+      return item
+    }
+    const suffix = getFileSuffix(item.displayName || item.name)
+    let info = bySuffix.get(suffix)
+    if (!info) {
+      info = resolveFilePresentation(
+        item,
+        previewerPriorityMap,
+        kkFileViewConfigured,
+        onlyOfficeConfigured
+      )
+      bySuffix.set(suffix, info)
+    }
+    item.availablePreviewers = info.availablePreviewers
+    item.fileType = info.fileType
+    item.preview = info.preview
+    if (!item.icon) item.icon = info.icon
+    return item
+  })
 }
 
 const useFileDataStore = defineStore('fileDataStore', {
@@ -204,22 +234,8 @@ const useFileDataStore = defineStore('fileDataStore', {
       this.currentRightClickRow = val
     },
     updateFileList(val: FileListItem[]) {
+      this.fileListSource = processFileList(val)
       const storageConfigStore = useStorageConfigStore()
-      const kkFileViewConfigured = Boolean(storageConfigStore.globalConfig.kkFileViewUrl?.trim())
-      const onlyOfficeConfigured = Boolean(storageConfigStore.globalConfig.onlyOfficeUrl?.trim())
-      let previewerPriorityMap: Record<string, number> | null = null
-      try {
-        const priorityStr = storageConfigStore.globalConfig?.previewerPriority
-        if (priorityStr) {
-          previewerPriorityMap = parsePreviewerPriorityMap(priorityStr)
-        }
-      } catch (e) {
-        // 解析失败，使用默认优先级
-      }
-      this.fileListSource = val.map((item) =>
-        processFileItem(item, previewerPriorityMap, kkFileViewConfigured, onlyOfficeConfigured)
-      )
-
       const loadSize = resolveInitialLoadSize(
         this.fileListSource.length,
         storageConfigStore.globalConfig.maxShowSize
@@ -238,12 +254,35 @@ const useFileDataStore = defineStore('fileDataStore', {
         })
       }
     },
+    appendFileList(additions: FileListItem[]) {
+      if (!additions.length) return
+      this.fileListSource.push(...processFileList(additions))
+      const initialSize = resolveInitialLoadSize(
+        this.fileListSource.length,
+        useStorageConfigStore().globalConfig.maxShowSize
+      )
+      this.loadFileSize = Math.max(this.loadFileSize, initialSize)
+    },
     updateOldStorageKey(val: string | null) {
       this.oldStorageKey = val
     },
-    updateLoadFileSize(val: number) {
+    async updateLoadFileSize(val: number) {
+      const source = this.fileListSource
+      const back = source[0]?.type === 'BACK' ? 1 : 0
+      const previous = this.loadFileSize
+      const batch = source.slice(previous + back, val + back)
+      if (batch.some(needsUrl)) {
+        try {
+          await resolveFileUrls(batch)
+        } catch {
+          if (source === this.fileListSource) useToast().error('文件链接加载失败，请重试')
+          return false
+        }
+        if (source !== this.fileListSource || this.loadFileSize > val) return false
+      }
       this.hasLoadedMore = true
       this.loadFileSize = val
+      return true
     },
   },
 })

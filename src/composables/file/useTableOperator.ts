@@ -4,7 +4,7 @@ import useFileInteractionConfig from '~/composables/file/useFileInteractionConfi
 import useFileDataStore from '~/stores/file-data'
 import useFileData from '~/composables/file/useFileData'
 import useFileLoading from '~/composables/file/useFileLoading'
-import useFileSelect from '~/composables/file/useFileSelect'
+import useFileSelect, { mergeFileSelection } from '~/composables/file/useFileSelect'
 import useFileViewSelection from '~/composables/file/useFileViewSelection'
 
 export interface TableRow {
@@ -128,10 +128,6 @@ const resetDragSelectionState = () => {
   dragBaseSelection.value = []
 }
 
-const includesSelectionRow = (selection: FileItem[], row: TableRow) => {
-  return selection.some((item) => isSameRow(item as unknown as TableRow, row))
-}
-
 const resolveLinearDragSelection = (
   rows: TableRow[],
   anchorIndex: number,
@@ -145,13 +141,7 @@ const resolveLinearDragSelection = (
     return rangeItems
   }
 
-  const nextSelection = [...dragBaseSelection.value]
-  for (const item of rangeItems) {
-    if (!includesSelectionRow(nextSelection, item as unknown as TableRow)) {
-      nextSelection.push(item)
-    }
-  }
-  return nextSelection
+  return mergeFileSelection(dragBaseSelection.value, rangeItems)
 }
 
 watch(

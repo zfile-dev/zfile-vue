@@ -8,6 +8,7 @@ export interface SortChangePayload {
 export interface FileListResponse<TFile = FileItem> {
   data: {
     files?: TFile[]
+    deferredUrls?: boolean
     passwordPattern?: string
     cache?: DirectoryCacheInfo | null
   }

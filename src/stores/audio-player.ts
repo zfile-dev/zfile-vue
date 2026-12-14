@@ -1,3 +1,4 @@
+import type { FileListItem } from '~/stores/file-data'
 import { defineStore } from 'pinia'
 import { formatClock } from '~/utils'
 import { registerUserPreference } from '~/composables/user-preference/useUserPreferenceSync'
@@ -7,6 +8,8 @@ export interface AudioTrack {
   key: string
   name: string
   url: string
+  source?: FileListItem
+  lyricsFile?: FileListItem
 }
 
 export interface AudioTrackMetadata {
@@ -173,7 +176,7 @@ const useAudioPlayerStore = defineStore('audioPlayer', {
       const playing = this.currentTrack
       if (playing) {
         const next = tracks.find((track) => track.key === playing.key)
-        if (next) next.url = playing.url
+        if (next && playing.url) next.url = playing.url
       }
 
       this.playlist = tracks
@@ -219,7 +222,7 @@ const useAudioPlayerStore = defineStore('audioPlayer', {
       for (let i = 0; i < limit; i++) {
         if (i === this.currentIndex) continue
         if (this.playlist[i].key !== tracks[i].key) continue
-        this.playlist[i].url = tracks[i].url
+        this.playlist[i] = tracks[i]
       }
     },
 

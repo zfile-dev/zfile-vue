@@ -234,7 +234,7 @@ export default function useFileLocate() {
     // 目标下标可能超出当前渲染窗口，扩窗后才会渲染出行
     const needSize = index + 1
     if (fileDataStore.loadFileSize !== -1 && fileDataStore.loadFileSize < needSize) {
-      fileDataStore.updateLoadFileSize(needSize)
+      if (!(await fileDataStore.updateLoadFileSize(needSize))) return
     }
 
     // 分组折叠时目标行不在 DOM，先请当前视图展开目标所在分组

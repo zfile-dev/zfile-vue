@@ -4,14 +4,17 @@
       ref="thumbsWrapRef"
       class="zf-image-preview__thumbs-track zf-scrollbar"
       :class="{ 'cursor-grabbing': isDragging, 'cursor-grab': !isDragging }"
+      @keydown="navigate"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
     >
+      <div v-if="before" aria-hidden="true" :style="before" />
       <button
-        v-for="(item, index) in images"
-        :key="`${item.url}-${index}`"
+        v-for="{ item, index } in rows"
+        :key="index"
+        :data-media-index="index"
         type="button"
         :class="['zf-image-preview__thumb-item', { active: index === activeIndex }]"
         :title="item.name || `图片${index + 1}`"
@@ -21,6 +24,7 @@
         @click.stop="onThumbClick(index, $event)"
       >
         <img
+          v-if="item.url"
           v-lazy-image="{ key: `${item.url}-${index}`, url: getThumbSrc(item) }"
           class="zf-image-preview__thumb-image"
           :alt="item.name || `图片${index + 1}`"
@@ -28,16 +32,19 @@
           @error="handleThumbError(item)"
         />
       </button>
+      <div v-if="after" aria-hidden="true" :style="after" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useMediaWindow } from '~/composables/file/useMediaWindow'
 import type { PropType } from 'vue'
+import { resolveFileUrls } from '~/composables/file/deferredUrls'
 import useLazyImageLoading from '~/composables/file/useLazyImageLoading'
 
 interface PreviewThumbImage {
-  url: string
+  url?: string
   name?: string
   thumbnailUrl?: string | null
 }
@@ -66,7 +73,7 @@ const { vLazyImage } = useLazyImageLoading({
 const failedThumbnails = reactive(new Set<string>())
 
 const getThumbSrc = (item: PreviewThumbImage) =>
-  item.thumbnailUrl && !failedThumbnails.has(item.thumbnailUrl) ? item.thumbnailUrl : item.url
+  item.thumbnailUrl && !failedThumbnails.has(item.thumbnailUrl) ? item.thumbnailUrl : item.url || ''
 
 const handleThumbError = (item: PreviewThumbImage) => {
   if (item.thumbnailUrl) {
@@ -74,24 +81,28 @@ const handleThumbError = (item: PreviewThumbImage) => {
   }
 }
 
-const scrollActiveIntoView = (behavior: 'instant' | 'smooth' = 'smooth') => {
-  nextTick(() => {
-    const wrap = thumbsWrapRef.value
-    if (!wrap) {
-      return
-    }
-    const activeElement = wrap.querySelector('[data-preview-thumb-active]')
-    if (activeElement) {
-      activeElement.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'instant'
-          : behavior,
-        block: 'nearest',
-        inline: 'center',
-      })
-    }
-  })
-}
+const { rows, before, after, navigate } = useMediaWindow(
+  thumbsWrapRef,
+  () => props.images,
+  () => props.activeIndex,
+  () => true,
+  71
+)
+
+watch(
+  rows,
+  (current, _, onCleanup) => {
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    void resolveFileUrls(
+      current.map(({ item }) => item),
+      controller.signal
+    ).catch(() => {
+      // 点击缩略图时由主图请求重试并提示。
+    })
+  },
+  { immediate: true }
+)
 
 const selectThumb = (index: number) => {
   emit('select', index)
@@ -134,32 +145,15 @@ const onThumbClick = (index: number, event: MouseEvent) => {
   if (hasDragged.value && event.detail !== 0) return
   selectThumb(index)
 }
-
-watch(
-  () => props.activeIndex,
-  (index, previousIndex) => {
-    scrollActiveIntoView(Math.abs(index - previousIndex) > 1 ? 'instant' : 'smooth')
-  }
-)
-
-watch(
-  () => props.images.length,
-  () => {
-    scrollActiveIntoView('instant')
-  }
-)
-
-onMounted(() => {
-  scrollActiveIntoView('instant')
-})
 </script>
 
 <style lang="scss" scoped>
 .zf-image-preview__thumbs-container {
-  @apply pointer-events-none flex max-w-full justify-center;
+  @apply pointer-events-none flex min-w-0 justify-center;
+  max-width: calc(100vw - 32px);
 }
 .zf-image-preview__thumbs-track {
-  @apply pointer-events-auto flex max-w-full overflow-x-auto;
+  @apply pointer-events-auto flex min-w-0 max-w-full overflow-x-auto;
   gap: 7px;
   padding: 6px;
   border-radius: var(--zf-preview-control-radius);

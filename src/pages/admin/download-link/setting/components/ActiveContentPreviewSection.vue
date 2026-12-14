@@ -39,11 +39,9 @@ import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import MessageBox from '~/components/messageBox/messageBox'
 import { LINK_SECTION_HUES, useLinkFieldChanges } from '../link-fields'
 
-export interface ActiveContentPreviewConfigModel {
-  allowActiveContentPreview: boolean
-}
+import type { LinkSettingFields } from '~/types/admin-setting'
 
-const config = defineModel<ActiveContentPreviewConfigModel>('config', { required: true })
+const config = defineModel<LinkSettingFields>('config', { required: true })
 const changes = useLinkFieldChanges()
 
 const confirmPreviewChange = async () => {

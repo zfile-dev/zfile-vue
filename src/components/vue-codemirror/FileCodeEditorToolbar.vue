@@ -24,7 +24,7 @@
       <button
         ref="trigger"
         type="button"
-        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-zf-md border-0 bg-transparent px-2 text-sm text-regular transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
+        class="zf-btn-action inline-flex h-9 shrink-0 items-center gap-1.5 rounded-zf-md border-0 bg-transparent px-2 text-sm text-regular transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp"
         aria-label="编辑器设置"
         aria-haspopup="dialog"
         :aria-expanded="visible"

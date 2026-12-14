@@ -47,6 +47,25 @@
       </div>
 
       <div v-else key="share-result">
+        <section
+          v-if="shareResult"
+          class="mb-4 space-y-1 rounded-zf-lg border border-border p-3 text-sm"
+        >
+          <details v-if="shareResult.shareEntries.length > 1">
+            <summary class="cursor-pointer break-all font-medium text-primary">
+              {{ shareResult.shareEntries[0].name }} 等 {{ shareResult.shareEntries.length }} 项
+            </summary>
+            <ul class="mt-2 max-h-32 space-y-1 overflow-y-auto text-regular">
+              <li v-for="(entry, index) in shareResult.shareEntries" :key="index" class="break-all">
+                {{ entry.type === 'FOLDER' ? '文件夹' : '文件' }} · {{ entry.name }}
+              </li>
+            </ul>
+          </details>
+          <p v-else class="break-all font-medium text-primary">
+            {{ shareResult.shareEntries[0].name }}
+          </p>
+          <SharePermissionSummary :permission="shareResult.permission" />
+        </section>
         <CreateShareResultPanel
           v-if="shareResult"
           v-model:qr-include-password="qrIncludePassword"
@@ -104,6 +123,7 @@ const CreateShareConfigForm = defineAsyncComponent(
 const CreateShareResultPanel = defineAsyncComponent(
   () => import('~/components/file/create-share/CreateShareResultPanel.vue')
 )
+import SharePermissionSummary from '~/components/share/SharePermissionSummary.vue'
 import CreateShareSelectionSummary from '~/components/file/create-share/CreateShareSelectionSummary.vue'
 import { useCreateShareDialog } from '~/composables/share/useCreateShareDialog'
 

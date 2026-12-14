@@ -22,7 +22,7 @@
           <template #reference>
             <button
               type="button"
-              class="zf-video-player__action"
+              class="zf-btn-action zf-video-player__action"
               :class="{ 'is-active': externalPopoverVisible }"
               aria-label="用外部播放器打开"
               data-testid="video-open-external"
@@ -43,7 +43,7 @@
           <template #reference>
             <button
               type="button"
-              class="zf-video-player__action"
+              class="zf-btn-action zf-video-player__action"
               :class="{ 'is-active': downloadPopoverVisible }"
               aria-label="下载"
               data-testid="video-download"
@@ -62,7 +62,7 @@
         <button
           v-if="sidebarAvailable"
           type="button"
-          class="zf-video-player__action"
+          class="zf-btn-action zf-video-player__action"
           :class="{ 'is-active': sidebarVisible && !memoryOpen }"
           :aria-label="sidebarVisible && !memoryOpen ? '隐藏播放列表' : '显示播放列表'"
           data-testid="video-toggle-playlist"
@@ -85,7 +85,7 @@
 
         <button
           type="button"
-          class="zf-video-player__action"
+          class="zf-btn-action zf-video-player__action"
           aria-label="关闭"
           data-testid="video-close"
           @click="emit('close')"
@@ -112,7 +112,7 @@
         >
           <button
             type="button"
-            class="zf-video-player__stage-btn"
+            class="zf-btn-action zf-video-player__stage-btn"
             aria-label="关闭"
             @click="emit('close')"
           >
@@ -122,7 +122,7 @@
           <button
             ref="memoryTrigger"
             type="button"
-            class="zf-video-player__stage-btn"
+            class="zf-btn-action zf-video-player__stage-btn"
             aria-label="记忆设置"
             :aria-expanded="memoryOpen"
             @click="memoryOpen ? closeMemory() : openMemory()"

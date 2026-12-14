@@ -1,22 +1,11 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFile } from 'node:fs/promises'
-import ts from 'typescript'
 
-const source = await readFile(
-  new URL('../src/components/md-preview/markdown-resources.ts', import.meta.url),
-  'utf8'
+const { resolveMarkdownPath, rewriteSrcset } = loadModule(
+  'components/md-preview/markdown-resources.ts',
+  { dompurify: {} }
 )
-const { outputText } = ts.transpileModule(
-  source.replace("'dompurify'", JSON.stringify(import.meta.resolve('dompurify'))),
-  {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }
-)
-const { resolveMarkdownPath, rewriteSrcset } = await import(
-  `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
-)
-
 for (const [reference, expected] of [
   ['./images/demo.png', '/docs/guide/images/demo.png'],
   ['../assets/demo.png', '/docs/assets/demo.png'],
@@ -67,7 +56,7 @@ test('保留片段但不把文档中的查询参数合并进资源签名地址',
   )
 })
 
-test('srcset 逐项重写并保留分辨率描述，未授权候选不进入 DOM', () => {
+test('srcset 逐项重写并保留分辨率描述，过滤未授权候选', () => {
   const visited = []
   const result = rewriteSrcset('small.png 1x, large.png 2x, denied.png 3x', (url) => {
     visited.push(url)

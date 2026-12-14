@@ -1,3 +1,4 @@
+import { needsUrl, resolveFileUrls } from './deferredUrls'
 import useDialog from '~/components/common/dialog/useDialog'
 import useGlobalConfigStore from '~/stores/global-config'
 import { imageRequestQueue } from '~/utils/image-request-queue'
@@ -12,7 +13,7 @@ interface ImagePreviewConfig {
 
 interface ImagePreviewItem {
   name: string
-  url: string
+  url?: string
   thumbnailUrl?: string | null
 }
 
@@ -38,6 +39,8 @@ const preloadCache = new Set<string>()
 const preloadRequests = new Map<string, () => void>()
 const viewerImageUrl = ref<string>()
 const currentImageLoading = ref(false)
+const imageError = ref('')
+let linkRequest: AbortController | undefined
 let cancelCurrentRequest: (() => void) | undefined
 let finishCurrentRequest: (() => void) | undefined
 
@@ -101,6 +104,7 @@ const buildImageItem = (
       url: item,
     }
   }
+  if (item.name && needsUrl(item)) return item as ImagePreviewItem
   if (!item.url) {
     return null
   }
@@ -138,6 +142,9 @@ const cancelPreloads = () => {
 }
 
 const cancelCurrentImage = () => {
+  imageError.value = ''
+  linkRequest?.abort()
+  linkRequest = undefined
   cancelCurrentRequest?.()
   cancelCurrentRequest = undefined
   finishCurrentRequest = undefined
@@ -145,11 +152,32 @@ const cancelCurrentImage = () => {
   currentImageLoading.value = false
 }
 
-const requestCurrentImage = () => {
+const requestCurrentImage = async () => {
   cancelCurrentImage()
   const item = currentImage.value
   if (!item) return
   currentImageLoading.value = true
+  const controller = new AbortController()
+  linkRequest = controller
+  const center = activeIndex.value
+  const adjacent = Math.min(
+    5,
+    Math.max(0, Math.floor(Number(imagePreviewConfig.value.preloadAdjacent) || 0))
+  )
+  const nearby = imageList.value.slice(Math.max(0, center - adjacent), center + adjacent + 1)
+  if (!item.url) {
+    try {
+      await resolveFileUrls(nearby, controller.signal)
+    } catch {
+      // 取消和切换由下面的请求归属判断处理。
+    }
+    if (controller.signal.aborted) return
+    if (!item.url) {
+      currentImageLoading.value = false
+      imageError.value = '未能获取图片链接，请稍后重试。'
+      return
+    }
+  }
   cancelCurrentRequest = imageRequestQueue.enqueue({
     priority: 'current',
     start: (finish) => {
@@ -160,10 +188,19 @@ const requestCurrentImage = () => {
       }
     },
   })
+  if (nearby.some(needsUrl)) {
+    try {
+      await resolveFileUrls(nearby, controller.signal)
+    } catch {
+      return
+    }
+  }
+  if (!controller.signal.aborted) preloadAround(center, adjacent)
 }
 
 const completeCurrentImageRequest = (url: string | null, succeeded: boolean) => {
-  if (url !== viewerImageUrl.value) return
+  if (!currentImageLoading.value || url !== viewerImageUrl.value) return
+  if (!succeeded) imageError.value = '未能读取图片，请检查网络连接或稍后重试。'
   if (succeeded && url !== null) preloadCache.add(url)
   currentImageLoading.value = false
   finishCurrentRequest?.()
@@ -176,7 +213,8 @@ const preloadImage = (index: number) => {
     return
   }
   const item = imageList.value[index]
-  if (!item?.url || preloadCache.has(item.url) || preloadRequests.has(item.url)) {
+  const url = item?.url
+  if (!url || preloadCache.has(url) || preloadRequests.has(url)) {
     return
   }
   const cancel = imageRequestQueue.enqueue({
@@ -184,16 +222,16 @@ const preloadImage = (index: number) => {
     start: (finish) => {
       const image = new Image()
       image.onload = () => {
-        preloadCache.add(item.url)
-        preloadRequests.delete(item.url)
+        preloadCache.add(url)
+        preloadRequests.delete(url)
         finish()
       }
-      image.onerror = (event) => {
-        console.warn('[image-preview] 图片预加载失败', { name: item.name, url: item.url, event })
-        preloadRequests.delete(item.url)
+      image.onerror = () => {
+        console.warn('[image-preview] 图片预加载失败', item.name)
+        preloadRequests.delete(url)
         finish()
       }
-      image.src = item.url
+      image.src = url
       return () => {
         image.onload = null
         image.onerror = null
@@ -201,15 +239,10 @@ const preloadImage = (index: number) => {
       }
     },
   })
-  preloadRequests.set(item.url, cancel)
+  preloadRequests.set(url, cancel)
 }
 
-const preloadAround = (centerIndex: number) => {
-  let count = Number(imagePreviewConfig.value.preloadAdjacent)
-  if (Number.isNaN(count)) {
-    count = DEFAULT_IMAGE_PREVIEW_CONFIG.preloadAdjacent
-  }
-  count = Math.min(Math.max(Math.floor(count), 0), 5)
+const preloadAround = (centerIndex: number, count: number) => {
   if (count <= 0) {
     return
   }
@@ -245,8 +278,7 @@ const open = (params: OpenImagePreviewParams = {}) => {
     activeIndex: activeIndex.value,
   })
 
-  requestCurrentImage()
-  preloadAround(activeIndex.value)
+  void requestCurrentImage()
 }
 
 const setActiveIndex = (index: number, reason = 'switch') => {
@@ -261,8 +293,7 @@ const setActiveIndex = (index: number, reason = 'switch') => {
     activeIndex: nextIndex,
     total,
   })
-  requestCurrentImage()
-  preloadAround(nextIndex)
+  void requestCurrentImage()
 }
 
 const closeImagePreview = () => {
@@ -296,6 +327,8 @@ export default function useImagePreviewDialog() {
     activeIndex,
     currentImage,
     currentImageLoading,
+    imageError,
+    retryImage: requestCurrentImage,
     completeCurrentImageRequest,
     source,
     imagePreviewConfig,

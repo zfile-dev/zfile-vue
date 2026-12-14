@@ -5,7 +5,7 @@
   >
     <button
       type="button"
-      class="zf-pdf-viewer__toolbar-btn"
+      class="zf-btn-action zf-pdf-viewer__toolbar-btn"
       :class="{ 'bg-zp/10 text-zp': navigationOpen }"
       :disabled="isLoading"
       :aria-expanded="navigationOpen"
@@ -18,7 +18,7 @@
     <div class="flex shrink-0 items-center">
       <button
         type="button"
-        class="zf-pdf-viewer__toolbar-btn"
+        class="zf-btn-action zf-pdf-viewer__toolbar-btn"
         :disabled="isLoading || page <= 1"
         aria-label="上一页"
         title="上一页 (←)"
@@ -44,7 +44,7 @@
 
       <button
         type="button"
-        class="zf-pdf-viewer__toolbar-btn"
+        class="zf-btn-action zf-pdf-viewer__toolbar-btn"
         :disabled="isLoading || page >= pageCount"
         aria-label="下一页"
         title="下一页 (→)"
@@ -59,7 +59,7 @@
     <div class="flex shrink-0 items-center">
       <button
         type="button"
-        class="zf-pdf-viewer__toolbar-btn"
+        class="zf-btn-action zf-pdf-viewer__toolbar-btn"
         :disabled="isLoading"
         aria-label="缩小"
         title="缩小 (-)"
@@ -81,7 +81,7 @@
       </div>
       <button
         type="button"
-        class="zf-pdf-viewer__toolbar-btn"
+        class="zf-btn-action zf-pdf-viewer__toolbar-btn"
         :disabled="isLoading"
         aria-label="放大"
         title="放大 (+)"
@@ -111,7 +111,7 @@
           <template #reference>
             <button
               type="button"
-              class="zf-pdf-viewer__toolbar-btn"
+              class="zf-btn-action zf-pdf-viewer__toolbar-btn"
               :class="{ 'bg-zf-hover text-primary': shortcutVisible }"
               :aria-expanded="shortcutVisible"
               aria-label="键盘快捷键"

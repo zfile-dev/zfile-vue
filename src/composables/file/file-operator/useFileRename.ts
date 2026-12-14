@@ -7,7 +7,6 @@ import useFilePwd from '~/composables/file/useFilePwd'
 import MessageBox from '~/components/messageBox/messageBox'
 import { concatPath } from '~/utils'
 import { getErrorCode, getErrorMessage } from '~/utils/http-error'
-import { runBlockingTask } from '~/composables/useBlockingTask'
 import type { AxiosRequestConfig } from 'axios'
 import { escapeHtml } from '~/utils/html'
 
@@ -86,71 +85,52 @@ export default function useFileRename() {
       return
     }
 
+    const folder = row.type === 'FOLDER'
+    if (!folder && row.type !== 'FILE') return
+    const sourceStorage = storageKey.value
+    const reqMethod = (folder ? renameFolderReq : renameFileReq) as RenameReqMethod
+
     MessageBox.prompt(`将 <b>${escapeHtml(row.name)}</b> 修改为：`, '重命名', {
       dangerouslyUseHTMLString: true,
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       inputValue: row.name,
-      inputValidator(val) {
-        return !!val
-      },
+      inputValidator: (value) => Boolean(value.trim()),
       inputErrorMessage: '名称不能为空',
-    }).then((result) => {
-      if (!storageConfigStore.permission.rename) {
-        toast.warning('没有重命名文件或文件夹的权限')
-        return
+      selectBasenameOnError: !folder,
+      async beforeConfirm(newName) {
+        if (storageKey.value !== sourceStorage || !storageConfigStore.permission.rename) {
+          return '当前目录不可重命名，请重新打开文件列表'
+        }
+        const param: RenameParam = {
+          storageKey: sourceStorage,
+          path: row.path,
+          name: row.name,
+          newName,
+          parentPathPassword: getPathPwd(row.path),
+        }
+        if (folder) param.sourceFolderPassword = getPathPwd(concatPath(row.path, row.name))
+        try {
+          await reqMethod(param, { showDefaultMsg: false })
+        } catch (error) {
+          if (!folder || !isFolderPasswordError(error)) return getErrorMessage(error, '重命名失败')
+          try {
+            await retryRenameFolderWithPassword(param, reqMethod, error)
+          } catch (retryError) {
+            if (retryError === 'cancel' || retryError === 'close') return '已取消密码验证，未重命名'
+            return getErrorMessage(retryError, '重命名失败')
+          }
+        }
+      },
+    }).then(
+      () => {
+        toast.success('重命名成功')
+        loadFile()
+      },
+      (reason) => {
+        if (reason !== 'cancel' && reason !== 'close') toast.error('无法打开重命名窗口')
       }
-
-      const param: RenameParam = {
-        storageKey: storageKey.value,
-        path: row.path,
-        name: row.name,
-        newName: result.value,
-      }
-
-      let reqMethod: RenameReqMethod | undefined
-      if (row.type === 'FILE') {
-        param.parentPathPassword = getPathPwd(row.path)
-        reqMethod = renameFileReq as RenameReqMethod
-      } else if (row.type === 'FOLDER') {
-        const sourceFolderPath = concatPath(row.path, row.name)
-        param.parentPathPassword = getPathPwd(row.path)
-        param.sourceFolderPassword = getPathPwd(sourceFolderPath)
-        reqMethod = renameFolderReq as RenameReqMethod
-      }
-
-      if (!reqMethod) {
-        return
-      }
-
-      runBlockingTask(
-        () =>
-          reqMethod(param, { showDefaultMsg: false })
-            .then(() => {
-              toast.success('重命名成功')
-            })
-            .catch((error) => {
-              if (row.type !== 'FOLDER' || !isFolderPasswordError(error)) {
-                toast.error(getErrorMessage(error, '重命名失败'))
-                return
-              }
-              return retryRenameFolderWithPassword(param, reqMethod, error)
-                .then(() => {
-                  toast.success('重命名成功')
-                })
-                .catch((retryError) => {
-                  if (retryError === 'cancel') {
-                    return
-                  }
-                  toast.error(getErrorMessage(retryError, '重命名失败'))
-                })
-            })
-            .finally(() => {
-              loadFile()
-            }),
-        { text: '正在重命名…' }
-      )
-    })
+    )
   }
 
   return {

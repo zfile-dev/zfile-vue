@@ -13,7 +13,7 @@
         <button
           v-if="tracks.length > 1"
           type="button"
-          class="zf-video-playlist__tool"
+          class="zf-btn-action zf-video-playlist__tool"
           :class="{ 'is-active': searchVisible }"
           aria-label="搜索视频"
           data-testid="video-playlist-search"
@@ -24,7 +24,7 @@
         <button
           v-if="variant === 'mobile' && tracks.length > 1"
           type="button"
-          class="zf-video-playlist__tool"
+          class="zf-btn-action zf-video-playlist__tool"
           :aria-label="expanded ? '收起列表' : '展开列表'"
           @click="expanded = !expanded"
         >
@@ -36,7 +36,7 @@
         <button
           v-if="variant === 'sidebar'"
           type="button"
-          class="zf-video-playlist__tool"
+          class="zf-btn-action zf-video-playlist__tool"
           aria-label="收起播放列表"
           data-testid="video-playlist-collapse"
           @click="emit('close')"
@@ -69,11 +69,12 @@
     />
 
     <div v-else-if="isRailMode" class="zf-video-playlist__rail-wrap">
-      <div ref="railRef" class="zf-video-playlist__rail">
+      <div ref="viewport" class="zf-video-playlist__rail" @keydown="navigate">
+        <div v-if="before" aria-hidden="true" :style="before" />
         <button
-          v-for="track in filteredTracks"
+          v-for="{ item: track, index } in rows"
           :key="track.name"
-          :ref="(el) => setCardRef(el, track.name)"
+          :data-media-index="index"
           type="button"
           class="zf-video-playlist__card"
           :class="{ 'is-current': track.name === currentName }"
@@ -88,14 +89,17 @@
           </span>
           <span class="line-clamp-2 text-left text-xs leading-tight">{{ track.name }}</span>
         </button>
+        <div v-if="after" aria-hidden="true" :style="after" />
       </div>
       <div class="zf-video-playlist__rail-fade"></div>
     </div>
 
-    <div v-else class="zf-video-playlist__list zf-scrollbar">
+    <div v-else ref="viewport" class="zf-video-playlist__list zf-scrollbar" @keydown="navigate">
+      <div v-if="before" aria-hidden="true" :style="before" />
       <button
-        v-for="track in filteredTracks"
+        v-for="{ item: track, index } in rows"
         :key="track.name"
+        :data-media-index="index"
         type="button"
         class="zf-video-playlist__row"
         :class="{ 'is-current': track.name === currentName }"
@@ -118,6 +122,7 @@
           </span>
         </span>
       </button>
+      <div v-if="after" aria-hidden="true" :style="after" />
     </div>
 
     <div v-if="variant === 'sidebar'" class="zf-video-playlist__foot">
@@ -134,9 +139,10 @@
 
 <script setup lang="ts">
 import ZEmptyState from '~/components/ZEmptyState.vue'
-import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { registerUserPreference } from '~/composables/user-preference/useUserPreferenceSync'
-import { getScrollBehavior } from '~/utils/motion'
+import { useMediaWindow } from '~/composables/file/useMediaWindow'
+
 import VideoPlaylistEqualizer from './VideoPlaylistEqualizer.vue'
 import type { VideoTrack } from './types'
 
@@ -163,8 +169,15 @@ const searchInputRef = ref<{ focus: () => void } | null>(null)
 const expanded = useStorage<boolean>('zfile-video-episode-expanded', false)
 registerUserPreference({ key: 'zfile-video-episode-expanded', ref: expanded })
 
-const railRef = ref<HTMLElement | null>(null)
-const cardRefs = new Map<string, HTMLElement>()
+const viewport = ref<HTMLElement | null>(null)
+const positions = computed(() => {
+  const result = new Map<string, number>()
+  props.tracks.forEach((item, index) => {
+    if (!result.has(item.name)) result.set(item.name, index)
+  })
+  return result
+})
+const currentPosition = computed(() => positions.value.get(props.currentName) ?? -1)
 
 const filteredTracks = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -176,21 +189,25 @@ const isRailMode = computed(() => props.variant === 'mobile' && !expanded.value)
 
 const currentIndexLabel = computed(() => {
   const total = props.tracks.length
-  const index = props.tracks.findIndex((item) => item.name === props.currentName)
+  const index = currentPosition.value
   return index >= 0 ? `第 ${index + 1} / ${total} 个` : `共 ${total} 个视频`
 })
 
 function indexOf(track: VideoTrack) {
-  return props.tracks.findIndex((item) => item.name === track.name)
+  return positions.value.get(track.name) ?? -1
 }
-
-function setCardRef(el: Element | ComponentPublicInstance | null, name: string) {
-  if (el instanceof HTMLElement) {
-    cardRefs.set(name, el)
-  } else {
-    cardRefs.delete(name)
-  }
-}
+const active = computed(() =>
+  filteredTracks.value === props.tracks
+    ? currentPosition.value
+    : filteredTracks.value.findIndex((item) => item.name === props.currentName)
+)
+const { rows, before, after, navigate } = useMediaWindow(
+  viewport,
+  () => filteredTracks.value,
+  () => active.value,
+  () => isRailMode.value,
+  42
+)
 
 function toggleSearch() {
   searchVisible.value = !searchVisible.value
@@ -201,14 +218,16 @@ function toggleSearch() {
   }
 }
 
-watch([() => props.currentName, expanded], () => {
-  if (props.variant !== 'mobile' || expanded.value) return
-  nextTick(() => {
-    cardRefs
-      .get(props.currentName)
-      ?.scrollIntoView({ behavior: getScrollBehavior(), inline: 'center', block: 'nearest' })
-  })
-})
+watch(
+  keyword,
+  () => {
+    if (viewport.value) {
+      viewport.value.scrollTop = 0
+      viewport.value.scrollLeft = 0
+    }
+  },
+  { flush: 'post' }
+)
 </script>
 
 <style scoped lang="scss">
@@ -249,15 +268,17 @@ watch([() => props.currentName, expanded], () => {
 }
 
 .zf-video-playlist__list {
-  @apply min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-2;
+  @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2;
 }
 
 .zf-video-playlist--mobile .zf-video-playlist__list {
-  @apply space-y-1 px-0 py-1;
+  @apply gap-1 px-0 py-1;
+  max-height: 50dvh;
+  flex: none;
 }
 
 .zf-video-playlist__row {
-  @apply relative flex w-full items-center gap-3 rounded-zf-md px-2.5 py-2.5 text-left transition-colors;
+  @apply relative flex h-10 w-full shrink-0 items-center gap-3 rounded-zf-md px-2.5 py-2.5 text-left transition-colors;
 
   &:hover {
     @apply bg-zf-hover;

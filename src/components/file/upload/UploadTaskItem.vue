@@ -29,7 +29,7 @@
         <button
           v-if="errorIsLong && !compact"
           type="button"
-          class="zf-upload-task__link"
+          class="zf-btn-action zf-upload-task__link"
           :aria-expanded="errorOpen"
           @click.stop="errorOpen = !errorOpen"
         >
@@ -87,7 +87,7 @@
     <div v-if="errorOpen && !compact" class="zf-upload-task__error" @click.stop>
       <button
         type="button"
-        class="zf-upload-task__copy"
+        class="zf-btn-action zf-upload-task__copy"
         @click="copyToClipboard(errorText, '错误信息已复制')"
       >
         复制

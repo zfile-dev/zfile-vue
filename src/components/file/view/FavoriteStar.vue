@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="zf-favorite-star"
+    class="zf-btn-action zf-favorite-star"
     :class="{ 'is-favorited': favorited }"
     :title="favorited ? '取消收藏' : '收藏'"
     :aria-label="favorited ? '取消收藏' : '收藏'"

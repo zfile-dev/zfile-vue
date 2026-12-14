@@ -19,12 +19,14 @@
       :model-value="fileContent"
       :language="fileSuffix"
       :readonly="!!storageConfigStore.textEditUnavailableReason"
+      :hide-save="storageConfigStore.isSharePreview"
       :readonly-reason="storageConfigStore.textEditUnavailableReason"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { previewHttpError } from '~/utils/preview-error'
 import { isAxiosError } from 'axios'
 import { getFileTextReq } from '~/api/home/common'
 import PreviewErrorState from '~/components/file/preview/PreviewErrorState.vue'
@@ -70,9 +72,7 @@ watch(
     } catch (error) {
       if (controller.signal.aborted) return
       const status = isAxiosError(error) ? error.response?.status : undefined
-      loadError.value = status
-        ? `文件服务返回 HTTP ${status}，请检查文件地址和访问权限。`
-        : '请检查网络连接和存储源的跨域访问设置。'
+      loadError.value = status ? previewHttpError(status) : '请检查网络连接和存储源的跨域访问设置。'
     }
   },
   { immediate: true }

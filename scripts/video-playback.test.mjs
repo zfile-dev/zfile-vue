@@ -1,33 +1,42 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
 import * as vue from 'vue'
-
-const source = await readFile(
-  new URL('../src/components/file/preview/video-player/useArtPlayer.ts', import.meta.url),
-  'utf8'
-)
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-})
 
 class TestArtPlayer extends EventEmitter {
   static RECONNECT_TIME_MAX = 2
-  video = { crossOrigin: null }
+  video = {
+    crossOrigin: null,
+    pause() {
+      this.paused = true
+    },
+    removeAttribute(name) {
+      delete this[name]
+    },
+    load() {
+      this.loading = Boolean(this.src)
+    },
+  }
   storage = { set() {} }
 
   constructor(options) {
     super()
-    Object.assign(this.video, options.moreVideoAttr)
+    this.option = options
+    Object.assign(this.video, options.moreVideoAttr, { src: options.url, loading: true })
+  }
+
+  destroy() {
+    this.video.removeAttribute('src')
+    this.emit('destroy')
   }
 }
 
-async function openPlayer(t) {
+async function openPlayer(t, name = 'sample.mp4') {
   const modules = {
     vue,
     artplayer: TestArtPlayer,
+    'hls.js/light': { isSupported: () => false },
     'artplayer-plugin-document-pip': () => ({}),
     '~/stores/file-data': { default: () => ({}) },
     '~/stores/storage-config': { default: () => ({ folderConfig: { permission: {} } }) },
@@ -37,8 +46,7 @@ async function openPlayer(t) {
     '~/utils/debug-log': { devLog() {} },
     './icons': {},
   }
-  const exports = {}
-  new Function('require', 'exports', outputText)((id) => modules[id], exports)
+  const exports = loadModule('../src/components/file/preview/video-player/useArtPlayer.ts', modules)
   const player = exports.useArtPlayer({
     open() {},
     speed: vue.ref(1),
@@ -49,13 +57,13 @@ async function openPlayer(t) {
   const onError = t.mock.fn()
   const onCanPlay = t.mock.fn()
   const art = await player.createPlayer({
-    name: 'sample.mp4',
+    name,
     url: 'https://cdn.example/sample.mp4',
     subtitles: [],
     onError,
     onCanPlay,
   })
-  return { art, onError, onCanPlay }
+  return { player, art, onError, onCanPlay }
 }
 
 test('普通 MP4 从首次加载使用原生媒体请求模式', async (t) => {
@@ -88,4 +96,28 @@ test('最后一次重试失败后上报媒体错误，恢复可播时通知界�
   )
   art.emit('video:canplay')
   assert.equal(onCanPlay.mock.callCount(), 1)
+})
+
+test('关闭预览释放媒体请求，已排队的重试不能取回视频地址', async (t) => {
+  const { player, art } = await openPlayer(t)
+  player.destroyPlayer()
+  assert.equal(art.video.paused, true)
+  assert.equal(art.video.loading, false)
+  assert.equal(art.option.url, '')
+  assert.equal(player.artInstance.value, null)
+})
+
+test('切换视频终止前一个请求，迟到的 HLS 处理器不能重新挂载旧视频', async (t) => {
+  const { player, art } = await openPlayer(t, 'sample.m3u8')
+  const next = await player.createPlayer({
+    name: 'next.mp4',
+    url: 'https://cdn.example/next.mp4',
+    subtitles: [],
+  })
+  art.video.canPlayType = () => 'probably'
+  art.option.customType.m3u8(art.video, 'https://cdn.example/sample.m3u8')
+  assert.equal(art.video.src, undefined)
+  assert.equal(art.video.loading, false)
+  assert.equal(next.video.loading, true)
+  player.destroyPlayer()
 })

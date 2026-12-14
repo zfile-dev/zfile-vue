@@ -49,6 +49,7 @@ import useVideoPlayerDialog from '~/composables/file/useVideoPlayerDialog'
 import VideoPlayerShell from './video-player/ui/VideoPlayerShell.vue'
 import type { VideoStageStatus, VideoTrack } from './video-player/ui/types'
 import { openExternalTool, type ExternalTool } from './video-player/external-tools'
+import { needsUrl, resolveFileUrls } from '~/composables/file/deferredUrls'
 import { usePlaylist, clearExceedProgress } from './video-player/usePlaylist'
 import { useSubtitleDanmuku } from './video-player/useSubtitleDanmuku'
 import { useArtPlayer } from './video-player/useArtPlayer'
@@ -80,6 +81,7 @@ const playerContainer = ref<HTMLElement | null>(null)
 const isInitializing = ref(true)
 const isError = ref(false)
 
+let linkRequest: AbortController | undefined
 let initPlayerSeq = 0
 
 const canDownload = computed(() => !!storageConfigStore.folderConfig.permission.download)
@@ -95,13 +97,13 @@ const status = computed<VideoStageStatus>(() => {
 const currentVideoName = computed(() => playlist.currentVideo.value?.name || props.videoName || '')
 
 const currentVideoItem = computed(
-  () => playlist.videoList.value.find((item) => item.name === currentVideoName.value) || null
+  () => playlist.videoList.value[playlist.currentIndex.value] || null
 )
 
 const tracks = computed<VideoTrack[]>(() =>
   playlist.videoList.value.map((item) => ({
     name: item.name,
-    url: item.url,
+    source: item,
     path: item.path,
     size: item.size,
     time: item.time,
@@ -140,19 +142,34 @@ watch(username, () => {
 
 async function initPlayer(item: VideoTrack) {
   activeItem.value = item
-  const { name, url = '' } = item
+  const { name } = item
+  const source = item.source || item
   const seq = ++initPlayerSeq
+  linkRequest?.abort()
+  const controller = new AbortController()
+  linkRequest = controller
 
   isInitializing.value = true
   isError.value = false
 
   clearExceedProgress()
-  playlist.setCurrentVideo(name, url)
-
-  const subtitles = subtitleDanmuku.getSubtitles(name)
-  const danmukuUrl = subtitleDanmuku.getDanmukuUrl(name)
+  playlist.setCurrentVideo(name, source.url || '')
 
   try {
+    const files = [source, ...subtitleDanmuku.companions(name)]
+    if (files.some(needsUrl)) {
+      player.destroyPlayer()
+      await resolveFileUrls(files, controller.signal)
+      if (seq !== initPlayerSeq) return
+    }
+    const url = source.url
+    if (!url) throw new Error('视频链接不可用')
+    playlist.setCurrentVideo(name, url)
+    const subtitles = subtitleDanmuku.getSubtitles(name)
+    const danmukuUrl = subtitleDanmuku.getDanmukuUrl(name)
+    const nearby = [playlist.prevVideo.value, playlist.nextVideo.value].filter((video) => !!video)
+    void resolveFileUrls(nearby, controller.signal).catch(() => {})
+
     const art = await player.createPlayer({
       container: playerContainer.value,
       fileId: fileIdentity(item),
@@ -172,9 +189,9 @@ async function initPlayer(item: VideoTrack) {
       onCanPlay: () => {
         if (seq === initPlayerSeq) isError.value = false
       },
-      onError: (err: unknown) => {
+      onError: () => {
         if (seq !== initPlayerSeq) return
-        console.error('[VideoPlayer] 播放失败:', name, err)
+        console.error('[VideoPlayer] 播放失败:', name)
         isInitializing.value = false
         isError.value = true
       },
@@ -195,8 +212,7 @@ async function initPlayer(item: VideoTrack) {
     })
     if (seq !== initPlayerSeq || !art) return
     isInitializing.value = false
-  } catch (e) {
-    console.error('[VideoPlayer] createPlayer 失败:', name, e)
+  } catch {
     if (seq !== initPlayerSeq) return
     isInitializing.value = false
     isError.value = true
@@ -223,7 +239,7 @@ function playPrevVideo() {
 
 function handleToolClick(tool: ExternalTool) {
   const video = playlist.currentVideo.value
-  if (!video) return
+  if (!video?.url) return
   console.info('[VideoPlayer] 外部工具调起', {
     tool: tool.key,
     type: tool.type,
@@ -243,6 +259,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   // 递增序号让在途回调全部失效，避免销毁后仍改状态
+  linkRequest?.abort()
   initPlayerSeq += 1
   player.destroyPlayer()
 })

@@ -58,7 +58,7 @@
                       <template #reference>
                         <button
                           type="button"
-                          class="zf-multi-link-action"
+                          class="zf-btn-action zf-multi-link-action"
                           :title="`查看${column.label}二维码`"
                           :aria-label="`查看${column.label}二维码`"
                         >
@@ -76,7 +76,7 @@
                     </el-popover>
                     <button
                       type="button"
-                      class="zf-multi-link-action"
+                      class="zf-btn-action zf-multi-link-action"
                       :title="`复制${column.label}`"
                       :aria-label="`复制${column.label}`"
                       @click="emit('copy', item[column.type] as string)"

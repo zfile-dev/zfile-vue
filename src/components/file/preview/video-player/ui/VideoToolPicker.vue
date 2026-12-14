@@ -5,7 +5,7 @@
       <button
         v-if="closable"
         type="button"
-        class="zf-video-tools__close"
+        class="zf-btn-action zf-video-tools__close"
         aria-label="关闭"
         @click="emit('close')"
       >
@@ -18,7 +18,7 @@
         v-for="tool in tools"
         :key="tool.key"
         type="button"
-        class="zf-video-tools__item"
+        class="zf-btn-action zf-video-tools__item"
         :data-testid="`video-tool-${tool.key}`"
         @click="emit('select', tool)"
       >

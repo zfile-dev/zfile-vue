@@ -378,7 +378,6 @@ const handleUploadFileList = async (
 
 const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) => {
   if (!Array.isArray(fileList) || fileList.length === 0) {
-    console.info('[upload][drop-paste] 空文件列表，无需处理', { source })
     return
   }
 
@@ -393,14 +392,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
       : ['PROXY', 'UPYUN', 'MICROSOFT', 'S3'].includes(uploadTypeSnapshot)
 
   let uploadEntries = [...fileList]
-  console.info('[upload][drop-paste] 待处理文件', {
-    source,
-    count: uploadEntries.length,
-    uploadBasePath: uploadBasePathSnapshot,
-    storageKey: storageKeySnapshot,
-    uploadType: uploadTypeSnapshot,
-    needCreateFolderBeforeUpload: needCreateFolderBeforeUploadSnapshot,
-  })
 
   if (!storageConfigStore.permission.newFolder) {
     uploadEntries = uploadEntries.filter((item) => {
@@ -411,9 +402,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
       return normalizeAbsolutePath(pathStr).split('/').length <= 2
     })
     if (uploadEntries.length === 0) {
-      console.info('[upload][drop-paste] 无新建目录权限，过滤后无可上传文件', {
-        source,
-      })
       return
     }
   }
@@ -429,12 +417,10 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
       return file.dropUploadPath || file.webkitRelativePath || file.name
     })
     if (ignoredInfos.length > 0) {
-      console.info('[upload] 已忽略文件:', ignoredInfos)
       ignoredFiles.value.push(...ignoredInfos)
     }
     filesToUpload = filtered
     if (filesToUpload.length === 0 && emptyDirectoryEntries.length === 0) {
-      console.info('[upload] 所有文件均被忽略规则过滤', { source })
       return
     }
   }
@@ -450,7 +436,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
       }
     ).catch(() => 'cancel')
     if (action !== 'confirm') {
-      console.info('[upload][drop-paste] 用户取消批量上传确认', { source })
       return
     }
   }
@@ -483,11 +468,8 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
     }
   })
 
-  console.log('[upload] 要提前创建的文件夹:', createdFolderSet)
-
   const handleCreateFolders = async (folderPathList: Iterable<string>) => {
     if (!storageConfigStore.permission.newFolder) {
-      console.info('[upload] 无新建目录权限，已跳过提前创建文件夹')
       return true
     }
 
@@ -502,12 +484,10 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
         path: concatPath(uploadBasePathSnapshot, basePath),
         name: pathName,
       }
-      console.log('[upload] 创建文件夹: path:', param.path, ', name:', param.name)
       try {
         await newFolderReq(param)
-        console.log('[upload] 创建文件夹成功:', path)
       } catch (e) {
-        console.error('[upload] 创建文件夹失败:', path, e)
+        console.error('[upload] 创建文件夹失败', e instanceof Error ? e.name : '')
         return false
       }
     }
@@ -515,7 +495,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
   }
 
   if (filesToUpload.length === 0 && createdFolderSet.size === 0) {
-    console.info('[upload][drop-paste] 去除空目录后无可上传文件', { source })
     return
   }
 
@@ -531,7 +510,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
   }
 
   if (filesToUpload.length === 0) {
-    console.log('[upload] 只包含空文件夹，创建完成后无需上传文件')
     if (storageKeySnapshot && storageConfigStore.permission.newFolder) {
       folderOnlyBatchHandlers.forEach((handler) =>
         handler({
@@ -574,7 +552,7 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
     )
     checkResults = (res?.data as UploadConflictCheckResult[]) || []
   } catch (e) {
-    console.warn('[upload] 冲突预检失败，按 failOnExist 入队兜底', e)
+    console.warn('[upload] 冲突预检失败，按 failOnExist 入队兜底', e instanceof Error ? e.name : '')
     checkResults = []
   }
 
@@ -588,7 +566,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
   if (conflicts.length > 0) {
     const decisions = await openConflictDialog(conflicts, 'precheck')
     if (decisions === null) {
-      console.info('[upload] 用户取消冲突处理，整批上传已取消', { source })
       return
     }
     decisionMap = new Map(decisions.map((decision) => [decision.id, decision]))
@@ -638,7 +615,6 @@ const enqueueUploadFileList = async (fileList: UploadEntry[], source?: string) =
 }
 
 const uploadProgressInfoStatistics = uploadService.stats
-const uploadMockMode = uploadService.mockMode
 const taskList = uploadService.getTaskList()
 
 const uploadProgressInfoSorted = computed(() => {
@@ -713,14 +689,6 @@ const clearALlErrorUploadFile = () => {
   return uploadService.clearErrorTasks()
 }
 
-const loadMockUploadTasks = () => {
-  return uploadService.loadMockTasks()
-}
-
-const clearMockUploadTasks = () => {
-  return uploadService.clearMockTasks()
-}
-
 const retryUpload = (item: UploadTask) => {
   uploadService.retryTask(item)
 }
@@ -792,12 +760,9 @@ export default function useFileUpload() {
     handleUploadFileList,
     uploadProgressInfoSorted,
     uploadProgressInfoStatistics,
-    uploadMockMode,
     pauseAllUploadTask,
     resumeAllUploadTask,
     cancelAllUploadTask,
-    loadMockUploadTasks,
-    clearMockUploadTasks,
     clearALlFinishedUploadFile,
     clearALlErrorUploadFile,
     removeUploadFileByIndex,

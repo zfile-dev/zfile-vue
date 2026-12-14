@@ -1,7 +1,7 @@
 <template>
   <div
     class="zf-file-card__item group"
-    :class="`zf-file-card__item--${size}`"
+    :class="[`zf-file-card__item--${size}`, { 'select-row': selected }]"
     data-file-card-item
     :title="item.displayName || item.name"
     :data-file-type="item.type"
@@ -15,7 +15,7 @@
     <button
       v-if="item.type !== 'BACK' && item.type !== 'ROOT'"
       type="button"
-      class="zf-file-card__selection-toggle zf-glass--chip"
+      class="zf-file-card__selection-toggle"
       :class="{ 'is-selected': selected }"
       :aria-label="selected ? '取消选择' : '选择'"
       :aria-pressed="selected"
@@ -24,7 +24,9 @@
       @dblclick.stop
       @click.stop="emit('select', $event)"
     >
-      <i-lucide-check aria-hidden="true" />
+      <span class="zf-file-card__selection-mark zf-glass--chip" aria-hidden="true">
+        <i-lucide-check />
+      </span>
     </button>
     <FolderPasswordBadge
       v-if="item.passwordProtected"
@@ -54,13 +56,21 @@
       <button
         type="button"
         class="zf-file-card__name zf-file-card__open"
+        data-file-card-open
         :aria-label="'打开 ' + (item.displayName || item.name)"
         @click="emit('click')"
         @dblclick="emit('dblclick')"
         @keydown.enter.stop.prevent="activate"
         @keydown.space.stop.prevent="activate"
       >
-        <FileDisplayName v-if="item.type === 'FILE'" :name="item.displayName || item.name" />
+        <FileDisplayName
+          v-if="item.type === 'FILE'"
+          :name="item.displayName || item.name"
+          :compact-name="
+            compactName || gridFileName(item.displayName || item.name, size === 'small')
+          "
+          :preserve-tail="false"
+        />
         <template v-else>{{ item.displayName || item.name }}</template>
       </button>
     </div>
@@ -68,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import { gridFileName } from '~/utils/file-display-name'
 import type { FileListItem } from '~/stores/file-data'
 import FileThumbnail from '~/components/file/FileThumbnail.vue'
 import FileDisplayName from '~/components/file/view/FileDisplayName.vue'
@@ -75,11 +86,13 @@ import FileOpeningSpinner from '~/components/file/view/FileOpeningSpinner.vue'
 import FolderPasswordBadge from '~/components/file/view/FolderPasswordBadge.vue'
 import FavoriteStar from '~/components/file/view/FavoriteStar.vue'
 
-withDefaults(
+import { isSelected } from '~/composables/file/useFileSelect'
+
+const props = withDefaults(
   defineProps<{
     item: FileListItem
+    compactName?: string
     shareMode: boolean
-    selected: boolean
     locateTarget: boolean
     showFavorite: boolean
     favorited: boolean
@@ -88,6 +101,8 @@ withDefaults(
   }>(),
   { size: 'default', opening: false }
 )
+
+const selected = computed(() => isSelected(props.item))
 
 const emit = defineEmits<{
   contextmenu: [event: MouseEvent]
@@ -158,7 +173,15 @@ const activate = (event: KeyboardEvent) => {
   }
 
   .zf-file-card__selection-toggle {
-    @apply absolute right-3 top-3 z-20 flex h-6 w-6 scale-90 items-center justify-center rounded-full border opacity-0 shadow-sm transition-[opacity,transform,background-color,border-color,box-shadow] duration-200;
+    @apply pointer-events-none absolute right-3 top-3 z-20 flex h-6 w-6 scale-90 items-center justify-center rounded-full opacity-0 transition-[opacity,transform] duration-200;
+
+    &:focus-visible {
+      @apply pointer-events-auto scale-100 opacity-100 outline outline-2 outline-zp;
+    }
+  }
+
+  .zf-file-card__selection-mark {
+    @apply flex size-full items-center justify-center rounded-full border shadow-sm transition-[background-color,border-color,box-shadow] duration-200;
     border-color: var(--el-border-color);
     color: transparent;
 
@@ -170,18 +193,14 @@ const activate = (event: KeyboardEvent) => {
         opacity 0.2s ease,
         transform 0.2s ease;
     }
-
-    &:focus-visible {
-      @apply scale-100 opacity-100 outline outline-2 outline-zp;
-    }
   }
 
   &:hover .zf-file-card__selection-toggle,
   .zf-file-card__selection-toggle.is-selected {
-    @apply scale-100 opacity-100;
+    @apply pointer-events-auto scale-100 opacity-100;
   }
 
-  .zf-file-card__selection-toggle.is-selected {
+  .zf-file-card__selection-toggle.is-selected .zf-file-card__selection-mark {
     @apply border-zp bg-zp text-on-zp;
     box-shadow:
       0 0 0 2px rgb(var(--zf-surface-rgb) / 0.9),
@@ -206,7 +225,7 @@ const activate = (event: KeyboardEvent) => {
       }
     }
 
-    .zf-file-card__selection-toggle.is-selected {
+    .zf-file-card__selection-toggle.is-selected .zf-file-card__selection-mark {
       border-color: var(--zf-file-selection-check-bg);
       background-color: var(--zf-file-selection-check-bg);
       color: var(--zf-file-selection-check-ink);
@@ -234,7 +253,20 @@ const activate = (event: KeyboardEvent) => {
   }
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (hover: none) {
+  .zf-file-card__item .zf-file-card__selection-toggle {
+    @apply pointer-events-auto right-1.5 top-1.5 size-8 scale-100 opacity-100;
+
+    .zf-file-card__selection-mark,
+    &.is-selected .zf-file-card__selection-mark {
+      @apply size-[18px] shadow-none;
+    }
+
+    &:not(.is-selected) .zf-file-card__selection-mark {
+      border-color: var(--el-text-color-secondary);
+    }
+  }
+
   .zf-file-card__item .zf-file-card__fav-star {
     opacity: 1;
   }
@@ -283,6 +315,24 @@ const activate = (event: KeyboardEvent) => {
 
   .zf-file-card__name {
     @apply text-base font-medium;
+  }
+}
+@media (pointer: coarse), (hover: none) {
+  .zf-file-card__item--small {
+    @apply pt-10;
+
+    .zf-file-card__selection-toggle {
+      @apply right-0.5 top-1;
+    }
+
+    .zf-file-card__fav-star,
+    .zf-file-card__fav-star.has-pwd-badge {
+      @apply left-1.5 top-2;
+    }
+
+    .zf-file-card__pwd-badge {
+      @apply left-1 top-11;
+    }
   }
 }
 </style>

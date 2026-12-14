@@ -1,0 +1,32 @@
+.zf-file-index__content--fill-height {
+  @apply flex h-full min-h-0 flex-col;
+}
+
+.zf-file-index__workspace:has(.zf-file-card),
+.zf-file-index__content--fill-height:has(.zf-file-card) {
+  @apply h-auto min-h-full;
+}
+
+.zf-file-index__content--fill-height > .zf-file-view {
+  @apply min-h-0 flex-1;
+}
+
+.zf-file-index__body--card {
+  @apply bg-page py-4 md:py-6;
+}
+
+.zf-file-index__lane--center {
+  @apply mx-auto w-4/5 max-w-6xl;
+}
+
+.zf-file-index__lane--card {
+  @apply mx-auto w-11/12 max-w-7xl;
+}
+
+.zf-file-index__lane--center.zf-file-index__lane--mobile {
+  width: 87.5%;
+}
+
+.zf-file-index__table--card {
+  @apply rounded-zf-lg border border-border-light bg-surface shadow-zf-frame;
+}

@@ -4,9 +4,14 @@
       <span class="font-medium text-regular">文件夹与文件</span>
       <span>{{ items.length }} 项</span>
     </h2>
-    <div class="grid grid-cols-2 gap-2.5" :class="backItem ? 'lg:grid-cols-5' : 'lg:grid-cols-4'">
+    <div
+      ref="grid"
+      :style="{ paddingTop: visible.before + 'px', paddingBottom: visible.after + 'px' }"
+      class="grid grid-cols-2 gap-2.5"
+      :class="backItem ? 'lg:grid-cols-5' : 'lg:grid-cols-4'"
+    >
       <button
-        v-if="backItem"
+        v-if="backItem && visible.start === 0"
         type="button"
         class="zf-gallery-grid__col zf-gallery-shelf__back"
         :class="{ 'zf-file-row--opening': isOpening?.(backItem) }"
@@ -28,9 +33,10 @@
         </span>
       </button>
       <article
-        v-for="item in items"
+        v-for="item in shownItems"
         :key="`${item.type}:${item.path}:${item.name}`"
         :ref="(el) => emit('itemRef', el as Element | null, item)"
+        data-file-item="file"
         class="zf-gallery-grid__col zf-gallery-shelf__item"
         :class="{
           'zf-gallery-shelf__item--selected': isSelected(item),
@@ -87,7 +93,8 @@ import type { FileListItem } from '~/stores/file-data'
 import FileThumbnail from '~/components/file/FileThumbnail.vue'
 import FileOpeningSpinner from '~/components/file/view/FileOpeningSpinner.vue'
 
-defineProps<{
+import { useFileGrid } from '~/composables/file/useFileViewport'
+const props = defineProps<{
   items: FileListItem[]
   backItem: FileListItem | null
   isSelected: (_item: FileListItem) => boolean
@@ -95,6 +102,16 @@ defineProps<{
   sizeText: (_item: FileListItem) => string
   isOpening?: (_item: FileListItem) => boolean
 }>()
+
+const grid = ref<HTMLElement | null>(null)
+const { visible, reveal } = useFileGrid(
+  grid,
+  () => (props.backItem ? [props.backItem, ...props.items] : props.items),
+  74,
+  'shelf'
+)
+const shownItems = computed(() => visible.value.items.filter((item) => item.type !== 'BACK'))
+defineExpose({ reveal })
 
 const emit = defineEmits<{
   open: [_item: FileListItem, _event: MouseEvent]

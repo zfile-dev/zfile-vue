@@ -1,6 +1,7 @@
 <template>
   <div
     class="zf-gallery__body relative"
+    :data-file-loaded="galleryImages.length"
     :class="[
       `zf-gallery__body--${gallerySettings.layout}`,
       {
@@ -63,6 +64,7 @@
           <div ref="galleryContentRef" :class="{ 'p-4': showGalleryShelf }">
             <FileGalleryShelf
               v-if="showGalleryShelf"
+              ref="shelf"
               :items="galleryNonImageFiles"
               :back-item="backItem"
               :class="{ 'mb-4': galleryNonImageFiles.length === 0 }"
@@ -92,22 +94,31 @@
               <span class="font-medium text-regular">图片</span>
               <span>{{ galleryImages.length }} 张</span>
             </h2>
-            <template v-if="groupingEnabled && groupedGalleryData.length > 0">
-              <div v-for="gGroup in groupedGalleryData" :key="gGroup.key" class="w-full">
+            <div ref="gridRoot" :style="visible.style">
+              <div v-for="gGroup in visible.groups" :key="gGroup.key" class="w-full">
                 <FileGroupHeader
+                  v-if="groupingEnabled"
+                  class="zf-gallery__group"
                   :title="gGroup.label"
-                  :count="gGroup.count"
+                  :count="gGroup.items.length"
                   :is-expanded="!gGroup.collapsed"
                   @toggle="toggleGroup(gGroup.key)"
                 />
-                <div v-show="!gGroup.collapsed" class="zf-gallery-grid__columns">
+                <div
+                  v-if="!gGroup.collapsed"
+                  class="zf-gallery-grid__columns"
+                  :style="
+                    gallerySettings.layout === 'masonry' ? undefined : gGroup.columns[0]?.style
+                  "
+                >
                   <div
-                    v-for="(rowItem, rIdx) in gGroup.rows"
+                    v-for="(rowItem, rIdx) in gGroup.columns"
                     :key="rIdx"
+                    :style="gallerySettings.layout === 'masonry' ? rowItem.style : undefined"
                     class="zf-gallery-grid__row"
                   >
                     <div
-                      v-for="colItem in rowItem"
+                      v-for="colItem in rowItem.items"
                       :key="`${galleryItemKeyPrefix}:${colItem.name}`"
                       :ref="(el) => bindGalleryItemRef(el, colItem)"
                       class="zf-gallery-grid__col"
@@ -126,46 +137,48 @@
                           :aria-label="`打开 ${colItem.name}`"
                           @click="onGalleryItemClick(colItem, $event)"
                         />
-                        <button
-                          type="button"
-                          class="zf-gallery__selection-toggle"
-                          :class="{ 'is-selected': isGallerySelected(colItem) }"
-                          :aria-label="isGallerySelected(colItem) ? '取消选择' : '选择'"
-                          :title="isGallerySelected(colItem) ? '取消选择' : '选择'"
-                          @mousedown.stop
-                          @dblclick.stop
-                          @click.stop="toggleGallerySelection(colItem, $event)"
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="3"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
+                        <GallerySelectionState v-slot="{ selected }" :item="colItem">
+                          <button
+                            type="button"
+                            class="zf-gallery__selection-toggle"
+                            :class="{ 'is-selected': selected }"
+                            :aria-label="selected ? '取消选择' : '选择'"
+                            :title="selected ? '取消选择' : '选择'"
+                            @mousedown.stop
+                            @dblclick.stop
+                            @click.stop="toggleGallerySelection(colItem, $event)"
                           >
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                        </button>
-                        <FavoriteStar
-                          v-if="
-                            !shareMode &&
-                            storageConfigStore.favoriteEnabled &&
-                            favorite.canFavorite(colItem)
-                          "
-                          :favorited="favorite.isRowFavorited(colItem)"
-                          class="zf-gallery__fav-star"
-                          @toggle="favorite.toggleFavorite(colItem)"
-                        />
-                        <div
-                          v-show="isGallerySelected(colItem)"
-                          :class="[
-                            'zf-gallery__overlay',
-                            globalConfigStore.zfileConfig.gallery.roundedBorder
-                              ? 'rounded-zf-md'
-                              : '',
-                          ]"
-                        ></div>
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="3"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          </button>
+                          <FavoriteStar
+                            v-if="
+                              !shareMode &&
+                              storageConfigStore.favoriteEnabled &&
+                              favorite.canFavorite(colItem)
+                            "
+                            :favorited="favorite.isRowFavorited(colItem)"
+                            class="zf-gallery__fav-star"
+                            @toggle="favorite.toggleFavorite(colItem)"
+                          />
+                          <div
+                            v-show="selected"
+                            :class="[
+                              'zf-gallery__overlay',
+                              globalConfigStore.zfileConfig.gallery.roundedBorder
+                                ? 'rounded-zf-md'
+                                : '',
+                            ]"
+                          ></div>
+                        </GallerySelectionState>
                         <template
                           v-if="
                             isGalleryImage(colItem) && colItem?.url && !failedSet.has(colItem.name)
@@ -288,196 +301,7 @@
                   </div>
                 </div>
               </div>
-            </template>
-            <template v-else>
-              <div class="zf-gallery-grid__columns">
-                <div
-                  v-for="(rowItem, index) in transferResult"
-                  :key="index"
-                  class="zf-gallery-grid__row"
-                >
-                  <div
-                    v-for="colItem in rowItem"
-                    :key="`${galleryItemKeyPrefix}:${colItem.name}`"
-                    :ref="(el) => bindGalleryItemRef(el, colItem)"
-                    class="zf-gallery-grid__col"
-                    :style="getGalleryItemStyle(colItem)"
-                    :title="colItem.name"
-                    :data-file-type="colItem.type"
-                    :data-file-name="colItem.name"
-                    :data-path="colItem.path"
-                    :data-file-locate-target="isLocateRow(colItem) ? '' : undefined"
-                    @contextmenu.prevent="showGalleryFileMenu(colItem, $event)"
-                  >
-                    <template v-if="colItem?.name">
-                      <button
-                        type="button"
-                        class="zf-gallery__open"
-                        :aria-label="`打开 ${colItem.name}`"
-                        @click="onGalleryItemClick(colItem, $event)"
-                      />
-                      <button
-                        v-if="colItem.type !== 'BACK'"
-                        type="button"
-                        class="zf-gallery__selection-toggle"
-                        :class="{ 'is-selected': isGallerySelected(colItem) }"
-                        :aria-label="isGallerySelected(colItem) ? '取消选择' : '选择'"
-                        :title="isGallerySelected(colItem) ? '取消选择' : '选择'"
-                        @mousedown.stop
-                        @dblclick.stop
-                        @click.stop="toggleGallerySelection(colItem, $event)"
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="3"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      </button>
-                      <FavoriteStar
-                        v-if="
-                          !shareMode &&
-                          storageConfigStore.favoriteEnabled &&
-                          favorite.canFavorite(colItem)
-                        "
-                        :favorited="favorite.isRowFavorited(colItem)"
-                        class="zf-gallery__fav-star"
-                        @toggle="favorite.toggleFavorite(colItem)"
-                      />
-                      <div
-                        v-show="isGallerySelected(colItem)"
-                        :class="[
-                          'zf-gallery__overlay',
-                          globalConfigStore.zfileConfig.gallery.roundedBorder
-                            ? 'rounded-zf-md'
-                            : '',
-                        ]"
-                      ></div>
-                      <template
-                        v-if="
-                          isGalleryImage(colItem) && colItem?.url && !failedSet.has(colItem.name)
-                        "
-                      >
-                        <div
-                          class="zf-gallery__media"
-                          :class="{
-                            'zf-gallery__media--loading': !loadedSet.has(colItem.name),
-                          }"
-                          :aria-busy="!loadedSet.has(colItem.name)"
-                        >
-                          <img
-                            v-lazy-image="{
-                              key: colItem.name,
-                              url: getGalleryImageSrc(colItem),
-                              column: index,
-                            }"
-                            class="zf-gallery__img"
-                            :style="getGalleryImageStyle(colItem)"
-                            draggable="false"
-                            :class="[
-                              globalConfigStore.zfileConfig.gallery.roundedBorder
-                                ? 'zf-gallery__img--rounded'
-                                : '',
-                              hasSpacingOrRounded ? 'zf-gallery__img--bordered' : '',
-                            ]"
-                            :alt="colItem.name"
-                            @load="loadImg"
-                            @error="errorImg($event, colItem)"
-                          />
-                          <div
-                            v-if="!loadedSet.has(colItem.name)"
-                            class="zf-gallery__placeholder"
-                            :class="{ 'zf-shimmer': requestedImageSources.has(colItem.name) }"
-                            aria-hidden="true"
-                          >
-                            <i-heroicons-photo class="h-6 w-6 opacity-50" /><span>正在加载</span>
-                          </div>
-                        </div>
-                        <div
-                          v-if="
-                            globalConfigStore.zfileConfig.gallery.showInfo &&
-                            globalConfigStore.zfileConfig.gallery.showInfoMode === 'hover'
-                          "
-                          v-show="loadedSet.has(colItem.name)"
-                          :class="
-                            globalConfigStore.zfileConfig.gallery.roundedBorder
-                              ? 'zf-gallery__img--rounded'
-                              : ''
-                          "
-                          class="zf-gallery__img-hover-info"
-                        >
-                          <span class="zf-gallery__img-name">{{ colItem.name }}</span>
-                          <span v-if="gallerySettings.showSize" class="zf-gallery__img-size">{{
-                            fileSizeFormat(colItem.size ?? 0)
-                          }}</span>
-                        </div>
-                        <div
-                          v-if="
-                            globalConfigStore.zfileConfig.gallery.showInfo &&
-                            globalConfigStore.zfileConfig.gallery.showInfoMode === 'bottom'
-                          "
-                        >
-                          <div class="zf-gallery__caption">
-                            <span class="zf-gallery__img-text">{{ colItem.name }}</span
-                            ><span
-                              v-if="gallerySettings.showSize"
-                              class="zf-gallery__img-caption-size"
-                              >{{ getGalleryItemSizeText(colItem) }}</span
-                            >
-                          </div>
-                        </div>
-                      </template>
-                      <div
-                        v-else
-                        :class="[
-                          'zf-gallery__card',
-                          globalConfigStore.zfileConfig.gallery.roundedBorder
-                            ? 'zf-gallery__card--rounded'
-                            : '',
-                          failedSet.has(colItem.name) ? 'zf-gallery__card--error' : '',
-                        ]"
-                      >
-                        <div class="zf-gallery__icon-wrapper">
-                          <div class="zf-gallery__icon">
-                            <FileTypeIcon
-                              :name="
-                                failedSet.has(colItem.name)
-                                  ? 'file-type-image'
-                                  : 'file-type-' + (colItem.icon || 'file')
-                              "
-                            />
-                          </div>
-                        </div>
-                        <div class="zf-gallery__info">
-                          <span class="zf-gallery__name">{{ colItem.name }}</span>
-                          <span class="zf-gallery__size">
-                            {{
-                              failedSet.has(colItem.name)
-                                ? '图片加载失败'
-                                : getGalleryItemSizeText(colItem)
-                            }}
-                          </span>
-                          <button
-                            v-if="failedSet.has(colItem.name)"
-                            type="button"
-                            class="relative z-20 self-start rounded-zf-sm text-xs text-zp focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
-                            @mousedown.stop
-                            @dblclick.stop
-                            @click.stop="retryImage(colItem)"
-                          >
-                            重试
-                          </button>
-                        </div>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-              </div>
-            </template>
+            </div>
           </div>
         </div>
         <div v-else-if="!initialLoading" class="flex min-h-0 flex-1 items-center justify-center">
@@ -549,7 +373,7 @@ import FileGallerySettings from '~/components/file/preview/FileGallerySettings.v
 import FileGalleryShelf from '~/components/file/preview/FileGalleryShelf.vue'
 import ZDrawer from '~/components/common/dialog/ZDrawer.vue'
 import { galleryGridRatios } from '~/utils/gallery-settings'
-import { layoutGalleryRows } from '~/utils/gallery-layout'
+import { useGalleryWindow } from '~/composables/file/useGalleryWindow'
 import FavoriteStar from '~/components/file/view/FavoriteStar.vue'
 import useFileGrouping from '~/composables/file/useFileGrouping'
 import useFavorite from '~/composables/file/useFavorite'
@@ -631,7 +455,8 @@ const openRow = (item: FileListItem) =>
 import useFileContextMenu from '~/composables/file/useFileContextMenu'
 const { showFileMenu } = useFileContextMenu()
 
-import useFileSelect, { asFileItem, isSameFileItem } from '~/composables/file/useFileSelect'
+import GallerySelectionState from './GallerySelectionState.vue'
+import useFileSelect, { asFileItem } from '~/composables/file/useFileSelect'
 const { clearSelection, isSelected, selectRows, selectRowsChange } = useFileSelect()
 import useFileViewSelection from '~/composables/file/useFileViewSelection'
 import useDragSelect from '~/composables/file/useDragSelect'
@@ -787,7 +612,7 @@ const onShelfItemRef = (el: Element | null, item: FileListItem) => {
   setItemRef(el, asFileItem(item))
 }
 
-const galleryColumn = computed(() => globalConfigStore.zfileConfig.gallery.column)
+const galleryColumn = computed(() => gallerySettings.value.column)
 
 const galleryBodyRef = ref<HTMLElement | null>(null)
 const galleryContentRef = ref<HTMLElement | null>(null)
@@ -809,7 +634,7 @@ const getGalleryImageSrc = (item: FileListItem) =>
 
 const imageRatioMap = reactive(new Map<string, number>())
 
-// 已定列的条目：文件名 -> 列下标。非响应式，避免在 layoutFiles 内写入触发计算属性自身重算
+// 图片开始加载后固定列号，避免宽高比更新将已挂载的图片移到其他列。
 const pinnedColumnMap = new Map<string, number>()
 
 const {
@@ -829,7 +654,7 @@ const {
 
 const galleryColWidth = computed(() => {
   const cols = galleryColumn.value
-  const columnSpacing = globalConfigStore.zfileConfig.gallery.columnSpacing
+  const columnSpacing = gallerySettings.value.columnSpacing
   if (!galleryBodyWidth.value || cols <= 0) {
     return 0
   }
@@ -846,7 +671,7 @@ const galleryImgMaxHeight = computed(() => {
 })
 
 const estimateItemHeight = (item: FileListItem) => {
-  const rowSpacing = globalConfigStore.zfileConfig.gallery.rowSpacing
+  const rowSpacing = gallerySettings.value.rowSpacing
   const colWidth = galleryColWidth.value - galleryCardPadding.value
   if (!isGalleryImage(item) || !item.url || failedSet.has(item.name))
     return 96 + galleryCardPadding.value + rowSpacing
@@ -863,29 +688,6 @@ const estimateItemHeight = (item: FileListItem) => {
     galleryCardPadding.value +
     rowSpacing
   )
-}
-
-function layoutFiles(files: FileListItem[]): FileListItem[][] {
-  if (!files || files.length === 0) return []
-  if (gallerySettings.value.layout !== 'masonry') return [files]
-  const cols = Math.max(1, galleryColumn.value)
-  const columns: FileListItem[][] = Array.from({ length: cols }, () => [])
-  const heights = new Array(cols).fill(0)
-
-  files.forEach((item) => {
-    const name = item?.name
-    const pinned = pinnedColumnMap.get(name)
-    // 条目自身高度是放置之后才累加的，所以它的宽高比揭晓不会改变它自己的落列，只影响后续条目
-    const index =
-      pinned !== undefined && pinned < cols ? pinned : heights.indexOf(Math.min(...heights))
-    columns[index].push(item)
-    heights[index] += estimateItemHeight(item)
-    if (loadedSet.has(name) || requestedImageSources.has(name)) {
-      pinnedColumnMap.set(name, index)
-    }
-  })
-
-  return columns
 }
 
 watch([galleryColumn, cropLongImage, () => gallerySettings.value.layout], () => {
@@ -916,6 +718,7 @@ const gallerySkeletonColumns = computed(() => {
 
 // 换目录后同名文件已不是同一张图，宽高比与列号缓存必须失效
 watch(props.shareMode ? [storageKey, currentPath] : committedLocationKey, () => {
+  decoded.clear()
   resetImageLoading()
   imageRatioMap.clear()
   pinnedColumnMap.clear()
@@ -924,46 +727,26 @@ watch(props.shareMode ? [storageKey, currentPath] : committedLocationKey, () => 
   thumbnailFallbackSet.clear()
 })
 
-const transferResult = computed(() => layoutFiles(galleryImages.value))
-
-const groupedGalleryData = computed(() => {
-  if (!groupingEnabled.value) return []
-  return grouped.value.buckets
-    .map((bucket) => {
-      const files = bucket.items
-      return { ...bucket, count: files.length, items: files, rows: layoutFiles(files) }
-    })
-    .filter((g) => g.count > 0)
+const shelf = ref<InstanceType<typeof FileGalleryShelf> | null>(null)
+const { gridRoot, visible, rowSizes, reveal } = useGalleryWindow({
+  source: () => fileDataStore.fileListSource,
+  sections: () =>
+    groupingEnabled.value
+      ? grouped.value.buckets.filter((bucket) => bucket.items.length)
+      : [{ key: 'all', label: '', collapsed: false, items: galleryImages.value }],
+  grouped: () => groupingEnabled.value,
+  settings: () => gallerySettings.value,
+  width: () => galleryBodyWidth.value,
+  padding: () => galleryCardPadding.value,
+  caption: () => galleryCaptionHeight.value,
+  masonryHeight: estimateItemHeight,
+  ratio: (item) => (failedSet.has(item.name) ? 1 : (imageRatioMap.get(item.name) ?? 1)),
+  pinned: pinnedColumnMap,
 })
 
 const hasSpacingOrRounded = computed(() => {
   const g = gallerySettings.value
   return g.columnSpacing > 0 || g.rowSpacing > 0 || g.roundedBorder
-})
-const rowSizes = computed(() => {
-  const sizes = new Map<string, { width: number; height: number }>()
-  if (gallerySettings.value.layout !== 'rows') return sizes
-  const lists = groupingEnabled.value
-    ? groupedGalleryData.value.map((group) => group.items)
-    : [galleryImages.value]
-  for (const items of lists) {
-    const entries = items.map((item) => ({
-      key: item.name,
-      ratio:
-        isGalleryImage(item) && !failedSet.has(item.name) && imageRatioMap.has(item.name)
-          ? (imageRatioMap.get(item.name) ?? 1)
-          : 1,
-    }))
-    for (const [key, value] of layoutGalleryRows(
-      entries,
-      galleryBodyWidth.value,
-      gallerySettings.value.targetRowHeight,
-      gallerySettings.value.columnSpacing,
-      galleryCardPadding.value
-    ))
-      sizes.set(key, value)
-  }
-  return sizes
 })
 const getGalleryItemStyle = (item: FileListItem) => {
   const size = rowSizes.value.get(item.name)
@@ -976,7 +759,8 @@ const getGalleryImageStyle = (item: FileListItem) => {
       height: `${size ? size.height : gallerySettings.value.targetRowHeight}px`,
     }
   }
-  return {}
+  const ratio = imageRatioMap.get(item.name)
+  return gallerySettings.value.layout === 'masonry' && ratio ? { aspectRatio: String(ratio) } : {}
 }
 
 import useFilePreview from '~/composables/file/useFilePreview'
@@ -1078,13 +862,24 @@ const toggleGallerySelection = (item: FileListItem, event?: MouseEvent) => {
   )
 }
 
+// 同一帧解码完成的图片一起更新，避免逐张触发瀑布流重排。
+const decoded = new Set<HTMLImageElement>()
+let decodeFrame = 0
+const flushDecoded = () => {
+  decodeFrame = 0
+  for (const img of decoded) {
+    if (!galleryBodyRef.value?.contains(img)) continue
+    loadedSet.add(img.alt)
+    if (img.naturalWidth > 0 && img.naturalHeight > 0)
+      imageRatioMap.set(img.alt, img.naturalWidth / img.naturalHeight)
+  }
+  decoded.clear()
+}
 const loadImg = (e: Event) => {
   const img = e.currentTarget
   if (!(img instanceof HTMLImageElement) || !galleryBodyRef.value?.contains(img)) return
-  loadedSet.add(img.alt)
-  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-    imageRatioMap.set(img.alt, img.naturalWidth / img.naturalHeight)
-  }
+  decoded.add(img)
+  if (!decodeFrame) decodeFrame = requestAnimationFrame(flushDecoded)
 }
 
 const retryImage = (item: FileListItem) => {
@@ -1117,13 +912,11 @@ watch(showNonImageFile, (enabled) => {
 })
 
 onMounted(() => {
-  setLocateReveal(revealItem)
-  const visibleSelection = selectRows.value.filter((item) =>
-    visibleGallerySelectableItems.value.some((visibleItem) => isSameFileItem(visibleItem, item))
-  )
-  if (visibleSelection.length !== selectRows.value.length) {
-    selectRowsChange(visibleSelection)
-  }
+  setLocateReveal((name, type) => {
+    revealItem(name, type)
+    void shelf.value?.reveal(name, type)
+    void reveal(name)
+  })
   logGallerySelect('init', {
     fileTotal: galleryFileList.value.length,
     showNonImageFile: showNonImageFile.value,
@@ -1135,6 +928,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelAnimationFrame(decodeFrame)
+  decoded.clear()
   setLocateReveal(null)
 })
 </script>
@@ -1178,6 +973,9 @@ onBeforeUnmount(() => {
   .zf-gallery-grid__body {
     @apply relative min-h-0 flex-1 overflow-y-auto;
     padding: var(--gallery-content-padding);
+  }
+  .zf-gallery__group {
+    height: 36px;
   }
   .zf-gallery-grid__columns {
     @apply grid w-full;

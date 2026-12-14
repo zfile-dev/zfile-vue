@@ -50,6 +50,7 @@ interface ArtSettingApi {
 }
 
 interface ArtPlayerInstance {
+  option: ArtPlayerOptions
   destroy: (_force?: boolean) => void | Promise<void>
   on: Artplayer['on']
   storage: { set: (key: string, value: unknown) => void }
@@ -569,12 +570,10 @@ export function useArtPlayer(memory: VideoMemory) {
 
   function destroyStreamInstances() {
     if (hlsInstance) {
-      console.log('[VideoPlayer] 销毁 HLS 实例')
       hlsInstance.destroy()
       hlsInstance = null
     }
     if (flvInstance) {
-      console.log('[VideoPlayer] 销毁 FLV 实例')
       flvInstance.destroy()
       flvInstance = null
     }
@@ -587,10 +586,14 @@ export function useArtPlayer(memory: VideoMemory) {
       stopMemorySync()
       stopMemorySync = null
     }
-    if (artInstance.value) {
-      console.log('[VideoPlayer] 销毁 ArtPlayer 实例')
+    const art = artInstance.value
+    if (art) {
+      const video = art.video
+      artInstance.value = null
+      // ArtPlayer 的延迟重试会再次读取 option.url，销毁时一并清空。
+      art.option.url = ''
       try {
-        const ret = artInstance.value.destroy(true)
+        const ret = art.destroy(true)
         if (ret && typeof (ret as Promise<void>).then === 'function') {
           ;(ret as Promise<void>).catch((e) => {
             console.error('[VideoPlayer] 销毁 ArtPlayer 失败:', e)
@@ -598,8 +601,12 @@ export function useArtPlayer(memory: VideoMemory) {
         }
       } catch (e) {
         console.error('[VideoPlayer] 销毁 ArtPlayer 失败:', e)
+      } finally {
+        // 等 destroy 保存进度后再重置媒体元素，终止浏览器仍在进行的预加载。
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
       }
-      artInstance.value = null
     }
   }
 
@@ -607,10 +614,13 @@ export function useArtPlayer(memory: VideoMemory) {
     videoUrl: string,
     deps: Pick<PlayerDependencies, 'Mpegts' | 'Hls'>
   ) {
+    // ArtPlayer 可能在切换视频或关闭播放器后才调用自定义流处理器。
+    const seq = lifecycleSeq
     const { Mpegts, Hls } = deps
     const handlers: ArtPlayerOptions['customType'] = {}
     if (Mpegts) {
       handlers.flv = (video: HTMLVideoElement, url: string) => {
+        if (seq !== lifecycleSeq) return
         const canUseMpegts = isMpegtsAvailable(Mpegts) && Mpegts.isSupported()
 
         if (canUseMpegts) {
@@ -630,6 +640,7 @@ export function useArtPlayer(memory: VideoMemory) {
     }
     if (Hls) {
       handlers.m3u8 = (video: HTMLVideoElement, url: string) => {
+        if (seq !== lifecycleSeq) return
         if (Hls.isSupported()) {
           if (hlsInstance) {
             hlsInstance.destroy()
@@ -913,19 +924,16 @@ export function useArtPlayer(memory: VideoMemory) {
     })
 
     art.on('destroy', () => {
-      console.log('[VideoPlayer] ArtPlayer destroy 事件触发')
       if (art.currentTime > 0 && art.duration > 0) {
         const remaining = art.duration - art.currentTime
         savePlayHistory(url, remaining < 5 ? 0 : art.currentTime)
       }
-      destroyStreamInstances()
+      if (seq === lifecycleSeq) destroyStreamInstances()
     })
 
     art.on('ready', () => {
-      console.log('[VideoPlayer] 播放器就绪:', name)
       if (savedTime > 0 && art.duration > 0 && savedTime < art.duration - 5) {
         art.currentTime = savedTime
-        console.log('[VideoPlayer] 恢复播放进度:', savedTime, '秒')
       }
 
       const playerEl = (art as unknown as { template: { $player: HTMLElement } }).template?.$player
@@ -957,7 +965,6 @@ export function useArtPlayer(memory: VideoMemory) {
     })
 
     art.on('video:ended', () => {
-      console.log('[VideoPlayer] 视频播放结束:', name)
       savePlayHistory(url, 0)
       if (autoPlayNextVideo.value) {
         onEnded?.()
@@ -975,23 +982,18 @@ export function useArtPlayer(memory: VideoMemory) {
 
       if (event.key === '[') {
         event.preventDefault()
-        console.debug('[VideoPlayer] 快捷键触发：上一集')
         onPlayPrev?.()
       } else if (event.key === ']') {
         event.preventDefault()
-        console.debug('[VideoPlayer] 快捷键触发：下一集')
         onPlayNext?.()
       } else if (event.key.toLowerCase() === 'd' && hasDownload) {
         event.preventDefault()
-        console.debug('[VideoPlayer] 快捷键触发：下载')
         onDownload?.()
       } else if (event.key.toLowerCase() === 'p' && hasSidebar) {
         event.preventDefault()
-        console.debug('[VideoPlayer] 快捷键触发：播放列表')
         onToggleSidebar?.()
       } else if (event.key === 'Enter') {
         event.preventDefault()
-        console.debug('[VideoPlayer] 快捷键触发：全屏切换')
         toggleFullscreenByShortcut(art)
       }
     })

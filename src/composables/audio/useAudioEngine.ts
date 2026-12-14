@@ -1,4 +1,5 @@
 import { onBeforeUnmount, type Ref, watch } from 'vue'
+import { resolveFileUrls } from '~/composables/file/deferredUrls'
 import useAudioPlayerStore, { PlayMode } from '~/stores/audio-player'
 
 const MEDIA_ERROR_REASON: Record<number, string> = {
@@ -225,9 +226,31 @@ export default function useAudioEngine(audioRef: Ref<HTMLAudioElement | null>) {
     store.markPaused()
   }
 
+  const requestSource = async () => {
+    const track = store.currentTrack
+    if (!track?.source) return
+    audioRef.value?.pause()
+    try {
+      await resolveFileUrls([track.source])
+      if (store.currentTrack !== track || !audioRef.value) return
+      if (track.source.url) {
+        track.url = track.source.url
+        return
+      }
+    } catch {
+      if (store.currentTrack !== track || !audioRef.value) return
+    }
+    store.markPaused()
+    store.setPlaybackNotice({ type: 'error', message: '音频链接加载失败，请重试或切换曲目' })
+  }
+
   const play = async () => {
     const element = audioRef.value
     if (!attach() || !element || !store.currentTrack) return false
+    if (!store.currentTrack.url) {
+      void requestSource()
+      return false
+    }
     // 在用户手势的同步调用栈内执行 play()，中间不能等待异步操作。
     if (!isTrackLoaded(store.currentTrack.url)) {
       applySource(store.currentIndex)
@@ -284,7 +307,7 @@ export default function useAudioEngine(audioRef: Ref<HTMLAudioElement | null>) {
     const element = audioRef.value
     if (!element) return false
     const track = store.playlist[index]
-    if (!track) return false
+    if (!track?.url) return false
     if (!isTrackLoaded(track.url)) {
       console.info('[AudioEngine] load track', { index, name: track.name })
       element.src = track.url
@@ -304,13 +327,22 @@ export default function useAudioEngine(audioRef: Ref<HTMLAudioElement | null>) {
   }
 
   watch(
-    [() => store.currentTrack?.url || '', () => store.currentIndex, () => audioRef.value],
+    [
+      () => store.currentTrack?.url || '',
+      () => store.currentIndex,
+      () => audioRef.value,
+      () => store.currentTrack,
+    ],
     ([trackUrl, newIndex, element], oldValue) => {
       const [oldTrackUrl, oldIndex, oldElement] = oldValue || ['', -1, null]
       if (!element) return
       if (newIndex < 0 || newIndex >= store.playlist.length) return
       const track = store.playlist[newIndex]
       if (!track) return
+      if (!trackUrl) {
+        void requestSource()
+        return
+      }
       const loaded = isTrackLoaded(trackUrl)
       // 优先跟踪 URL 变化，避免切列表但索引值相同导致漏加载
       if (trackUrl !== oldTrackUrl || newIndex !== oldIndex || element !== oldElement || !loaded) {

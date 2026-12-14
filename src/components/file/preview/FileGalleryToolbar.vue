@@ -9,7 +9,7 @@
     />
     <button
       type="button"
-      class="ml-auto flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-zf-md border bg-surface px-2 text-xs transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp lg:ml-0"
+      class="zf-btn-action ml-auto flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-zf-md border bg-surface px-2 text-xs transition-colors hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp lg:ml-0"
       :class="settingsOpen ? 'border-zp text-zp' : 'border-border-light text-primary'"
       :aria-expanded="settingsOpen"
       aria-label="画廊设置"

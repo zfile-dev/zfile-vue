@@ -1,22 +1,8 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as vue from 'vue'
-import ts from 'typescript'
 
-const loadModule = async (path, dependencies = {}) => {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  new Function('require', 'exports', outputText)((name) => {
-    if (name === 'vue') return vue
-    if (name in dependencies) return dependencies[name]
-    throw new Error(`未提供测试依赖：${name}`)
-  }, exports)
-  return exports
-}
 const navigation = await loadModule('../src/utils/pdf-navigation.ts')
 const { resolvePdfDestination, readPdfOutline } = navigation
 const { default: usePdfOutline } = await loadModule('../src/composables/file/usePdfOutline.ts', {

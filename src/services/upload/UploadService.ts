@@ -1,4 +1,4 @@
-import { computed, reactive, readonly, ref } from 'vue'
+import { computed, reactive, readonly } from 'vue'
 import mitt, { type Emitter } from 'mitt'
 import { uploadFileReq, uploadEmptyFileReq, prepareUploadFileReq } from '~/api/home/file-operator'
 import { removeDuplicateSeparator } from '~/utils'
@@ -16,7 +16,6 @@ import type {
 } from './types'
 import type { UploadServiceEventPayloads } from './types'
 import { getUploadAdapter } from './adapters'
-import { buildUploadMockTasks } from './mockTasks'
 import { parseUploadError, isUploadConflictError } from './UploadErrorParser'
 import { calculateUploadSpeed, type SpeedWindow } from './UploadSpeedCalculator'
 
@@ -61,7 +60,6 @@ class UploadService {
   private uploadIndex = 0
   private readonly resumableUploadTypes = RESUMABLE_UPLOAD_TYPES
   private emitter: Emitter<UploadServiceEventPayloads> = mitt<UploadServiceEventPayloads>()
-  public readonly mockMode = ref(false)
 
   public readonly stats = computed(() => {
     const totalSize = this.tasks.length
@@ -467,57 +465,6 @@ class UploadService {
     return { canceledCount: taskIds.length }
   }
 
-  public loadMockTasks() {
-    if (!this.isDevEnv()) {
-      this.logUploadEvent('mock.skip', {
-        reason: 'not-dev',
-        env: this.globalConfigStore.zfileConfig?.env,
-      })
-      return { enabled: false, count: 0 }
-    }
-
-    const resetState = () => {
-      this.tasks.splice(0, this.tasks.length)
-      this.pendingQueue.splice(0, this.pendingQueue.length)
-      this.adapterHandleMap.clear()
-      this.batchInProgress = false
-      this.batchHasError = false
-      this.batchSuccessTargetMap.clear()
-      this.uploadIndex = 0
-      this.emitQueueSnapshot()
-    }
-
-    resetState()
-    this.mockMode.value = true
-
-    const { tasks: mockTasks, nextIndex } = buildUploadMockTasks({
-      startIndex: this.uploadIndex,
-      now: Date.now(),
-    })
-    this.tasks.push(...mockTasks)
-    this.uploadIndex = nextIndex
-    this.logUploadEvent('mock.load', { count: mockTasks.length })
-    return { enabled: true, count: mockTasks.length }
-  }
-
-  public clearMockTasks() {
-    if (this.mockMode.value !== true) {
-      return { cleared: false, count: 0 }
-    }
-    const count = this.tasks.length
-    this.tasks.splice(0, this.tasks.length)
-    this.pendingQueue.splice(0, this.pendingQueue.length)
-    this.adapterHandleMap.clear()
-    this.batchInProgress = false
-    this.batchHasError = false
-    this.batchSuccessTargetMap.clear()
-    this.uploadIndex = 0
-    this.mockMode.value = false
-    this.emitQueueSnapshot()
-    this.logUploadEvent('mock.clear', { count })
-    return { cleared: true, count }
-  }
-
   public retryTask(rawTask: UploadTask) {
     const task = this.getTask(rawTask.index)
     if (!task) {
@@ -546,9 +493,6 @@ class UploadService {
   }
 
   private schedulePendingTasks() {
-    if (this.mockMode.value === true) {
-      return
-    }
     const maxParallel = this.getMaxParallel()
     let uploadingCount = this.getUploadingCount()
 
@@ -578,13 +522,6 @@ class UploadService {
 
   private startTask(task: UploadTask) {
     task.paused = false
-    if (this.mockMode.value === true) {
-      this.logUploadEvent('mock.start.skip', {
-        taskId: task.index,
-        name: task.name,
-      })
-      return
-    }
     const storageKey = this.resolveTaskStorageKey(task)
     const conflictStrategy: ConflictStrategy = task.conflictStrategy || 'overwrite'
     // 空文件使用专用端点，绕开不接受零字节的 TUS 和 OneDrive 分片上传。
@@ -595,6 +532,7 @@ class UploadService {
         { showDefaultMsg: false }
       )
         .then((res: Awaited<ReturnType<typeof uploadEmptyFileReq>>) => {
+          if (this.getTask(task.index) !== task) return
           const decision = res?.data as { skipped?: boolean; name?: string } | undefined
           if (decision?.skipped) {
             this.onTaskSkipped(task)
@@ -619,6 +557,7 @@ class UploadService {
 
     prepareUploadFileReq(payload, { showDefaultMsg: false })
       .then((res: Awaited<ReturnType<typeof prepareUploadFileReq>>) => {
+        if (this.getTask(task.index) !== task) return
         const result = res?.data as UploadPrepareResultPayload | undefined
         if (result?.skipped) {
           this.onTaskSkipped(task)
@@ -699,7 +638,7 @@ class UploadService {
         if (silent) {
           hooks?.onSuccess?.()
           cleanupCurrentHandle('complete')
-        } else {
+        } else if (this.getTask(task.index) === task) {
           this.onTaskSuccess(task)
         }
       },
@@ -716,7 +655,16 @@ class UploadService {
     })
 
     if (!silent && handle) {
-      this.adapterHandleMap.set(task.index, handle)
+      // 适配器异步创建期间，用户可能已取消任务，或回调已先一步结束任务。
+      if (this.getTask(task.index) !== task) {
+        this.runAdapterCleanup(handle, task.index, task.name, 'cancel')
+      } else if (task.status === 'finished') {
+        cleanupCurrentHandle('complete')
+      } else if (task.status === 'error' || task.status === 'conflict') {
+        cleanupCurrentHandle('dispose')
+      } else {
+        this.adapterHandleMap.set(task.index, handle)
+      }
     }
   }
 
@@ -765,6 +713,7 @@ class UploadService {
     if (!isComplete && now - lastUpdate < PROGRESS_UPDATE_INTERVAL) {
       return
     }
+    if (!task.silent && this.getTask(task.index) !== task) return
     this.lastProgressUpdateMap.set(task.index, now)
 
     task.size = payload.total
@@ -801,6 +750,7 @@ class UploadService {
   }
 
   private handleStartError(task: UploadTask, err: unknown) {
+    if (this.getTask(task.index) !== task) return
     if (isUploadConflictError(err, task.conflictStrategy)) {
       this.onTaskConflict(task)
       return
@@ -1070,12 +1020,15 @@ class UploadService {
     return headers
   }
 
-  private logUploadEvent(stage: string, payload?: unknown) {
-    console.info(`[upload][${stage}]`, payload)
+  private logUploadEvent(stage: string, _payload?: unknown) {
+    if (import.meta.env.DEV) {
+      console.info(`[upload][${stage}]`)
+    }
   }
 
-  private logUploadError(stage: string, payload?: unknown, err?: unknown) {
-    console.error(`[upload][${stage}]`, payload, err)
+  private logUploadError(stage: string, _payload?: unknown, err?: unknown) {
+    // 上传请求和响应可能包含签名地址、凭据或文件路径。
+    console.error(`[upload][${stage}]`, err instanceof Error ? err.name : '')
   }
 
   private isResumableUploadType(uploadType: UploadTransport) {
@@ -1084,10 +1037,6 @@ class UploadService {
       return false
     }
     return this.resumableUploadTypes.includes(uploadType)
-  }
-
-  private isDevEnv() {
-    return this.globalConfigStore.zfileConfig?.env === 'dev'
   }
 }
 

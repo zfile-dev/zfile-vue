@@ -30,6 +30,7 @@
       ref="fileRef"
       v-loading="basicLoading || refreshPill"
       class="zf-file-card"
+      :data-file-loaded="fileDataStore.fileList.length"
       :class="[
         'zf-file-card--size-' + cardSize,
         {
@@ -38,7 +39,7 @@
           'zf-file-view--refreshing': refreshDim,
         },
       ]"
-      :style="fileListAnimationStyle"
+      :style="[fileListAnimationStyle, { paddingTop: 'calc(0.5rem + ' + visible.before + 'px)' }]"
     >
       <Teleport to="body">
         <div
@@ -86,82 +87,42 @@
       </template>
 
       <template v-else>
-        <template v-if="groupingEnabled && grouped.buckets.length > 0">
+        <template
+          v-for="(item, index) in visible.items"
+          :key="
+            isGroupHeaderRow(item)
+              ? 'group-' + item.__groupKey
+              : JSON.stringify([item.type, item.path, item.name])
+          "
+        >
+          <div
+            v-if="isGroupHeaderRow(item)"
+            class="zf-file-card__group-header"
+            data-file-item="group"
+          >
+            <FileGroupHeader
+              :title="item.__groupLabel"
+              :count="item.__groupCount"
+              :is-expanded="!item.__collapsed"
+              @toggle="toggleGroup(item.__groupKey)"
+            />
+          </div>
           <FileCardItem
-            v-for="(item, backIndex) in backRows"
-            :key="`BACK-${item.path || ''}-${item.name || backIndex}`"
+            v-else
             :ref="(el) => bindCardRef(el, item)"
+            data-file-item="file"
             :item="item"
+            :compact-name="compactNames.get(item.displayName || item.name)"
             :size="cardSize"
-            :class="cardRowClassName(item, backIndex)"
+            :class="cardRowClassName(item, visible.start + index)"
             :share-mode="shareMode"
-            :selected="isCardSelected(item)"
             :locate-target="isLocateRow(item)"
             :opening="isNavigationTarget(item)"
             :show-favorite="
               !shareMode && storageConfigStore.favoriteEnabled && favorite.canFavorite(item)
             "
             :favorited="favorite.isRowFavorited(item)"
-            @contextmenu="showCardFileMenu(item, $event)"
-            @click="clickRow(item)"
-            @dblclick="dblclickRow(item)"
-            @activate="tableClickRow(item)"
-            @select="toggleCardSelection(item, $event)"
-            @favorite="favorite.toggleFavorite(item)"
-          />
-          <template v-for="bucket in grouped.buckets" :key="bucket.key">
-            <div class="zf-file-card__group-header">
-              <FileGroupHeader
-                :title="bucket.label"
-                :count="bucket.count"
-                :is-expanded="!bucket.collapsed"
-                @toggle="toggleGroup(bucket.key)"
-              />
-            </div>
-            <template v-if="!bucket.collapsed">
-              <FileCardItem
-                v-for="(item, index) in bucket.items"
-                :key="`${item.type || 'ITEM'}-${item.path || ''}-${item.name || index}`"
-                :ref="(el) => bindCardRef(el, item)"
-                :item="item"
-                :size="cardSize"
-                :class="cardRowClassName(item, index)"
-                :share-mode="shareMode"
-                :selected="isCardSelected(item)"
-                :locate-target="isLocateRow(item)"
-                :opening="isNavigationTarget(item)"
-                :show-favorite="
-                  !shareMode && storageConfigStore.favoriteEnabled && favorite.canFavorite(item)
-                "
-                :favorited="favorite.isRowFavorited(item)"
-                @contextmenu="showCardFileMenu(item, $event)"
-                @click="clickRow(item)"
-                @dblclick="dblclickRow(item)"
-                @activate="tableClickRow(item)"
-                @select="toggleCardSelection(item, $event)"
-                @favorite="favorite.toggleFavorite(item)"
-              />
-            </template>
-          </template>
-        </template>
-
-        <template v-else>
-          <FileCardItem
-            v-for="(item, index) in fileDataStore.fileList"
-            :key="`${item.type || 'ITEM'}-${item.path || ''}-${item.name || index}`"
-            :ref="(el) => bindCardRef(el, item)"
-            :item="item"
-            :size="cardSize"
-            :class="cardRowClassName(item, index)"
-            :share-mode="shareMode"
-            :selected="isCardSelected(item)"
-            :locate-target="isLocateRow(item)"
-            :opening="isNavigationTarget(item)"
-            :show-favorite="
-              !shareMode && storageConfigStore.favoriteEnabled && favorite.canFavorite(item)
-            "
-            :favorited="favorite.isRowFavorited(item)"
-            @contextmenu="showCardFileMenu(item, $event)"
+            @contextmenu="showFileMenu(item, null, $event)"
             @click="clickRow(item)"
             @dblclick="dblclickRow(item)"
             @activate="tableClickRow(item)"
@@ -170,7 +131,11 @@
           />
         </template>
       </template>
-      <div class="zf-file-card__load-more" data-file-list-end="bottom">
+      <div
+        class="zf-file-card__load-more"
+        :style="{ marginTop: visible.after + 'px', marginBottom: uiLayout.fileListOffset + 'px' }"
+        data-file-list-end="bottom"
+      >
         <LoadMoreFile v-show="skeletonLoading !== true && basicLoading !== true" />
       </div>
     </div>
@@ -183,7 +148,9 @@ import { useElementSize } from '@vueuse/core'
 import '~/assets/table-animation.scss'
 
 import useFileDataStore, { type FileListItem } from '~/stores/file-data'
+import { distinguishFileNames } from '~/utils/file-display-name'
 const fileDataStore = useFileDataStore()
+const compactNames = computed(() => distinguishFileNames(fileDataStore.fileList))
 
 import useStorageConfigStore from '~/stores/storage-config'
 const storageConfigStore = useStorageConfigStore()
@@ -193,8 +160,11 @@ const cardSize = computed(
 )
 
 import FileGroupHeader from '~/components/file/FileGroupHeader.vue'
+import useUiLayoutStore from '~/stores/ui-layout'
+const uiLayout = useUiLayoutStore()
 import FileCardItem from '~/components/file/view/FileCardItem.vue'
-import useFileGrouping from '~/composables/file/useFileGrouping'
+import { useFileGrid } from '~/composables/file/useFileViewport'
+import useFileGrouping, { isGroupHeaderRow } from '~/composables/file/useFileGrouping'
 import useFavorite from '~/composables/file/useFavorite'
 import useFileLocate, { setLocateReveal } from '~/composables/file/useFileLocate'
 import useSetting from '~/composables/header/useSetting'
@@ -222,8 +192,7 @@ const { basicLoading, skeletonLoading, loading, refreshDim, refreshPill, isNavig
   useFileLoading()
 
 import useFileSelect, { asFileItem } from '~/composables/file/useFileSelect'
-const { selectRows, selectRowsChange, tableRowClassName, toggleRowSelection, isSelected } =
-  useFileSelect()
+const { selectRows, selectRowsChange, tableRowClassName } = useFileSelect()
 
 const props = defineProps({
   shareMode: { type: Boolean, default: false },
@@ -307,9 +276,16 @@ const skeletonCardData = computed(() => {
   return Array.from({ length: skeletonSize }, (_item, index) => index)
 })
 
-const backRows = computed(() => {
-  return fileDataStore.fileList.filter((item) => item.type === 'BACK')
-})
+const { visible, reveal } = useFileGrid(
+  fileRef,
+  () => {
+    if (skeletonLoading.value) return []
+    return groupingEnabled.value ? grouped.value.tableRows : fileDataStore.fileList
+  },
+  142,
+  'card',
+  () => fileDataStore.fileListSource
+)
 
 import useDragSelect from '~/composables/file/useDragSelect'
 
@@ -335,15 +311,8 @@ const bindCardRef = (el: Element | ComponentPublicInstance | null, item: FileLis
   setItemRef((el && '$el' in el && el.$el) || null, asFileItem(item))
 }
 
-const isCardSelected = (item: FileListItem) => isSelected(asFileItem(item))
-
 const cardRowClassName = (item: FileListItem, rowIndex: number) =>
   tableRowClassName({ row: asFileItem(item), rowIndex })
-
-const showCardFileMenu = (item: FileListItem, e: MouseEvent) => {
-  toggleRowSelection(asFileItem(item), true)
-  showFileMenu(item, null, e)
-}
 
 const clickRow = (item: FileListItem) => {
   tableClickRow(item, {})
@@ -362,7 +331,12 @@ const dblclickRow = (item: FileListItem) => {
   tableDbClickRow(item)
 }
 
-onMounted(() => setLocateReveal(revealItem))
+onMounted(() =>
+  setLocateReveal((name, type) => {
+    revealItem(name, type)
+    void reveal(name, type)
+  })
+)
 onBeforeUnmount(() => setLocateReveal(null))
 </script>
 
@@ -378,10 +352,9 @@ onBeforeUnmount(() => setLocateReveal(null))
 .zf-file-card {
   @apply relative grid select-none pt-2;
   align-content: start;
+  overflow-anchor: none;
   padding-inline: var(--zf-file-gutter, 0.5rem);
-  padding-bottom: calc(
-    0.5rem + max(var(--audio-main-offset, 0px), var(--selection-bar-offset, 0px))
-  );
+  @apply pb-2;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 1rem;
 }
@@ -430,6 +403,10 @@ onBeforeUnmount(() => setLocateReveal(null))
 
 .zf-file-card__skeleton-item--small {
   @apply pt-3;
+
+  @media (pointer: coarse), (hover: none) {
+    @apply pt-10;
+  }
 
   .zf-file-card__skeleton-icon {
     @apply h-10 w-10 rounded-zf-lg;

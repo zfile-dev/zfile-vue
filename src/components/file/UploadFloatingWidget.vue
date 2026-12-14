@@ -104,7 +104,11 @@
               />
             </div>
             <div class="zf-upload-widget__footer">
-              <button type="button" class="zf-upload-widget__link" @click="expandUpload">
+              <button
+                type="button"
+                class="zf-btn-action zf-upload-widget__link"
+                @click="expandUpload"
+              >
                 查看全部 {{ formatCount(counts.total) }} 项
               </button>
               <span class="flex-1" />

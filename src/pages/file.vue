@@ -1,6 +1,6 @@
 <template>
   <div
-    :class="pageBodyClass"
+    :class="[pageBodyClass, { 'is-loading': initialLoading || skeletonLoading }]"
     :style="fileGutterStyle"
     data-file-surface
     @contextmenu="showFileMenu"
@@ -15,12 +15,7 @@
     <component
       :is="storageConfigStore.globalConfig.fileTreeEnabled !== false ? FileTreeWorkspace : 'div'"
       v-slot="tree"
-      class="zf-file-index__workspace"
-      :class="[
-        layoutLaneClass,
-        'zf-file-index__table--' + activeLayout,
-        { 'h-full': !hasNaturalFlowContent },
-      ]"
+      :class="workspaceClass"
     >
       <div
         ref="fileIndexBodyRef"
@@ -29,6 +24,16 @@
         :style="fileViewTransitionStyle"
         :aria-busy="loading"
       >
+        <AdminNoticeBanner
+          v-if="configFailure"
+          title="目录配置未加载，部分操作暂不可用"
+          role="alert"
+        >
+          {{ configFailure.message }}
+          <template #actions>
+            <el-button size="small" @click="configFailure.retry()">重试</el-button>
+          </template>
+        </AdminNoticeBanner>
         <CardReadme display-mode="top" />
 
         <FileListSummary>
@@ -72,21 +77,11 @@
 
         <BaseContextMenu mode="normal" />
 
-        <TextViewerDialog />
-
-        <PdfViewerDialog />
-
         <VideoPlayerDialog />
 
         <NewFileDialog />
 
-        <OfficeViewerDialog />
-
-        <KkFileViewerDialog />
-
-        <ThreeDPreviewDialog />
-
-        <ImagePreviewDialog />
+        <FilePreviewDialogs />
 
         <GenerateLinkDialog />
 
@@ -111,7 +106,10 @@
 </template>
 
 <script setup lang="ts">
-import { isMobile, normalizeAbsolutePath } from '~/utils'
+import AdminNoticeBanner from '~/components/admin/shared/AdminNoticeBanner.vue'
+import FilePreviewDialogs from '~/components/file/preview/FilePreviewDialogs.vue'
+import { normalizeAbsolutePath } from '~/utils'
+import useFilePageLayout from '~/composables/file/useFilePageLayout'
 import FileTreeWorkspace from '~/components/file/tree/FileTreeWorkspace.vue'
 import FileTreeTrigger from '~/components/file/tree/FileTreeTrigger.vue'
 import FileListSummary from '~/components/file/FileListSummary.vue'
@@ -143,7 +141,9 @@ import useFileLongPressEvent from '~/composables/file/useFileLongPressEvent'
 useFileLongPressEvent(fileIndexBodyRef)
 
 import useFileData from '~/composables/file/useFileData'
-const { loadFile } = useFileData()
+const { loadFile, cancelDirectoryLoad, configFailure } = useFileData()
+import useFilePwd from '~/composables/file/useFilePwd'
+const { hasSavedPassword } = useFilePwd()
 import useFileLoading from '~/composables/file/useFileLoading'
 const {
   loading,
@@ -211,31 +211,15 @@ const hasNaturalFlowContent = computed(() => {
   return announcementVisible.value || hasInlineReadme.value
 })
 
-const activeLayout = computed(() =>
-  isMobile.value
-    ? storageConfigStore.globalConfig?.mobileLayout
-    : storageConfigStore.globalConfig?.layout
-)
-
-const FILE_GUTTER_PX: Record<string, { desktop: number; mobile: number }> = {
-  full: { desktop: 24, mobile: 12 },
-  center: { desktop: 20, mobile: 8 },
-  card: { desktop: 20, mobile: 12 },
-}
-
-const fileGutterPx = computed(() => {
-  const gutter = FILE_GUTTER_PX[activeLayout.value] ?? FILE_GUTTER_PX.full
-  return isMobile.value ? gutter.mobile : gutter.desktop
-})
-
-const fileGutterStyle = computed(() => ({
-  '--zf-file-gutter': `${fileGutterPx.value}px`,
-}))
-
-const layoutLaneClass = computed(() => [
-  'zf-file-index__lane--' + activeLayout.value,
-  { 'zf-file-index__lane--mobile': isMobile.value },
-])
+const {
+  activeLayout,
+  fileGutterPx,
+  fileGutterStyle,
+  layoutLaneClass,
+  pageBodyClass,
+  workspaceClass,
+  fileIndexBodyClass,
+} = useFilePageLayout(hasNaturalFlowContent)
 
 const announcementLaneClass = computed(() => [
   'zf-file-index__announcement',
@@ -243,30 +227,10 @@ const announcementLaneClass = computed(() => [
   layoutLaneClass.value,
 ])
 
-const fileIndexBodyClass = computed(() => ({
-  'zf-file-index__content--fill-height': !hasNaturalFlowContent.value,
-  'zf-file-index__content--natural-flow': hasNaturalFlowContent.value,
-}))
-
-const pageBodyClass = computed(() => {
-  // flow-root 防止子元素的 margin 折叠，确保空白区域仍能响应右键。
-  return [
-    'zf-file-index__body',
-    'min-h-full',
-    'flow-root',
-    {
-      'h-full': !hasNaturalFlowContent.value,
-      'is-loading': initialLoading.value || skeletonLoading.value,
-      'zf-file-index__body--card': activeLayout.value === 'card',
-    },
-  ]
-})
-
 import TableFileView from '~/components/file/view/TableFileView.vue'
 import CardFileView from '~/components/file/view/CardFileView.vue'
 import { loadUserRootPathReq } from '~/api/home/home'
 const MobileActionBar = defineAsyncComponent(() => import('~/components/file/MobileActionBar.vue'))
-import ImagePreviewDialog from '~/components/file/preview/ImagePreviewDialog.vue'
 
 import useFileShare from '~/composables/file/useFileShare'
 const { setCreateShareDialogRef } = useFileShare()
@@ -306,12 +270,8 @@ onBeforeMount(() => {
   ) {
     fileDataStore.imgMode = true
   }
-  // 同步预设 loading=true，避开 loadUserRootPath 微任务窗口里首帧占位渲染撑高
   loading.value = true
-  // userRootPath 失败也继续 loadFile，统一走列表的错误占位渲染。
-  loadUserRootPath().finally(() => {
-    loadFile({ init: true })
-  })
+  void loadInitialDirectory()
 })
 
 onMounted(() => {
@@ -343,22 +303,42 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  rootRequest?.abort()
+  cancelDirectoryLoad()
   disposeUploadBatchFinishedListener?.()
 })
 
-let route = useRoute()
-watch(
-  () => [route.params.storageKey, route.params.fullpath],
-  ([storageKey], [oldStorageKey]) => {
-    if (storageKey && storageKey !== oldStorageKey) {
-      loadUserRootPath().finally(() => {
-        loadFile({ init: true })
-      })
-      return
+const route = useRoute()
+let rootRequest: AbortController | undefined
+let resolvedSource: string | undefined
+
+const loadInitialDirectory = async () => {
+  rootRequest?.abort()
+  const key = currentStorageKey.value
+  if (key !== resolvedSource) {
+    resolvedSource = undefined
+    storageConfigStore.updateUserRootPath('')
+    // 只有匹配已保存的目录密码依赖授权根，普通浏览可直接复用目录配置返回的 rootPath。
+    if (key && hasSavedPassword(key)) {
+      const controller = new AbortController()
+      rootRequest = controller
+      try {
+        const result = await loadUserRootPathReq(key, controller.signal)
+        if (controller.signal.aborted) return
+        storageConfigStore.updateUserRootPath(result.data)
+      } catch {
+        if (controller.signal.aborted) return
+        // 没有可靠的授权根时不套用其他目录的已存密码。
+        loadFile({ init: true, password: '' })
+        return
+      }
     }
-    loadFile({ init: true })
+    resolvedSource = key
   }
-)
+  loadFile({ init: true })
+}
+
+watch([currentStorageKey, currentPath], () => void loadInitialDirectory())
 
 watch(
   () => [route.query.locate, route.query.locateType],
@@ -414,42 +394,10 @@ watch(fileListPending, (val, oldVal) => {
     nextTick(() => tryLocate())
   }
 })
-
-const loadUserRootPath = () => {
-  return new Promise<void>((resolve, reject) => {
-    if (!route.params.storageKey) {
-      resolve()
-      return
-    }
-    loadUserRootPathReq(String(route.params.storageKey))
-      .then((res) => {
-        storageConfigStore.updateUserRootPath(res.data)
-        resolve()
-      })
-      .catch((err) => {
-        reject(err)
-      })
-  })
-}
 </script>
 
 <style lang="scss" scoped>
-.zf-file-index__content--fill-height {
-  @apply flex h-full min-h-0 flex-col;
-}
-
-.zf-file-index__workspace:has(.zf-file-card),
-.zf-file-index__content--fill-height:has(.zf-file-card) {
-  @apply h-auto min-h-full;
-}
-
-.zf-file-index__content--fill-height > .zf-file-view {
-  @apply min-h-0 flex-1;
-}
-
-.zf-file-index__body--card {
-  @apply bg-page py-4 md:py-6;
-}
+@use '../components/file/file-page-layout.scss';
 
 .zf-file-index__content--natural-flow {
   @apply min-h-0;
@@ -459,7 +407,7 @@ const loadUserRootPath = () => {
   }
 }
 
-// 加载期间锁高避免占位/骨架撑出 el-main；列模板里 v-show 的骨架元素永久存在，用 :has(.el-skeleton) 判断会锁死 body
+// 加载期间锁高，避免占位或骨架撑出 el-main。
 .zf-file-index__body.is-loading {
   @apply max-h-full overflow-hidden;
 }
@@ -506,22 +454,6 @@ const loadUserRootPath = () => {
 .zf-file-index__announcement--card {
   @apply pb-3 pt-0;
   padding-inline: 0;
-}
-
-.zf-file-index__lane--center {
-  @apply mx-auto w-4/5 max-w-6xl;
-}
-
-.zf-file-index__lane--card {
-  @apply mx-auto w-11/12 max-w-7xl;
-}
-
-.zf-file-index__lane--center.zf-file-index__lane--mobile {
-  width: 87.5%;
-}
-
-.zf-file-index__table--card {
-  @apply rounded-zf-lg border border-border-light bg-surface shadow-sm;
 }
 
 @media (max-width: 768px), (prefers-reduced-motion: reduce) {

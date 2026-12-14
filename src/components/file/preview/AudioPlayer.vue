@@ -36,7 +36,9 @@ const AudioSurface = defineAsyncComponent(
 )
 import useAudioPlayerHotkeys from '~/components/file/preview/audio-player/useAudioPlayerHotkeys'
 import useAudioPlayerStore, { type AudioTrack } from '~/stores/audio-player'
-import useFileDataStore from '~/stores/file-data'
+import useFileDataStore, { type FileListItem } from '~/stores/file-data'
+import { needsUrl } from '~/composables/file/deferredUrls'
+import { getFileNameIgnoreExt } from '~/utils/models/file'
 import useUiLayoutStore from '~/stores/ui-layout'
 
 const toast = useToast()
@@ -88,15 +90,21 @@ function buildTrackKey(item: AudioSourceItem, name: string): string {
   return name
 }
 
-function buildPlaylist(list: AudioSourceItem[]): AudioTrack[] {
+function buildPlaylist(list: FileListItem[]): AudioTrack[] {
+  const lyrics = new Map<string, FileListItem>()
+  for (const file of fileDataStore.fileListSource) {
+    if (file.name.endsWith('.lrc') && !lyrics.has(file.name)) lyrics.set(file.name, file)
+  }
   return list
-    .filter((item): item is AudioSourceItem & { url: string } => !!item && !!item.url)
+    .filter((item) => item && (item.url || needsUrl(item)))
     .map((item, index) => {
       const name = item.name || `未命名音频-${index + 1}`
       return {
         key: buildTrackKey(item, name),
         name,
-        url: item.url,
+        url: item.url || '',
+        source: item,
+        lyricsFile: lyrics.get(getFileNameIgnoreExt(name) + '.lrc'),
       }
     })
 }
@@ -116,7 +124,7 @@ function isSameTrackList(left: AudioTrack[], right: AudioTrack[]): boolean {
   return true
 }
 
-async function applyPlaylist(rawList: AudioSourceItem[]) {
+async function applyPlaylist(rawList: FileListItem[]) {
   const tracks = buildPlaylist(rawList)
   if (tracks.length === 0) {
     store.clearPlaylist()

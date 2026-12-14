@@ -22,7 +22,7 @@
         >
           <button
             type="button"
-            class="zf-header__account-button"
+            class="zf-btn-action zf-header__account-button"
             :class="{ 'zf-header__account-button--active': announcementVisible }"
             aria-label="站点公告"
             :aria-pressed="announcementVisible"
@@ -38,6 +38,8 @@
           :nickname="storageConfigStore.loginInfo.nickname"
           :is-admin="!!storageConfigStore.loginInfo.isAdmin"
           :ldap-managed="ldapManaged"
+          :login-policy="storageConfigStore.loginInfo.loginPolicy"
+          :password-enabled="storageConfigStore.globalConfig.passwordLoginEnable !== false"
           :passkey-enabled="passkeyEnabled"
           :two-factor-enabled="twoFactorEnabled"
           @to-admin="toAdmin"
@@ -51,7 +53,7 @@
         <button
           v-else-if="storageConfigStore.globalConfig.showLogin"
           type="button"
-          class="zf-header__account-button"
+          class="zf-btn-action zf-header__account-button"
           aria-label="登录账号"
           title="登录账号"
           @click="toLoginView"

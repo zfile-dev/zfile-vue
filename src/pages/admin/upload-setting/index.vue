@@ -1,30 +1,29 @@
 <template>
   <div class="space-y-6">
     <AdminSettingSkeleton
-      v-if="loading && !hasSaved"
+      v-if="loading"
       :groups="[{ rows: ['input', 'block'] }, { rows: 3 }, { rows: 1 }]"
       save-bar
     >
       <AdminPageHeader :title="PAGE_TITLE" />
     </AdminSettingSkeleton>
-    <ZEmptyState
-      v-else-if="loadFailed && !hasSaved"
-      illustration="error"
-      label="上传设置加载失败"
+    <AdminConfigLoadError
+      v-else-if="loadError"
       data-testid="admin-upload-load-failed"
-    >
-      <el-button class="mt-3" @click="loadUploadConfig">重新加载</el-button>
-    </ZEmptyState>
+      :title="PAGE_TITLE"
+      :refresh="loadError === 'refresh'"
+      @retry="retryLoad"
+    />
     <AdminSettingLayout
-      v-show="hasSaved"
-      :show-save-button="hasSaved"
+      v-else
+      show-save-button
       show-reset-button
-      :save-loading="saveLoading"
+      :save-loading="saving"
       :save-dirty="dirty"
       :save-error-count="validation.errorCount.value"
       save-button-text="保存上传设置"
       @reset="resetToSaved"
-      @save="saveUploadSetting"
+      @save="handleSave"
     >
       <AdminPageHeader :title="PAGE_TITLE" />
 
@@ -41,9 +40,8 @@
 import AdminSettingLayout from '~/components/admin/shared/AdminSettingLayout.vue'
 import AdminPageHeader from '~/components/admin/shared/AdminPageHeader.vue'
 import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
-import ZEmptyState from '~/components/ZEmptyState.vue'
-import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import useAdminSettingsForm from '~/composables/admin/useAdminSettingsForm'
 import useSettingFieldChanges from '~/composables/admin/useSettingFieldChanges'
 import useSaveValidation from '~/composables/admin/useSaveValidation'
 import UploadGeneralSection from './components/UploadGeneralSection.vue'
@@ -61,19 +59,12 @@ import {
   loadUploadConfigReq,
   updateUploadSettingReq,
 } from '~/api/admin/admin-setting'
-import type { TusStorageStatusVO, UploadConfigVO } from '~/types/admin-setting'
-
-const MB = 1024 * 1024
+import type { TusStorageStatusVO } from '~/types/admin-setting'
+import { buildUploadUpdate, uploadForm } from './upload-payload'
 
 const PAGE_TITLE = '上传设置'
 
-const toast = useToast()
-
 const tusStorageStatus = ref<TusStorageStatusVO | null>(null)
-const loading = ref(true)
-const loadFailed = ref(false)
-const saveLoading = ref(false)
-
 const form = reactive<UploadSettingForm>({
   maxFileUploads: 5,
   uploadIgnoreList: [],
@@ -86,19 +77,54 @@ const form = reactive<UploadSettingForm>({
   tusMaxUploadSizeMB: 10240,
 })
 
-const { dirty, hasSaved, markSaved, getSaved } = useSnapshotDirty(() => form, {
-  paused: loading,
-})
+const { loading, saving, dirty, getSaved, loadError, retryLoad, resetToSaved, handleSave } =
+  useAdminSettingsForm({
+    draft: () => form,
+    successMessage: '上传设置已保存',
+    load: async () => {
+      const res = await loadUploadConfigReq()
+      Object.assign(form, uploadForm(res.data))
+      void loadTusStorageStatus()
+    },
+    validate: () => validation.validate(),
+    afterReset: () => validation.reset(),
+    save: (saved, reload) => updateUploadSettingReq(buildUploadUpdate(form, saved), reload),
+  })
 
 const validation = useSaveValidation<UploadFieldName>(() => {
   const errors: Partial<Record<UploadFieldName, string>> = {}
-  const atLeast = (value: number | null, min: number) => value != null && value >= min
-  if (!atLeast(form.maxFileUploads, 1)) errors.maxFileUploads = '至少为 1。'
-  if (!atLeast(form.tusChunkSizeMB, 1)) errors.tusChunkSizeMB = '每片大小至少为 1 MB。'
-  if (!atLeast(form.tusMaxUploadSizeMB, 1)) errors.tusMaxUploadSizeMB = '单文件上限至少为 1 MB。'
-  if (!atLeast(form.onedriveChunkSizeMB, 1)) errors.onedriveChunkSizeMB = 'OneDrive 至少为 1 MB。'
-  if (!atLeast(form.s3ChunkSizeMB, 5)) errors.s3ChunkSizeMB = 'S3 及兼容至少为 5 MB。'
-  if (!atLeast(form.upyunChunkSizeMB, 1)) errors.upyunChunkSizeMB = '又拍云至少为 1 MB。'
+  const saved = getSaved()
+  if (!saved) return errors
+  const check = (
+    key: Exclude<UploadFieldName, 'uploadIgnoreList' | 'tusStoragePath'>,
+    min: number,
+    max: number,
+    message: string
+  ) => {
+    const value = form[key]
+    if (
+      value !== saved[key] &&
+      (!Number.isSafeInteger(value) || value == null || value < min || value > max)
+    )
+      errors[key] = message
+  }
+  check('maxFileUploads', 1, 2147483647, '同时上传文件数须为正整数，最多 2147483647。')
+  check('tusUploadExpiration', 1, Number.MAX_SAFE_INTEGER, '上传会话有效期必须大于 0。')
+  check(
+    'tusMaxUploadSizeMB',
+    1,
+    Math.floor(Number.MAX_SAFE_INTEGER / 1048576),
+    '单文件上限须为正整数，最多 8589934591 MB。'
+  )
+  for (const key of [
+    'tusChunkSizeMB',
+    'onedriveChunkSizeMB',
+    'upyunChunkSizeMB',
+    's3ChunkSizeMB',
+  ] as const) {
+    const min = key === 's3ChunkSizeMB' ? 5 : 1
+    check(key, min, 2047, `分片大小须为 ${min} 到 2047 MB 之间的整数。`)
+  }
   return errors
 })
 
@@ -114,37 +140,6 @@ provideUploadFieldChanges({
   errorOf: validation.errorOf,
 })
 
-const toMB = (bytes: number, fallback: number, min = 1) => {
-  const value = Number(bytes)
-  return !Number.isNaN(value) && value > 0 ? Math.max(min, Math.round(value / MB)) : fallback
-}
-
-const applyConfig = (data: UploadConfigVO) => {
-  Object.assign(form, {
-    maxFileUploads: data.maxFileUploads,
-    uploadIgnoreList: (data.uploadIgnorePatterns || '').split('\n').filter(Boolean),
-    tusChunkSizeMB: toMB(data.tusChunkSize, 40),
-    onedriveChunkSizeMB: toMB(data.onedriveChunkSize, 10),
-    s3ChunkSizeMB: toMB(data.s3ChunkSize, 5, 5),
-    upyunChunkSizeMB: toMB(data.upyunChunkSize, 5),
-    tusStoragePath: data.tusStoragePath || '',
-    tusUploadExpiration: data.tusUploadExpiration,
-    tusMaxUploadSizeMB: toMB(data.tusMaxUploadSize, 10240),
-  })
-}
-
-const buildPayload = (): UploadConfigVO => ({
-  maxFileUploads: form.maxFileUploads ?? 1,
-  uploadIgnorePatterns: form.uploadIgnoreList.join('\n'),
-  tusChunkSize: (form.tusChunkSizeMB ?? 1) * MB,
-  onedriveChunkSize: (form.onedriveChunkSizeMB ?? 1) * MB,
-  s3ChunkSize: (form.s3ChunkSizeMB ?? 5) * MB,
-  upyunChunkSize: (form.upyunChunkSizeMB ?? 1) * MB,
-  tusStoragePath: form.tusStoragePath,
-  tusUploadExpiration: form.tusUploadExpiration,
-  tusMaxUploadSize: (form.tusMaxUploadSizeMB ?? 1) * MB,
-})
-
 const loadTusStorageStatus = async () => {
   try {
     const res = await getTusStorageStatusReq()
@@ -153,51 +148,6 @@ const loadTusStorageStatus = async () => {
     console.error('[UploadSetting] 检查上传缓存目录失败:', err)
   }
 }
-
-const loadUploadConfig = async () => {
-  loading.value = true
-  loadFailed.value = false
-  try {
-    const res = await loadUploadConfigReq()
-    applyConfig(res.data as UploadConfigVO)
-    markSaved()
-    loadTusStorageStatus()
-  } catch (err) {
-    loadFailed.value = true
-    console.error('[UploadSetting] 加载上传配置失败:', err)
-  } finally {
-    loading.value = false
-  }
-}
-
-const resetToSaved = () => {
-  const saved = getSaved()
-  if (!saved) return
-  Object.assign(form, saved)
-  validation.reset()
-  toast.info('已恢复为保存前状态')
-}
-
-const saveUploadSetting = async () => {
-  if (saveLoading.value || !validation.validate()) return
-
-  saveLoading.value = true
-  try {
-    await updateUploadSettingReq(buildPayload())
-    await loadUploadConfig()
-    toast.success('上传设置已保存')
-  } catch (err) {
-    console.error('[UploadSetting] 保存上传设置失败:', err)
-  } finally {
-    saveLoading.value = false
-  }
-}
-
-useUnsavedChangesGuard(dirty, { saving: saveLoading, loading, save: () => saveUploadSetting() })
-
-onMounted(() => {
-  loadUploadConfig()
-})
 </script>
 
 <route lang="yaml">

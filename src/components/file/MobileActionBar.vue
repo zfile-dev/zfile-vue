@@ -268,7 +268,7 @@ const actionButtonWidth = computed(
   () => `${isMobileDevice.value ? ACTION_BAR_BUTTON_WIDTH_MOBILE : ACTION_BAR_BUTTON_WIDTH_PC}px`
 )
 const actionButtonClass =
-  'group flex flex-none flex-col items-center gap-1.5 border-none bg-transparent p-0 transition-transform duration-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zp active:scale-95 disabled:cursor-not-allowed disabled:opacity-40'
+  'group flex flex-none flex-col items-center gap-1.5 border-none bg-transparent p-0 zf-btn-action focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zp disabled:cursor-not-allowed disabled:opacity-40'
 const actionDrawerVisible = ref(false)
 const morePopoverVisible = ref(false)
 const currentSubMenuAction = ref<FileAction | null>(null)

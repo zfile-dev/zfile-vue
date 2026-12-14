@@ -44,7 +44,7 @@ export default function useLazyImageLoading(options: LazyImageLoadingOptions) {
     })
   }
 
-  const getVisibleRect = (image: HTMLImageElement) => {
+  const getVisibleRect = (image: HTMLImageElement, bounds?: DOMRect) => {
     const root = options.root.value
     if (
       !root ||
@@ -54,7 +54,7 @@ export default function useLazyImageLoading(options: LazyImageLoadingOptions) {
       !image.getClientRects().length
     )
       return null
-    const rootRect = root.getBoundingClientRect()
+    const rootRect = bounds ?? root.getBoundingClientRect()
     const rect = image.getBoundingClientRect()
     if (
       rect.bottom <= rootRect.top - options.margin.y ||
@@ -100,14 +100,25 @@ export default function useLazyImageLoading(options: LazyImageLoadingOptions) {
     )
       return
 
+    const bounds = root.getBoundingClientRect()
     const candidates = [...nearby].flatMap((image) => {
       const request = bindings.get(image)
       if (!request || pending.has(image)) return []
-      const rect = getVisibleRect(image)
+      const rect = getVisibleRect(image, bounds)
       if (!rect) return []
-      return [{ image, request, rect }]
+      const visible =
+        rect.bottom > bounds.top &&
+        rect.top < bounds.bottom &&
+        rect.right > bounds.left &&
+        rect.left < bounds.right
+      return [{ image, request, rect, visible }]
     })
-    candidates.sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left)
+    candidates.sort(
+      (a, b) =>
+        Number(b.visible) - Number(a.visible) ||
+        a.rect.top - b.rect.top ||
+        a.rect.left - b.rect.left
+    )
 
     const first = candidates[0]
     const columns = new Set<number | undefined>()

@@ -30,7 +30,7 @@
             <i-heroicons-exclamation-circle class="h-3.5 w-3.5" />
             <span>已按规则忽略 {{ ignoredFiles.length }} 个文件</span>
             <span>·</span>
-            <button type="button" @click="ignoredOpen = !ignoredOpen">
+            <button type="button" class="zf-btn-action" @click="ignoredOpen = !ignoredOpen">
               {{ ignoredOpen ? '收起' : '查看' }}
             </button>
           </span>
@@ -48,7 +48,11 @@
         <div v-if="showUploadPreferenceTip" class="zf-upload-dialog__tip" role="note">
           <i-heroicons-light-bulb class="h-4 w-4 shrink-0 text-warning" />
           <span class="min-w-0 flex-1">{{ uploadPreferenceTipText }}</span>
-          <button type="button" class="zf-upload-dialog__link" @click="toggleDropPastePreference">
+          <button
+            type="button"
+            class="zf-btn-action zf-upload-dialog__link"
+            @click="toggleDropPastePreference"
+          >
             {{ uploadPreferenceTipAction }}
           </button>
           <button

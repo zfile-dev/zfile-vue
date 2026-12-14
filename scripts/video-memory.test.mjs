@@ -1,21 +1,12 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
 import * as vue from 'vue'
 
-const source = await readFile(
-  new URL('../src/components/file/preview/video-player/useVideoMemory.ts', import.meta.url),
-  'utf8'
-)
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-})
 function fixture(t, { username = null, local = {}, remote = {} } = {}) {
   const account = vue.ref(username),
     active = new Map(),
     storage = new Map(Object.entries(local).map(([key, value]) => [key, vue.ref(value)]))
-  const exports = {}
   const deps = {
     vue,
     '@vueuse/core': {
@@ -32,7 +23,7 @@ function fixture(t, { username = null, local = {}, remote = {} } = {}) {
       },
     },
   }
-  new Function('require', 'exports', outputText)((id) => deps[id], exports)
+  const exports = loadModule('../src/components/file/preview/video-player/useVideoMemory.ts', deps)
   const scope = vue.effectScope()
   t.after(() => scope.stop())
   const player = scope.run(() => exports.useVideoMemory(account))

@@ -5,15 +5,13 @@ import useAudioPlayerStore, {
   type AudioTrackMetadata,
   type LyricsData,
 } from '~/stores/audio-player'
-import useFileDataStore from '~/stores/file-data'
+import { resolveFileUrls } from '~/composables/file/deferredUrls'
 import useSetting from '~/composables/header/useSetting'
 import { fetchAudioTags, loadMusicMetadata } from '~/composables/audio/audioTagReader'
 import { extractInternalLyrics, parseExternalLrc } from '~/composables/audio/lyricsParser'
-import { getFileNameIgnoreExt } from '~/utils/models/file'
 
 export default function useAudioTags() {
   const store = useAudioPlayerStore()
-  const fileDataStore = useFileDataStore()
   const { zfileSettingCache } = useSetting()
 
   let abortController: AbortController | null = null
@@ -50,13 +48,10 @@ export default function useAudioTags() {
   }
 
   async function tryExternalLrc(
-    trackName: string,
+    track: AudioTrack,
     signal: AbortSignal
   ): Promise<LyricsData | null> {
-    const basename = getFileNameIgnoreExt(trackName)
-    if (!basename) return null
-
-    const lrcUrl = fileDataStore.getFileUrlByName(basename + '.lrc')
+    const lrcUrl = track.lyricsFile?.url
     if (!lrcUrl) return null
 
     const resp = await fetch(lrcUrl, { signal })
@@ -105,10 +100,21 @@ export default function useAudioTags() {
     }
 
     try {
+      const files = [track.source, track.lyricsFile].filter((item) => !!item)
+      await resolveFileUrls(files)
+      if (isStale() || signal.aborted) return
+      if (!track.url && track.source?.url) track.url = track.source.url
+      if (!track.url) {
+        if (!silent) {
+          store.setMetadataLoading(false)
+          store.setLyricsLoading(false)
+        }
+        return
+      }
       // 外部 LRC 不受音频标签解析开关限制。
       let lyricsResolved = false
       if (needLyrics) {
-        const external = await tryExternalLrc(track.name, signal)
+        const external = await tryExternalLrc(track, signal)
         if (isStale()) return
         if (external) {
           store.cacheLyrics(cacheKey, external)
@@ -149,7 +155,7 @@ export default function useAudioTags() {
       }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return
-      console.warn('[AudioTags] 解析失败', { name: track.name, err })
+      console.warn('[AudioTags] 解析失败', track.name)
       if (isStale()) return
       // 解析异常时缓存空元信息，歌词留待网络恢复后重试。
       if (needMetadata) store.cacheMetadata(cacheKey, {})

@@ -6,8 +6,31 @@ const RETRY_DELAY_MS = 5000
 const VISIBLE_ROOT_MARGIN = '200px'
 const GENERATING_DELAY_MS = 300
 
-const loadedSources = new Set<string>()
-const failedSources = new Set<string>()
+const SOURCE_CACHE_LIMIT = 2048
+const FAILURE_TTL_MS = 60_000
+
+// 地址只用于复用本页的加载状态。淘汰后仍由浏览器的 HTTP 缓存决定是否重新下载。
+const sourceStates = new Map<string, number>()
+
+const rememberSource = (src: string, retryAfter: number) => {
+  sourceStates.delete(src)
+  sourceStates.set(src, retryAfter)
+  if (sourceStates.size > SOURCE_CACHE_LIMIT) {
+    const oldest = sourceStates.keys().next().value
+    if (oldest !== undefined) sourceStates.delete(oldest)
+  }
+}
+
+const sourceState = (src: string) => {
+  const retryAfter = sourceStates.get(src)
+  if (retryAfter === undefined) return
+  if (retryAfter && Date.now() >= retryAfter) {
+    sourceStates.delete(src)
+    return
+  }
+  rememberSource(src, retryAfter)
+  return retryAfter === 0 ? 'loaded' : 'failed'
+}
 
 const visibilityHandlers = new WeakMap<Element, (_visible: boolean) => void>()
 let sharedObserver: IntersectionObserver | null = null
@@ -136,8 +159,9 @@ export default function useThumbnailLoader(
     attempts = 0
     loaded.value = false
     const src = toValue(source)
-    failed.value = !!src && failedSources.has(src)
-    applySrc(src && !failed.value && loadedSources.has(src) ? src : null)
+    const state = src ? sourceState(src) : undefined
+    failed.value = state === 'failed'
+    applySrc(src && state === 'loaded' ? src : null)
     setBusy(!!displaySrc.value)
     requestLoad()
   }
@@ -161,7 +185,7 @@ export default function useThumbnailLoader(
     const src = displaySrc.value
     settleRequest()
     if (src) {
-      loadedSources.add(src)
+      rememberSource(src, 0)
     }
     loaded.value = true
     setBusy(false)
@@ -175,10 +199,10 @@ export default function useThumbnailLoader(
       setBusy(false)
       return
     }
-    loadedSources.delete(src)
+    sourceStates.delete(src)
     attempts++
     if (attempts >= MAX_ATTEMPTS) {
-      failedSources.add(src)
+      rememberSource(src, Date.now() + FAILURE_TTL_MS)
       failed.value = true
       setBusy(false)
       return

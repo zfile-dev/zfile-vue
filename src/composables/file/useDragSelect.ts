@@ -1,4 +1,4 @@
-import { unref, watch, type MaybeRef, type Ref } from 'vue'
+import { computed, unref, watch, type MaybeRef, type Ref } from 'vue'
 import { hasBlockingModalLayer } from '~/composables/useModalLayer'
 
 interface DragPoint {
@@ -40,12 +40,20 @@ export default function useDragSelect<T>(options: DragSelectOptions<T> = {}) {
   const clickedOnBlank = ref(false)
   const dragStart = ref<DragPoint>({ x: 0, y: 0 })
   const dragEnd = ref<DragPoint>({ x: 0, y: 0 })
-  const itemRefs = ref(new Map<T, HTMLElement>())
+  const itemRefs = new Map<T, HTMLElement>()
+  // 瀑布流按列挂载，命中结果仍需按源列表顺序排列，保留 Shift 连选的锚点。
+  const selectableOrder = computed(() => {
+    const order = new Map<T, number>()
+    unref(selectableItems)?.forEach((item, index) => order.set(item, index))
+    return order
+  })
   const preSelectItems = ref<T[]>([])
 
   const setItemRef = (el: Element | null, item: T) => {
     if (el instanceof HTMLElement) {
-      itemRefs.value.set(item, el)
+      itemRefs.set(item, el)
+    } else {
+      itemRefs.delete(item)
     }
   }
 
@@ -85,26 +93,19 @@ export default function useDragSelect<T>(options: DragSelectOptions<T> = {}) {
     const selectionRect = getSelectionRect()
 
     const intersectedItems: T[] = []
-    const items = unref(selectableItems) || []
-
-    for (const item of items) {
-      const el = itemRefs.value.get(item)
-      if (!el) continue
-
-      const itemRect = el.getBoundingClientRect()
-      if (isRectIntersect(selectionRect, itemRect)) {
+    const order = selectableOrder.value
+    for (const [item, el] of itemRefs) {
+      if (order.has(item) && isRectIntersect(selectionRect, el.getBoundingClientRect())) {
         intersectedItems.push(item)
       }
     }
+    intersectedItems.sort((a, b) => order.get(a)! - order.get(b)!)
 
     let newSelection: T[]
     if (isAltPressed) {
-      newSelection = [...preSelectItems.value] as T[]
-      for (const item of intersectedItems) {
-        if (!newSelection.includes(item)) {
-          newSelection.push(item)
-        }
-      }
+      const combined = new Set<T>(preSelectItems.value as T[])
+      for (const item of intersectedItems) combined.add(item)
+      newSelection = [...combined]
     } else {
       newSelection = intersectedItems
     }
@@ -123,6 +124,14 @@ export default function useDragSelect<T>(options: DragSelectOptions<T> = {}) {
     }
 
     const eventTarget = e.target
+    if (
+      eventTarget instanceof Element &&
+      !eventTarget.closest(itemSelector) &&
+      eventTarget.closest(
+        'button, a, input, textarea, select, [role="button"], [contenteditable="true"], [data-file-list-summary]'
+      )
+    )
+      return
     isDragging.value = true
     isDragActive.value = false
     clickedOnBlank.value =
@@ -211,7 +220,7 @@ export default function useDragSelect<T>(options: DragSelectOptions<T> = {}) {
     bindSurface(null)
     window.removeEventListener('mousemove', onDragMove)
     window.removeEventListener('mouseup', onDragEnd)
-    itemRefs.value.clear()
+    itemRefs.clear()
   }
 
   onUnmounted(cleanup)

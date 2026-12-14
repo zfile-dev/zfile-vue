@@ -17,13 +17,26 @@
         <div class="zf-text-heading__file">
           <FileTypeIcon :name="fileIcon" class="size-6 shrink-0" />
           <div class="min-w-0">
-            <div
-              class="truncate text-sm font-semibold leading-5 text-primary sm:text-base"
-              :title="name"
-            >
-              {{ name }}
+            <el-popover trigger="click" placement="bottom-start" width="min(320px, 85vw)">
+              <template #reference>
+                <button
+                  type="button"
+                  class="block max-w-full truncate text-left text-sm font-semibold leading-5 text-primary hover:text-zp sm:text-base"
+                  :title="name"
+                  :aria-label="'查看完整文件名 ' + name"
+                >
+                  {{ name }}
+                </button>
+              </template>
+              <span class="break-all">{{ name }}</span>
+            </el-popover>
+            <div v-if="storageConfigStore.isSharePreview" class="text-xs leading-4 text-secondary">
+              只读预览
             </div>
-            <div v-if="codeEditor" class="flex items-center gap-2 text-xs leading-4 text-secondary">
+            <div
+              v-else-if="codeEditor"
+              class="flex items-center gap-2 text-xs leading-4 text-secondary"
+            >
               <span
                 v-if="codeEditor.encodingHint"
                 :title="codeEditor.encodingHint"
@@ -99,6 +112,8 @@ const FilePreviewEditor = defineAsyncComponent({
   loadingComponent: PreviewDialogSkeleton,
 })
 
+import useStorageConfigStore from '~/stores/storage-config'
+const storageConfigStore = useStorageConfigStore()
 import useTextViewerDialog from '~/composables/file/useTextViewerDialog'
 const { visible, name, url, resourceContext } = useTextViewerDialog()
 
@@ -125,8 +140,9 @@ const handleBeforeClose = (done: () => void) => {
 
   if (isConfirming.value) return
   isConfirming.value = true
-  MessageBox.confirm('当前文件有未保存的修改，确定要关闭吗？未保存的内容将丢失。', '关闭文件', {
-    confirmButtonText: '确定关闭',
+  MessageBox.confirm('关闭后，未保存的修改将丢失。', '放弃修改并关闭文件？', {
+    confirmButtonText: '放弃修改',
+    danger: true,
     cancelButtonText: '继续编辑',
     type: 'warning',
   })

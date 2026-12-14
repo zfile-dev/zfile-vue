@@ -1,17 +1,15 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { copyToClipboard, removeDuplicateSeparator } from '~/utils'
 import useFileOperator from '~/composables/file/useFileOperator'
-import useFileSelect from '~/composables/file/useFileSelect'
+import useFileSelect, { selectionKey } from '~/composables/file/useFileSelect'
 import { allowFileViewShortcuts, hasEditableFocus } from '~/composables/file/useFileViewGuards'
 import useFileDataStore from '~/stores/file-data'
 import useStorageConfigStore from '~/stores/storage-config'
 import useFileData from '~/composables/file/useFileData'
 import useFileSearch from '~/composables/file/useFileSearch'
 
-type FileViewRow = Partial<FileItem> & {
+type FileViewRow = FileItem & {
   index?: number
-  name?: string
-  path?: string
 }
 
 const getRowName = (row: FileViewRow): string => {
@@ -44,26 +42,17 @@ export default function useFileViewHotkeys() {
     }
   }
 
-  const getSelectionOrder = (row: FileViewRow): number => {
-    const index = activeSelectableItems.value.findIndex((item) => {
-      return (
-        item === row || (item.type === row.type && item.name === row.name && item.path === row.path)
-      )
-    })
-
-    if (index !== -1) {
-      return index
-    }
-
-    if (typeof row.index === 'number') {
-      return row.index
-    }
-
-    return Number.MAX_SAFE_INTEGER
-  }
-
   const getOrderedSelection = (rows: FileViewRow[]) => {
-    return [...rows].sort((a, b) => getSelectionOrder(a) - getSelectionOrder(b))
+    const order = new Map(
+      activeSelectableItems.value.map((item, index) => [selectionKey(item), index])
+    )
+    return rows
+      .map((row) => ({
+        row,
+        index: order.get(selectionKey(row)) ?? row.index ?? Number.MAX_SAFE_INTEGER,
+      }))
+      .sort((a, b) => a.index - b.index)
+      .map(({ row }) => row)
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -86,7 +75,7 @@ export default function useFileViewHotkeys() {
     }
 
     if (e.key?.toLowerCase() === 'c' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
-      const rowList = getOrderedSelection(selectRows.value as FileViewRow[]).filter((item) => {
+      const rowList = getOrderedSelection(selectRows.value).filter((item) => {
         return item?.name && item?.path !== null && item?.path !== undefined
       })
 

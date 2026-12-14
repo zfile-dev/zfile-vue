@@ -3,7 +3,7 @@
     <button
       v-if="format === 'markdown'"
       type="button"
-      class="zf-text-tools__button"
+      class="zf-btn-action zf-text-tools__button"
       :class="{ invisible: !preview?.markdownViewer }"
       :disabled="!preview?.markdownViewer?.rendered"
       :aria-expanded="preview?.markdownViewer?.outlineOpen"
@@ -15,7 +15,12 @@
       <span>目录</span>
     </button>
 
-    <div v-if="preview" class="zf-text-tools__modes" role="group" aria-label="视图模式">
+    <div
+      v-if="preview && !storageConfigStore.isSharePreview"
+      class="zf-text-tools__modes"
+      role="group"
+      aria-label="视图模式"
+    >
       <el-tooltip
         v-for="item in preview.modeItems"
         :key="item.value"
@@ -27,7 +32,7 @@
         <span class="inline-flex">
           <button
             type="button"
-            class="zf-text-tools__button"
+            class="zf-btn-action zf-text-tools__button"
             :aria-pressed="preview.mode === item.value"
             :disabled="item.disabled"
             @click="preview.setMode(item.value)"
