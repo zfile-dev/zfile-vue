@@ -1,3 +1,4 @@
+import { formatServerTime } from '~/utils/server-time'
 import { copyToClipboard, formatLocalDateTime } from '~/utils'
 import { createShareLinkReq } from '~/api/home/share'
 import useQrCodeBackground from '~/composables/useQrCodeBackground'
@@ -342,9 +343,7 @@ export function useCreateShareDialog() {
         shareForm.value.expireDate = date
       }
     } else {
-      const date = new Date()
-      date.setMinutes(date.getMinutes() + value)
-      shareForm.value.expireDate = date
+      shareForm.value.expireDate = new Date(Date.now() + value * 60_000)
     }
     nextTick(() => formRef.value?.validateField('expireDate'))
   }
@@ -417,7 +416,7 @@ export function useCreateShareDialog() {
         shareType: isMulti ? 'MULTIPLE' : singleType === 'FOLDER' ? 'FOLDER' : 'FILE',
         password: shareForm.value.password || null,
         expireDate: shareForm.value.expireDate
-          ? formatLocalDateTime(shareForm.value.expireDate)
+          ? formatServerTime(shareForm.value.expireDate)
           : null,
         shareKey: storageConfigStore.permission.customShareKey
           ? shareForm.value.shareKey || null
@@ -435,6 +434,8 @@ export function useCreateShareDialog() {
 
         shareResult.value = {
           ...res.data,
+          shareEntries: params.shareEntries,
+          permission: params.permission,
           password,
           shareUrl,
           shareUrlWithPassword: password ? `${shareUrl}?pwd=${encodeURIComponent(password)}` : '',

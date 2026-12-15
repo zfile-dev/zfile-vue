@@ -1,23 +1,13 @@
+import { loadModule as load } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import vm from 'node:vm'
-import ts from 'typescript'
-
-const load = async (path, dependencies = {}) => {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  vm.runInNewContext(outputText, { exports, require: (name) => dependencies[name] })
-  return exports
-}
 
 const { buildMonitorTrendOption } = await load(
   '../src/composables/admin/dashboard/useDashboardMonitorTrend.ts',
   {
-    '~/utils/monitor-charts': await load('../src/utils/monitor-charts.ts'),
+    '~/utils/monitor-charts': await load('../src/utils/monitor-charts.ts', {
+      '~/utils/models/file': { fileSizeFormat: load('utils/models/file.ts').fileSizeFormat },
+    }),
     '~/utils/css-color': { readCssColorVar: (_, fallback) => fallback },
     '~/composables/admin/dashboard/useDashboardChartColors': { CHART_TOOLTIP_CSS: '' },
     '~/constant/chart-colors': { CHART_PALETTE: {} },

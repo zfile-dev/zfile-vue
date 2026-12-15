@@ -1,17 +1,18 @@
 <template>
   <span v-if="!value" class="zf-admin-status zf-admin-status--neutral">{{ permanentText }}</span>
-  <span v-else class="zf-admin-cell-stack" :title="value">
+  <span v-else class="zf-admin-cell-stack" :title="localTime">
     <span class="zf-admin-status" :class="`zf-admin-status--${state.tone}`">{{ state.text }}</span>
     <time
-      :datetime="value.replace(' ', 'T')"
+      :datetime="value.replace(' ', 'T') + '+08:00'"
       class="whitespace-nowrap text-xs tabular-nums leading-4 text-secondary"
-      >{{ value }}</time
+      >{{ localTime }}</time
     >
   </span>
 </template>
 
 <script setup lang="ts">
-import { formatTimeUntil, isDateTimeBeforeCurrentMinute } from '~/utils'
+import { formatLocalDateTime, formatTimeUntil } from '~/utils'
+import { parseServerTime } from '~/utils/server-time'
 
 const props = withDefaults(
   defineProps<{
@@ -28,13 +29,15 @@ const props = withDefaults(
   }
 )
 
+const timestamp = computed(() => parseServerTime(props.value ?? ''))
+const localTime = computed(() => formatLocalDateTime(timestamp.value) ?? '')
+
 const state = computed(() => {
-  const value = props.value ?? ''
-  const expired = props.expired ?? isDateTimeBeforeCurrentMinute(value)
+  const expired = props.expired ?? timestamp.value <= Date.now()
   if (expired) return { tone: 'danger', text: '已过期' }
-  const until = formatTimeUntil(value)
+  const until = formatTimeUntil(timestamp.value)
   if (!until) return { tone: 'warning', text: '即将到期' }
-  const remaining = new Date(value.replace(' ', 'T')).getTime() - Date.now()
+  const remaining = timestamp.value - Date.now()
   return {
     tone: remaining < props.soonHours * 3600 * 1000 ? 'warning' : 'success',
     text: `${until}过期`,

@@ -7,9 +7,15 @@
     >
       <AdminPageHeader :title="PAGE_TITLE" />
     </AdminSettingSkeleton>
+    <AdminConfigLoadError
+      v-else-if="loadError"
+      :title="PAGE_TITLE"
+      :refresh="loadError === 'refresh'"
+      @retry="retryLoad"
+    />
     <AdminSettingLayout
-      v-show="!loadingConfig"
-      :show-save-button="!loadingConfig"
+      v-else
+      show-save-button
       show-reset-button
       :save-loading="saving"
       :save-dirty="dirty"
@@ -92,14 +98,13 @@
               </span>
             </template>
             <div :class="NESTED_ROWS_CLASS">
-              <AdminSettingRow title="可用邀请码" control-width="auto">
+              <AdminSettingRow title="剩余可注册次数" control-width="auto">
                 <span
                   class="text-sm"
-                  :class="availableCodesCount ? 'text-secondary' : 'text-warning'"
+                  :class="availableUses === 0 ? 'text-warning' : 'text-secondary'"
                 >
-                  剩余
-                  <strong class="font-mono">{{ availableCodesCount }}</strong>
-                  个{{ availableCodesCount ? '' : '，新用户暂时无法注册' }}
+                  <strong class="font-mono">{{ availableUses ?? '—' }}</strong>
+                  次{{ availableUses === 0 ? '，新用户暂时无法注册' : '' }}
                 </span>
                 <el-button link type="primary" @click="assetDialogVisible = true">
                   管理邀请码
@@ -232,8 +237,7 @@
                 <el-input-number
                   :id="`${formId}-code-expire`"
                   v-model="config.registrationEmailCodeExpireMinutes"
-                  :min="5"
-                  :max="30"
+                  v-bind="emailExpiry"
                   :controls="false"
                   align="left"
                   class="!w-full"
@@ -249,8 +253,7 @@
                 <el-input-number
                   :id="`${formId}-code-resend`"
                   v-model="config.registrationEmailCodeResendSeconds"
-                  :min="30"
-                  :max="300"
+                  v-bind="emailResend"
                   :controls="false"
                   align="left"
                   class="!w-full"
@@ -274,22 +277,10 @@
         </AdminSettingRow>
       </AdminSettingGroup>
 
-      <InviteAssetDialog v-model="assetDialogVisible" @batches-updated="handleBatchesUpdated" />
+      <InviteAssetDialog v-model="assetDialogVisible" @batches-updated="availableUses = $event" />
     </AdminSettingLayout>
 
-    <el-tour
-      v-model="tourVisible"
-      :close-on-press-escape="false"
-      :scroll-into-view-options="{ behavior: 'instant', block: 'center' }"
-      :content-style="{ width: 'min(320px, calc(100vw - 32px))' }"
-    >
-      <el-tour-step
-        :target="tourStep.target"
-        :title="tourStep.title"
-        :next-button-props="{ children: '知道了' }"
-      />
-      <template #indicators><span /></template>
-    </el-tour>
+    <AdminLocateHint v-if="locationHint" v-bind="locationHint" @close="clearLocation" />
   </div>
 </template>
 
@@ -307,16 +298,16 @@ import type { AdminCheckCardOption } from '~/types/admin/check-card'
 import ZInfoCard from '~/components/ZInfoCard.vue'
 import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
 import InviteAssetDialog from '~/components/admin/registration/InviteAssetDialog.vue'
-import useTurnstile from '~/composables/auth/useTurnstile'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
-import { countAvailableInviteUses } from '~/utils/registration-invite'
-import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
-import { useModalLayerRegistration } from '~/composables/useModalLayer'
-import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
+import useSettingsTurnstile from '~/composables/admin/useSettingsTurnstile'
+import { changedFields } from '~/composables/admin/useSnapshotDirty'
+import AdminLocateHint from '~/components/admin/shared/AdminLocateHint.vue'
+import useAdminLocate from '~/composables/admin/useAdminLocate'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import useAdminSettingsForm from '~/composables/admin/useAdminSettingsForm'
 import useSettingFieldChanges from '~/composables/admin/useSettingFieldChanges'
+import { inIntegerRange } from '~/composables/admin/settingValidation'
 import useSaveValidation from '~/composables/admin/useSaveValidation'
 import {
-  loadInviteBatchesReq,
   loadRegistrationConfigReq,
   updateRegistrationConfigReq,
   type RegistrationConfigVO,
@@ -329,9 +320,10 @@ import UserPlusIcon from '~icons/heroicons/user-plus'
 
 const PAGE_TITLE = '注册与账号来源'
 
-const toast = useToast()
 const formId = useId()
 
+const emailExpiry = { min: 5, max: 30 }
+const emailResend = { min: 30, max: 300 }
 const ROW_FIELDS = {
   enabled: ['registrationEnabled'],
   guards: [
@@ -392,10 +384,8 @@ const guardSelection = computed<GuardKey[]>({
   },
 })
 
-const loadingConfig = ref(false)
-const saving = ref(false)
 const assetDialogVisible = ref(false)
-const availableCodesCount = ref(0)
+const availableUses = ref<number | null>(null)
 
 const config = reactive<RegistrationConfigVO>({
   registrationEnabled: false,
@@ -422,108 +412,113 @@ const isCompletelyUnprotected = computed(() => {
   )
 })
 
-const savedConfig = ref<RegistrationConfigVO | null>(null)
+const {
+  loading: loadingConfig,
+  saving,
+  dirty,
+  getSaved,
+  loadError,
+  retryLoad,
+  resetToSaved,
+  handleSave,
+  saved: savedConfig,
+} = useAdminSettingsForm({
+  draft: () => config,
+  successMessage: '注册设置已保存',
+  load: async () => {
+    const { data } = await loadRegistrationConfigReq()
+    if (typeof data?.registrationEnabled !== 'boolean') throw new Error('注册设置响应格式不正确')
+    Object.assign(config, data, {
+      registrationTurnstileSecretKey: '',
+      clearRegistrationTurnstileSecretKey: false,
+    })
+  },
+  validate: () => validation.validate(),
+  afterReset: () => {
+    validation.reset()
+    void resetTurnstile()
+  },
+  onWriteError: () => {
+    if (verificationToken.value) void resetTurnstile()
+  },
+  save: (saved, reload) => {
+    const update = changedFields(config, saved)
+    if (
+      update.clearRegistrationTurnstileSecretKey ||
+      !update.registrationTurnstileSecretKey?.trim()
+    )
+      delete update.registrationTurnstileSecretKey
+    if (verificationToken.value) update.registrationTurnstileToken = verificationToken.value
+    return updateRegistrationConfigReq(update, reload)
+  },
+})
+
 const route = useRoute()
 
-const tourVisible = ref(false)
-const tourStep = computed(() =>
-  route.hash === '#registration-email-verification' && savedConfig.value?.registrationEnabled
-    ? { target: '#registration-email-verification', title: '邮箱验证码' }
-    : { target: '#registration-enabled', title: '开放注册功能' }
-)
-
-const closeTour = () => {
-  tourVisible.value = false
-}
-useModalLayerRegistration(tourVisible, {
-  source: 'registration-settings-tour',
-  onEscape: closeTour,
-})
-useDialogBackClose({ visible: () => tourVisible.value, close: closeTour })
-
+const { locate, hint: locationHint, clear: clearLocation } = useAdminLocate()
 watch(
-  [() => route.hash, () => savedConfig.value !== null],
+  [() => route.hash, () => !loadingConfig.value && !!savedConfig.value],
   ([hash, loaded]) => {
-    tourVisible.value =
-      loaded && (hash === '#registration-enabled' || hash === '#registration-email-verification')
-  },
-  { flush: 'post' }
-)
-
-const turnstileContainerRef = ref()
-const {
-  turnstileToken,
-  turnstileLoading,
-  turnstileError,
-  scheduleTurnstileRender,
-  cancelScheduledRender,
-  resetTurnstile,
-  retryTurnstile,
-  removeTurnstile,
-  cleanup: cleanupTurnstile,
-} = useTurnstile(turnstileContainerRef, 'registration_config')
-
-const isTurnstileVerificationRequired = computed(() => {
-  if (
-    !config.registrationTurnstileEnabled ||
-    !savedConfig.value ||
-    !config.registrationTurnstileSiteKey?.trim() ||
-    config.clearRegistrationTurnstileSecretKey ||
-    (!config.registrationTurnstileSecretConfigured &&
-      !config.registrationTurnstileSecretKey?.trim())
-  ) {
-    return false
-  }
-
-  return (
-    savedConfig.value.registrationTurnstileEnabled !== true ||
-    config.registrationTurnstileSiteKey !== savedConfig.value.registrationTurnstileSiteKey ||
-    !!config.registrationTurnstileSecretKey?.trim()
-  )
-})
-
-watch(turnstileToken, (token) => {
-  config.registrationTurnstileToken = token || ''
-  if (token) {
-    console.log('[AdminRegistration] Cloudflare Turnstile 验证通过，已获得 Token')
-  }
-})
-
-watch(
-  [isTurnstileVerificationRequired, () => config.registrationTurnstileSiteKey],
-  ([required, siteKey]) => {
-    if (!required || !siteKey) {
-      cancelScheduledRender()
-      void removeTurnstile()
-      config.registrationTurnstileToken = ''
+    clearLocation()
+    if (!loaded || !['#registration-enabled', '#registration-email-verification'].includes(hash))
       return
-    }
-    scheduleTurnstileRender(siteKey)
+    const email = hash === '#registration-email-verification' && config.registrationEnabled
+    const id = email ? 'registration-email-verification' : 'registration-enabled'
+    const message = email
+      ? config.mailConfigured
+        ? '在这里设置注册时是否需要邮箱验证码。'
+        : '请先在邮件设置中配置发信服务。'
+      : config.registrationEnabled
+        ? '在这里设置是否允许访客自行注册。'
+        : '先开放注册，再设置邮箱验证码。'
+    locate(() => document.getElementById(id), { message })
   },
   { immediate: true, flush: 'post' }
 )
 
-onBeforeUnmount(() => {
-  cleanupTurnstile()
-})
+const {
+  turnstileContainerRef,
+  turnstileLoading,
+  turnstileError,
+  retryTurnstile,
+  isTurnstileVerificationRequired,
+  verificationToken,
+  errors: turnstileValidation,
+  resetTurnstile,
+} = useSettingsTurnstile('registration_config', () => ({
+  enabled: config.registrationTurnstileEnabled,
+  site: config.registrationTurnstileSiteKey,
+  secret: config.registrationTurnstileSecretKey,
+  configured: config.registrationTurnstileSecretConfigured,
+  clear: config.clearRegistrationTurnstileSecretKey,
+  savedEnabled: savedConfig.value?.registrationTurnstileEnabled,
+  savedSite: savedConfig.value?.registrationTurnstileSiteKey,
+}))
 
-const { dirty, markSaved, getSaved } = useSnapshotDirty(() => config, { paused: loadingConfig })
 const fieldChanges = useSettingFieldChanges(config, getSaved, ROW_FIELDS)
 
 type RegistrationErrorName = keyof typeof ROW_FIELDS | 'turnstileVerify'
 
 const validation = useSaveValidation<RegistrationErrorName>(() => {
   const errors: Partial<Record<RegistrationErrorName, string>> = {}
-  if (!config.registrationTurnstileEnabled) return errors
-  if (!config.registrationTurnstileSiteKey?.trim()) errors.turnstileSiteKey = '请输入 Site Key。'
+  const update = changedFields(config, savedConfig.value ?? config)
   if (
-    (!config.registrationTurnstileSecretConfigured || config.clearRegistrationTurnstileSecretKey) &&
-    !config.registrationTurnstileSecretKey?.trim()
+    'registrationEmailCodeExpireMinutes' in update &&
+    !inIntegerRange(update.registrationEmailCodeExpireMinutes, emailExpiry.min, emailExpiry.max)
+  )
+    errors.emailCodeExpire = '验证码有效期须为 5 到 30 分钟的整数。'
+  if (
+    'registrationEmailCodeResendSeconds' in update &&
+    !inIntegerRange(update.registrationEmailCodeResendSeconds, emailResend.min, emailResend.max)
+  )
+    errors.emailCodeResend = '重发间隔须为 30 到 300 秒的整数。'
+  if (
+    update.registrationEnabled ||
+    'registrationTurnstileEnabled' in update ||
+    fieldChanges.changed.value.turnstileSiteKey ||
+    fieldChanges.changed.value.turnstileSecret
   ) {
-    errors.turnstileSecret = '请输入 Secret Key。'
-  }
-  if (isTurnstileVerificationRequired.value && !config.registrationTurnstileToken) {
-    errors.turnstileVerify = '请先完成验证。'
+    Object.assign(errors, turnstileValidation.value)
   }
   return errors
 })
@@ -538,84 +533,6 @@ const showGuardRows = computed(
 const rowBinding = (name: keyof typeof ROW_FIELDS) => ({
   ...fieldChanges.rowBinding(name),
   error: validation.errorOf(name),
-})
-useUnsavedChangesGuard(dirty, { saving: saving, loading: loadingConfig, save: () => handleSave() })
-markSaved()
-
-const resetToSaved = () => {
-  Object.assign(config, getSaved(), {
-    registrationTurnstileToken: '',
-  })
-  if (isTurnstileVerificationRequired.value) {
-    void resetTurnstile()
-  }
-  validation.reset()
-  toast.info('已恢复为保存前状态')
-  console.log('[AdminRegistration] 回滚至保存前状态快照')
-}
-
-const handleBatchesUpdated = (count: number) => {
-  availableCodesCount.value = count
-}
-
-const loadConfig = async () => {
-  loadingConfig.value = true
-  try {
-    const res = await loadRegistrationConfigReq()
-    Object.assign(config, res.data, {
-      registrationTurnstileSecretKey: '',
-      clearRegistrationTurnstileSecretKey: false,
-      registrationTurnstileToken: '',
-    })
-    savedConfig.value = JSON.parse(JSON.stringify(config))
-    markSaved()
-    console.log('[AdminRegistration] 注册策略配置加载成功')
-  } catch (err) {
-    console.error('[AdminRegistration] 加载注册配置失败:', err)
-  } finally {
-    loadingConfig.value = false
-  }
-}
-
-const loadAvailableCodes = async () => {
-  try {
-    const res = await loadInviteBatchesReq()
-    const list = res.data || []
-    availableCodesCount.value = countAvailableInviteUses(list, Date.now())
-  } catch (err) {
-    console.error('[AdminRegistration] 加载邀请码统计失败:', err)
-  }
-}
-
-const handleSave = async () => {
-  if (saving.value) return
-  if (!validation.validate()) return
-
-  saving.value = true
-  try {
-    const saved = getSaved()
-    const changedKeys = (Object.keys(config) as (keyof RegistrationConfigVO)[]).filter(
-      (key) => config[key] !== saved?.[key]
-    )
-    await updateRegistrationConfigReq(
-      Object.fromEntries(changedKeys.map((key) => [key, config[key]]))
-    )
-    toast.success('注册设置已保存')
-    await loadConfig()
-  } catch (err) {
-    console.error('[AdminRegistration] 保存注册配置失败:', err)
-    if (isTurnstileVerificationRequired.value) {
-      config.registrationTurnstileToken = ''
-      void resetTurnstile()
-    }
-  } finally {
-    saving.value = false
-  }
-}
-
-onMounted(() => {
-  loadConfig()
-  loadAvailableCodes()
 })
 </script>
 

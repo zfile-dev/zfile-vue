@@ -54,6 +54,7 @@ export const useDialogFormGuard = (options: DialogFormGuardOptions) => {
     const currentRevision = revision
     void MessageBox.confirm('当前表单有未保存的修改，确定放弃修改并关闭吗？', '放弃修改', {
       type: 'warning',
+      danger: true,
       confirmButtonText: '放弃修改',
       cancelButtonText: '继续编辑',
     })

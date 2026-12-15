@@ -55,6 +55,8 @@ interface ResponseData {
 }
 
 interface UseShareDataResult {
+  listFailure: Ref<{ message: string; keepList: boolean } | null>
+  retryList: () => Promise<void>
   shareInitializing: Ref<boolean>
   shareVerified: Ref<boolean>
   sharePassword: Ref<string>
@@ -106,6 +108,9 @@ export default function useShareData(): UseShareDataResult {
   const _currentPath = ref('/')
   const lastSuccessPath = ref<string | undefined>(undefined)
   const shareError = ref<ShareAccessError | null>(null)
+  const listFailure = ref<{ message: string; keepList: boolean } | null>(null)
+  let listRequestId = 0
+  let sessionId = 0
   const shareSearchParam = reactive({ orderBy: '', orderDirection: '' })
 
   const fileDataStore = useFileDataStore()
@@ -120,19 +125,12 @@ export default function useShareData(): UseShareDataResult {
   const updateShareRuntime = (shareData: ShareInfoData | null | undefined): boolean => {
     const resolvedStorageKey = resolveShareStorageKey(shareData)
     if (!resolvedStorageKey) {
-      console.warn('[share] 分享信息缺少 storageKey，清理分享运行态', {
-        shareKey: shareKey.value,
-      })
       storageConfigStore.clearShareRuntime()
       return false
     }
 
     storageConfigStore.updateShareRuntime({
       shareKey: String(shareKey.value || ''),
-      storageKey: resolvedStorageKey,
-    })
-    console.info('[share] 分享运行态 storageKey 已固化', {
-      shareKey: shareKey.value,
       storageKey: resolvedStorageKey,
     })
     return true
@@ -151,13 +149,12 @@ export default function useShareData(): UseShareDataResult {
     document.title = dirName ? `${siteName} | ${dirName}` : `${siteName} | 分享`
   }
 
-  const clearShareRuntime = (reason = 'manual-clear') => {
-    if (storageConfigStore.shareRuntime.shareKey || storageConfigStore.shareRuntime.storageKey) {
-      console.info('[share] 清理分享运行态 storageKey', {
-        reason,
-        shareKey: storageConfigStore.shareRuntime.shareKey,
-      })
-    }
+  const clearShareRuntime = (_reason?: string) => {
+    listFailure.value = null
+    lastSuccessPath.value = undefined
+    sessionId++
+    listRequestId++
+    shareInitializing.value = false
     storageConfigStore.clearShareRuntime()
   }
 
@@ -195,14 +192,17 @@ export default function useShareData(): UseShareDataResult {
   }
 
   const verifySharePassword = async (password: string): Promise<boolean> => {
+    const session = sessionId
+    const key = shareKey.value
     try {
       const res = await getVerifiedShareInfoReq({ shareKey: shareKey.value, password })
-      if (!res.data) return false
+      if (session !== sessionId || key !== shareKey.value || !res.data) return false
       shareInfo.value = res.data
       updateShareRuntime(res.data)
       return true
     } catch (error) {
-      if (handleUnavailableLink(error)) return false
+      if (session !== sessionId || key !== shareKey.value || handleUnavailableLink(error))
+        return false
       throw error
     }
   }
@@ -222,7 +222,10 @@ export default function useShareData(): UseShareDataResult {
     folderPassword?: string,
     rememberPassword?: boolean
   ): Promise<void> => {
-    const toast = useToast()
+    const request = ++listRequestId
+    const key = shareKey.value
+    const isCurrent = () => request === listRequestId && key === shareKey.value
+    listFailure.value = null
     loading.value = true
     try {
       type ShareFileListRequest = Parameters<typeof getShareFileListReq>[0]
@@ -247,6 +250,8 @@ export default function useShareData(): UseShareDataResult {
       const res = (await getShareFileListReq(
         requestData as ShareFileListRequest
       )) as ApiResponse<ShareFileListData>
+
+      if (!isCurrent()) return
 
       if (resolvedFolderPassword) {
         const passwordPattern =
@@ -288,6 +293,7 @@ export default function useShareData(): UseShareDataResult {
         updateShareRuntime(res.data.shareLinkInfo)
       }
     } catch (error) {
+      if (!isCurrent()) return
       loading.value = false
       if (handleUnavailableLink(error)) return
       const data = getErrorResponseData(error)
@@ -311,14 +317,17 @@ export default function useShareData(): UseShareDataResult {
           }) as Promise<PopPasswordResult>
         )
           .then(async ({ value, checkbox }) => {
-            await loadShareFiles(path, value, Boolean(checkbox))
+            if (isCurrent()) await loadShareFiles(path, value, Boolean(checkbox))
           })
           .catch(() => {
-            revertOnCancel(path)
+            if (isCurrent()) revertOnCancel(path)
           })
       } else {
-        console.error('加载分享文件失败:', error)
-        toast.error(data.msg || '加载文件列表失败')
+        listFailure.value = {
+          message: data.msg || '暂时无法读取分享文件，请重试。',
+          keepList:
+            lastSuccessPath.value === (path || '/') && fileDataStore.fileListSource.length > 0,
+        }
       }
     }
   }
@@ -342,7 +351,6 @@ export default function useShareData(): UseShareDataResult {
     getErrorResponseData(error).code === constant.responseCode.SHARE_LOGIN_REQUIRED
 
   const initShare = async () => {
-    shareInitializing.value = true
     shareInfo.value = null
     shareVerified.value = false
     sharePassword.value = ''
@@ -350,13 +358,19 @@ export default function useShareData(): UseShareDataResult {
     _currentPath.value = '/'
     lastSuccessPath.value = undefined
     clearShareRuntime('init-start')
+    shareInitializing.value = true
+    const session = sessionId
+    const key = shareKey.value
+    const isCurrent = () => session === sessionId && key === shareKey.value
 
     try {
       try {
         const shareRes = (await getShareInfoReq(shareKey.value)) as ApiResponse<ShareInfoData>
+        if (!isCurrent()) return
         shareInfo.value = shareRes.data
         if (!shareRes.data.needPassword) updateShareRuntime(shareRes.data)
       } catch (error) {
+        if (!isCurrent()) return
         if (isShareLoginRequired(error)) {
           shareError.value = describeShareAccessError(error)
           redirectToShareLogin()
@@ -377,7 +391,7 @@ export default function useShareData(): UseShareDataResult {
       if (!shareInfo.value?.needPassword || urlPassword) {
         if (urlPassword) {
           const ok = await verifySharePassword(urlPassword)
-          if (ok) {
+          if (isCurrent() && ok) {
             shareVerified.value = true
             await loadShareFiles(initPath)
           }
@@ -389,11 +403,13 @@ export default function useShareData(): UseShareDataResult {
         updateShareTitle('/')
       }
     } finally {
-      shareInitializing.value = false
+      if (isCurrent()) shareInitializing.value = false
     }
   }
 
   singleton = {
+    listFailure,
+    retryList: () => loadShareFiles(normalizeQueryPath(routeRef.value?.query?.path)),
     shareInitializing,
     shareVerified,
     sharePassword,

@@ -4,19 +4,13 @@
     :form-data="guardData"
     append-to-body
     destroy-on-close
-    size="lg"
+    width="680px"
     dialog-class="zf-sso-edit-dialog zf-dialog-max-h-90"
   >
     <template #header>
-      <ZDialogHeader v-if="item" :title="item.name || '未命名登录方式'" :subtitle="subtitle">
+      <ZDialogHeader v-if="item" :title="`编辑${spacedName(item.name || '未命名登录方式')}`">
         <template #icon>
-          <ImageSourceIcon
-            v-if="item.icon"
-            :icon="item.icon"
-            :class="{ 'dark:invert': item.provider.toLowerCase() === 'github' }"
-            :click-preview="false"
-            :size="24"
-          />
+          <SsoProviderIcon v-if="item.icon" :icon="item.icon" :size="24" />
           <KeyIcon v-else class="h-5 w-5" aria-hidden="true" />
         </template>
       </ZDialogHeader>
@@ -35,162 +29,108 @@
     >
       <ZInfoCard v-if="!confirmed" type="warning" size="sm">
         <b class="font-semibold">身份字段待确认。</b>
-        这个登录方式在升级前创建，暂不会出现在登录页。核对下方「用户信息映射」，点「确认并保存」后就能测试授权和开启显示。
+        请核对下方映射，确认并保存后才能开启登录和测试授权。
       </ZInfoCard>
 
-      <SsoFormStep
-        v-if="!confirmed"
-        title="用户信息映射"
-        description="从服务商返回的用户信息里取哪个字段，填到 ZFile 用户资料。"
-      >
+      <SsoFormStep v-if="!confirmed" title="用户信息映射">
         <SsoMappingFields v-model="draft" />
       </SsoFormStep>
 
-      <SsoFormStep :title="isWework ? '可信域名' : '回调地址'">
-        <template v-if="guide?.manage" #aside>
-          <a
-            :href="guide.manage.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            :title="guide.where"
-            class="inline-flex items-center gap-1 text-sm text-zp hover:underline"
-            data-testid="sso-edit-manage-link"
-          >
-            {{ guide.manage.label }}
-            <ArrowTopRightOnSquareIcon class="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+      <SsoCallbackBox
+        :label="isWework ? '可信域名' : '回调地址'"
+        :value="isWework ? trustedDomain : callbackUrl"
+        :guide="guide"
+        :ding-talk="isDingTalk"
+        editing
+        test-id="sso-edit-callback"
+      />
+      <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+        <template v-if="isWework">
+          <el-form-item label="企业 ID（CorpID）" prop="weworkCorpId">
+            <el-input v-model="draft.weworkCorpId" class="font-mono" />
+          </el-form-item>
+          <el-form-item label="应用 AgentId" prop="weworkAgentId">
+            <el-input v-model="draft.weworkAgentId" class="font-mono" />
+          </el-form-item>
+          <el-form-item label="应用 Secret" class="sm:col-span-2">
+            <el-input
+              v-model="draft.weworkCorpSecret"
+              type="password"
+              show-password
+              autocomplete="new-password"
+              placeholder="已保存，留空表示不修改"
+            />
+          </el-form-item>
         </template>
-        <SsoCallbackBox
-          v-if="isWework"
-          hide-label
-          label="可信域名"
-          :value="trustedDomain"
-          test-id="sso-edit-callback"
-        />
-        <SsoCallbackBox
-          v-else
-          hide-label
-          label="回调地址"
-          :value="callbackUrl"
-          test-id="sso-edit-callback"
-        />
-      </SsoFormStep>
 
-      <SsoFormStep title="连接">
-        <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
-          <template v-if="isWework">
-            <el-form-item label="企业 ID（CorpID）" prop="weworkCorpId">
-              <el-input v-model="draft.weworkCorpId" class="font-mono" />
-            </el-form-item>
-            <el-form-item label="应用 AgentId" prop="weworkAgentId">
-              <el-input v-model="draft.weworkAgentId" class="font-mono" />
-            </el-form-item>
-            <el-form-item label="应用 Secret" class="sm:col-span-2">
-              <el-input
-                v-model="draft.weworkCorpSecret"
-                type="password"
-                show-password
-                autocomplete="new-password"
-                placeholder="已保存，留空表示不修改"
-              />
-            </el-form-item>
-          </template>
-
-          <template v-else>
-            <el-form-item
-              v-if="draft.protocolType === 'OIDC'"
-              label="Issuer 地址"
-              prop="issuer"
-              class="sm:col-span-2"
+        <template v-else>
+          <el-form-item
+            v-if="draft.protocolType === 'OIDC'"
+            label="Issuer 地址"
+            prop="issuer"
+            class="sm:col-span-2"
+          >
+            <el-input
+              v-model="draft.issuer"
+              class="font-mono"
+              placeholder="https://id.example.com/realms/company"
+              @change="handleIssuerChange"
             >
-              <el-input
-                v-model="draft.issuer"
-                class="font-mono"
-                placeholder="https://id.example.com/realms/company"
-                @change="handleIssuerChange"
-              >
-                <template #append>
-                  <el-button :loading="discovering" @click="discover()">读取配置</el-button>
-                </template>
-              </el-input>
-              <SsoEndpointSummary
-                v-if="draft.authUrl && draft.jwksUrl"
-                caption="已读取 OIDC 配置"
-                :auth-url="draft.authUrl"
-                :token-url="draft.tokenUrl"
-                :user-info-url="draft.userInfoUrl"
-                :jwks-url="draft.jwksUrl"
-              />
-              <div v-else class="el-form-item-tips">
-                Issuer 改过后要重新点「读取配置」，保存时也会自动读取。
-              </div>
-            </el-form-item>
+              <template #append>
+                <el-button :loading="discovering" @click="discover()"
+                  ><span class="text-regular">读取配置</span></el-button
+                >
+              </template>
+            </el-input>
+            <SsoEndpointSummary
+              v-if="draft.authUrl && draft.jwksUrl"
+              caption="已读取 OIDC 配置"
+              :auth-url="draft.authUrl"
+              :token-url="draft.tokenUrl"
+              :user-info-url="draft.userInfoUrl"
+              :jwks-url="draft.jwksUrl"
+            />
+            <div v-else class="el-form-item-tips">
+              Issuer 改过后要重新点「读取配置」，保存时也会自动读取。
+            </div>
+          </el-form-item>
 
-            <el-form-item label="Client ID" prop="clientId">
-              <el-input v-model="draft.clientId" class="font-mono" autocomplete="off" />
-            </el-form-item>
-            <el-form-item label="Client Secret" prop="clientSecret">
-              <el-input
-                v-model="draft.clientSecret"
-                type="password"
-                show-password
-                autocomplete="new-password"
-              />
-            </el-form-item>
+          <el-form-item label="Client ID" prop="clientId">
+            <el-input v-model="draft.clientId" class="font-mono" autocomplete="off" />
+          </el-form-item>
+          <el-form-item label="Client Secret" prop="clientSecret">
+            <el-input
+              v-model="draft.clientSecret"
+              type="password"
+              show-password
+              autocomplete="new-password"
+            />
+          </el-form-item>
 
-            <template v-if="isCustom && draft.protocolType === 'OAUTH2'">
-              <el-form-item label="授权地址" prop="authUrl" class="sm:col-span-2">
-                <el-input v-model="draft.authUrl" class="font-mono" />
-              </el-form-item>
-              <el-form-item label="Token 地址" prop="tokenUrl" class="sm:col-span-2">
-                <el-input v-model="draft.tokenUrl" class="font-mono" />
-              </el-form-item>
-              <el-form-item label="用户信息地址" prop="userInfoUrl" class="sm:col-span-2">
-                <el-input v-model="draft.userInfoUrl" class="font-mono" />
-              </el-form-item>
-              <el-form-item label="授权范围 Scope" prop="scope">
-                <el-input v-model="draft.scope" class="font-mono" />
-              </el-form-item>
-            </template>
+          <template v-if="isCustom && draft.protocolType === 'OAUTH2'">
+            <el-form-item label="授权地址" prop="authUrl" class="sm:col-span-2">
+              <el-input v-model="draft.authUrl" class="font-mono" />
+            </el-form-item>
+            <el-form-item label="Token 地址" prop="tokenUrl" class="sm:col-span-2">
+              <el-input v-model="draft.tokenUrl" class="font-mono" />
+            </el-form-item>
+            <el-form-item label="用户信息地址" prop="userInfoUrl" class="sm:col-span-2">
+              <el-input v-model="draft.userInfoUrl" class="font-mono" />
+            </el-form-item>
+            <el-form-item label="授权范围 Scope" prop="scope">
+              <el-input v-model="draft.scope" class="font-mono" />
+            </el-form-item>
           </template>
-        </div>
-      </SsoFormStep>
-
-      <SsoFormStep title="外部账号未绑定时">
-        <SsoChoiceCards
-          v-model="draft.unboundPolicy"
-          :options="SSO_POLICY_OPTIONS"
-          label="外部账号未绑定时"
-          test-id-prefix="sso-edit-policy"
-        />
-      </SsoFormStep>
-
-      <SsoFormStep
-        v-if="confirmed"
-        title="用户信息映射"
-        description="从服务商返回的用户信息里取哪个字段，填到 ZFile 用户资料。不确定字段名时，测试授权一次，按真实返回结果选择。"
-      >
-        <template #aside>
-          <el-button
-            link
-            type="primary"
-            :icon="PlayIcon"
-            :disabled="!!testBlockedReason"
-            :title="testBlockedReason"
-            @click="emit('test')"
-          >
-            用测试结果选择
-          </el-button>
         </template>
-        <SsoMappingFields v-model="draft" />
-      </SsoFormStep>
-
-      <el-collapse v-model="advancedOpen" class="zf-sso-edit-dialog__advanced">
+      </div>
+      <SsoPolicyField v-model="draft.unboundPolicy" :ding-talk="isDingTalk" />
+      <SsoLoginPolicy v-model:policy="draft.defaultLoginPolicy" :item="draft" />
+      <el-collapse v-model="expandedSections" class="zf-sso-edit-dialog__advanced">
+        <SsoMappingSection v-if="confirmed" :item="draft" />
         <el-collapse-item name="advanced">
           <template #title>
-            <span class="flex min-w-0 flex-col items-start leading-5">
-              <span class="text-sm font-semibold text-primary">显示与高级参数</span>
-              <span class="text-xs font-normal text-secondary">名称、图标、Scope、回调标识</span>
+            <span class="flex items-center gap-2 text-sm font-medium text-primary">
+              <i-lucide-sliders-horizontal class="h-4 w-4 text-secondary" />显示与高级参数
             </span>
           </template>
           <div class="grid grid-cols-1 gap-x-4 gap-y-6 pt-2 sm:grid-cols-2">
@@ -201,12 +141,7 @@
             <el-form-item label="登录图标" prop="icon">
               <div class="flex w-full items-center gap-2">
                 <span class="zf-sso-edit-dialog__icon-preview">
-                  <ImageSourceIcon
-                    v-if="draft.icon"
-                    :icon="draft.icon"
-                    :click-preview="false"
-                    :size="20"
-                  />
+                  <SsoProviderIcon v-if="draft.icon" :icon="draft.icon" :size="20" />
                   <KeyIcon v-else class="h-4 w-4 text-placeholder" aria-hidden="true" />
                 </span>
                 <el-input
@@ -217,7 +152,7 @@
               </div>
             </el-form-item>
             <el-form-item
-              v-if="!isWework && !(isCustom && draft.protocolType === 'OAUTH2')"
+              v-if="!isWework && !isDingTalk && !(isCustom && draft.protocolType === 'OAUTH2')"
               label="授权范围 Scope"
               prop="scope"
             >
@@ -254,7 +189,7 @@
               </el-form-item>
             </template>
 
-            <template v-else-if="!isCustom && !isWework">
+            <template v-else-if="!isCustom && !isWework && !isDingTalk">
               <el-form-item label="授权地址" prop="authUrl" class="sm:col-span-2">
                 <el-input v-model="draft.authUrl" class="font-mono" />
               </el-form-item>
@@ -271,7 +206,7 @@
     </el-form>
 
     <template #footer="{ close }">
-      <div class="flex flex-wrap items-center justify-end gap-3">
+      <div class="zf-btn-row flex flex-wrap items-center justify-end gap-2">
         <el-button
           link
           type="danger"
@@ -282,8 +217,13 @@
         >
           删除
         </el-button>
-        <span v-if="footerHint" class="text-xs leading-5 text-secondary">{{ footerHint }}</span>
+        <span
+          v-if="footerHint"
+          class="text-xs leading-5 text-secondary max-sm:order-first max-sm:basis-full max-sm:text-right"
+          >{{ footerHint }}</span
+        >
         <el-button
+          v-if="confirmed"
           :icon="PlayIcon"
           :disabled="!!testBlockedReason"
           :title="testBlockedReason"
@@ -292,7 +232,7 @@
         >
           测试授权
         </el-button>
-        <div class="flex shrink-0 items-center justify-end gap-3 max-sm:basis-full">
+        <div class="zf-btn-row flex shrink-0 items-center justify-end gap-2">
           <el-button @click="close">取消</el-button>
           <el-button
             type="primary"
@@ -310,24 +250,21 @@
 </template>
 
 <script setup lang="ts">
+import SsoProviderIcon from './SsoProviderIcon.vue'
 import ZDialogHeader from '~/components/common/dialog/ZDialogHeader.vue'
 import ZInfoCard from '~/components/ZInfoCard.vue'
 import type { SsoConfigItem } from '~/composables/admin/sso/types'
 import { concatPath } from '~/utils'
 import { useSsoEditForm } from '../composables/useSsoEditForm'
-import {
-  SSO_POLICY_OPTIONS,
-  SSO_PROVIDER_GUIDE,
-  SSO_PROTOCOL_LABEL,
-  isBuiltinSsoProvider,
-  ssoTrustedDomain,
-} from '../ssoMeta'
+import { SSO_PROVIDER_GUIDE, isBuiltinSsoProvider, ssoTrustedDomain } from '../ssoMeta'
 import SsoCallbackBox from './SsoCallbackBox.vue'
-import SsoChoiceCards from './SsoChoiceCards.vue'
+import SsoLoginPolicy from './SsoLoginPolicy.vue'
+import SsoPolicyField from './SsoPolicyField.vue'
+import SsoMappingSection from './SsoMappingSection.vue'
+import { spacedName } from '../composables/useSsoCreateForm'
 import SsoEndpointSummary from './SsoEndpointSummary.vue'
 import SsoFormStep from './SsoFormStep.vue'
 import SsoMappingFields from './SsoMappingFields.vue'
-import ArrowTopRightOnSquareIcon from '~icons/heroicons/arrow-top-right-on-square'
 import KeyIcon from '~icons/heroicons/key'
 import PlayIcon from '~icons/heroicons/play'
 import TrashIcon from '~icons/heroicons/trash'
@@ -337,6 +274,7 @@ const props = defineProps<{
   item: SsoConfigItem | null
   serverAddress: string
   saving?: boolean
+  openMapping?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -360,7 +298,7 @@ const {
   formRef,
   rules,
   discovering,
-  advancedOpen,
+  expandedSections,
   resetTracking,
   handleIssuerChange,
   handleDiscoveryUrlChange,
@@ -374,8 +312,11 @@ watch(
     if (!visible || !props.item) return
     draft.value = JSON.parse(JSON.stringify(props.item))
     baseline.value = snapshotOf(draft.value)
-    isCustom.value = !isBuiltinSsoProvider(props.item.provider)
+    isCustom.value =
+      !isBuiltinSsoProvider(props.item.provider) ||
+      (props.item.provider === 'dingtalk' && props.item.protocolType !== 'DINGTALK')
     resetTracking()
+    if (props.openMapping) expandedSections.value = ['mapping']
   },
   { immediate: true }
 )
@@ -384,16 +325,12 @@ const guardData = computed(() => (draft.value ? { ...draft.value, enabled: undef
 const confirmed = computed(() => props.item?.identityConfigConfirmed !== false)
 const dirty = computed(() => !!draft.value && snapshotOf(draft.value) !== baseline.value)
 const isWework = computed(() => draft.value?.protocolType === 'WEWORK')
-const subtitle = computed(() => {
-  if (!props.item) return ''
-  const protocol = SSO_PROTOCOL_LABEL[props.item.protocolType]
-  return confirmed.value ? protocol : `${protocol} · 身份字段待确认`
-})
+const isDingTalk = computed(() => draft.value?.protocolType === 'DINGTALK')
 const callbackUrl = computed(() =>
   concatPath(props.serverAddress, 'sso', draft.value?.provider || '', 'login/callback')
 )
 const guide = computed(() =>
-  props.item && !isCustom.value ? SSO_PROVIDER_GUIDE[props.item.provider] || null : null
+  props.item && !isCustom.value ? SSO_PROVIDER_GUIDE[props.item.provider] : undefined
 )
 const trustedDomain = computed(() => ssoTrustedDomain(props.serverAddress))
 
@@ -417,7 +354,10 @@ const save = async () => {
 
 <style scoped>
 .zf-sso-edit-dialog__form {
-  @apply gap-8;
+  @apply gap-6;
+  @media (max-width: 639px) {
+    --el-font-size-base: 16px;
+  }
 }
 
 .zf-sso-edit-dialog__icon-preview {

@@ -4,8 +4,13 @@
       <component :is="icon" class="h-5 w-5" />
     </span>
     <div class="min-w-0 flex-1">
-      <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <span class="text-[15px] font-semibold leading-6 text-primary" data-setting-item-title>
+      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <AdminPageHeader v-if="pageHeading" :title="title" :pro="pro" data-setting-item-title />
+        <span
+          v-else
+          class="text-[15px] font-semibold leading-6 text-primary"
+          data-setting-item-title
+        >
           {{ title }}
         </span>
         <span
@@ -16,7 +21,7 @@
           <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
           {{ statusText }}
         </span>
-      </p>
+      </div>
       <div v-if="$slots.description" class="mt-0.5 text-sm text-secondary">
         <slot name="description"></slot>
       </div>
@@ -29,10 +34,13 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
+import AdminPageHeader from './AdminPageHeader.vue'
 
 withDefaults(
   defineProps<{
     title: string
+    pageHeading?: boolean
+    pro?: boolean
     statusText: string
     icon: Component
     tone?: 'neutral' | 'success' | 'warning' | 'danger'

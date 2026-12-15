@@ -249,7 +249,7 @@ defineExpose({ reloadTrend: () => fetchTrend(true) })
       </label>
       <button
         type="button"
-        class="flex items-center justify-center rounded-zf-md border border-border bg-surface p-1.5 text-secondary transition-[color,border-color,transform] hover:border-zp hover:text-zp active:scale-95"
+        class="zf-btn-action flex items-center justify-center rounded-zf-md border border-border bg-surface p-1.5 text-secondary hover:border-zp hover:text-zp"
         :disabled="loading"
         title="导出为 PNG"
         aria-label="导出为 PNG"

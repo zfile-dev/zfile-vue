@@ -27,7 +27,7 @@
         <button
           v-if="canToggleFullscreen"
           type="button"
-          class="zf-dialog__header-btn ml-auto"
+          class="zf-btn-action zf-dialog__header-btn ml-auto"
           :aria-label="fullscreen ? '退出全屏' : '切换全屏'"
           @click="toggleFullscreen"
         >
@@ -36,7 +36,7 @@
         </button>
         <button
           type="button"
-          class="zf-admin-diagnostic__close"
+          class="zf-btn-action zf-admin-diagnostic__close"
           :class="{ 'ml-auto': !canToggleFullscreen }"
           aria-label="关闭系统诊断"
           @click="visible = false"
@@ -417,9 +417,6 @@ watch(visible, (opened) => {
   outline: 2px solid var(--zfile-primary);
   outline-offset: 3px;
 }
-.zf-admin-diagnostic :deep(button:active) {
-  transform: scale(0.98);
-}
 .zf-admin-diagnostic__header {
   @apply flex shrink-0 items-center;
   gap: 10px;
@@ -609,11 +606,6 @@ watch(visible, (opened) => {
     z-index: 1;
     background: rgb(var(--zf-surface-rgb));
     padding-bottom: max(12px, env(safe-area-inset-bottom));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .zf-admin-diagnostic__button {
-    transition: none;
   }
 }
 

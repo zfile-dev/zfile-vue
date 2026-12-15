@@ -1,23 +1,21 @@
 <template>
-  <div
-    class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center space-y-6 text-center md:text-left"
-  >
-    <AuthHeading :title="error.title" :description="error.description" align="responsive" />
-    <div class="break-all rounded-zf-md bg-zf-tile px-3 py-2 font-mono text-sm text-regular">
-      {{ shareKey }}
-    </div>
-    <div class="pt-2">
-      <el-button type="primary" size="large" class="w-full px-8 md:w-auto" @click="$emit('action')">
-        {{ error.editCode ? '修改分享码' : '输入其他分享码' }}
+  <ShareHeroShell :title="error.title" :description="error.description">
+    <div class="mt-4 flex flex-col items-center gap-6">
+      <code
+        class="max-w-full select-all break-all rounded-zf-md bg-zf-tile px-3 py-1.5 text-center text-sm text-regular"
+        >{{ shareKey }}</code
+      >
+      <el-button type="primary" size="large" @click="$emit('action')">
+        输入其他分享码
+        <i-lucide-arrow-right class="ml-2 h-4 w-4" aria-hidden="true" />
       </el-button>
     </div>
-  </div>
+  </ShareHeroShell>
 </template>
 
 <script setup lang="ts">
-import AuthHeading from '~/components/auth/AuthHeading.vue'
-
 import type { ShareAccessError } from '~/composables/share/shareAccessError'
+import ShareHeroShell from './ShareHeroShell.vue'
 
 defineProps<{ error: ShareAccessError; shareKey: string }>()
 defineEmits<{ (e: 'action'): void }>()

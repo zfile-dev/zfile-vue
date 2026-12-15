@@ -111,7 +111,8 @@ export async function listDemoFavorites(params: FavoriteListParams) {
         ? sources.get(row.storageKey) || ''
         : row.createTime
   filtered.sort(
-    (a, b) => field(a).localeCompare(field(b)) * (params.orderDirection === 'asc' ? 1 : -1)
+    (a, b) =>
+      field(a).localeCompare(field(b)) * (params.orderDirection === 'asc' ? 1 : -1) || b.id - a.id
   )
   const start = (params.page - 1) * params.limit
   const data = await Promise.all(

@@ -1,3 +1,4 @@
+import { saveAdminConfig } from './config-state'
 import axios from '~/http/request'
 
 export interface RegistrationConfigVO {
@@ -27,6 +28,7 @@ export interface InviteBatchVO {
   codeCount: number
   usedCount: number
   maxUseCount: number
+  remainingUses: number
   exhausted: boolean
 }
 
@@ -55,12 +57,19 @@ export const loadRegistrationConfigReq = (): Promise<ApiResponse<RegistrationCon
   axios({ url: '/api/admin/registration/config', method: 'get' })
 
 export const updateRegistrationConfigReq = (
-  data: Partial<RegistrationConfigVO>
+  data: Partial<
+    Omit<RegistrationConfigVO, 'mailConfigured' | 'registrationTurnstileSecretConfigured'>
+  >,
+  reload: () => Promise<void>
 ): Promise<ApiResponse<void>> =>
-  axios({ url: '/api/admin/registration/config', method: 'put', data })
+  saveAdminConfig(axios({ url: '/api/admin/registration/config', method: 'put', data }), [reload])
 
 export const loadInviteBatchesReq = (): Promise<ApiResponse<InviteBatchVO[]>> =>
-  axios({ url: '/api/admin/registration/invite-batches', method: 'get' })
+  axios({
+    url: '/api/admin/registration/invite-batches',
+    method: 'get',
+    config: { showDefaultMsg: false },
+  })
 
 export const generateInviteBatchReq = (data: {
   name: string
@@ -81,10 +90,18 @@ export const updateInviteBatchEnabledReq = (
   })
 
 export const loadInviteCodesReq = (batchId: number): Promise<ApiResponse<InviteCodeVO[]>> =>
-  axios({ url: `/api/admin/registration/invite-batches/${batchId}/codes`, method: 'get' })
+  axios({
+    url: `/api/admin/registration/invite-batches/${batchId}/codes`,
+    method: 'get',
+    config: { showDefaultMsg: false },
+  })
 
 export const loadInviteUsagesReq = (codeId: number): Promise<ApiResponse<InviteUsageVO[]>> =>
-  axios({ url: `/api/admin/registration/invite-codes/${codeId}/usages`, method: 'get' })
+  axios({
+    url: `/api/admin/registration/invite-codes/${codeId}/usages`,
+    method: 'get',
+    config: { showDefaultMsg: false },
+  })
 
 export const updateInviteCodeRevokedReq = (
   codeId: number,

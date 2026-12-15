@@ -1,27 +1,10 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as vue from 'vue'
 import * as vueuse from '@vueuse/core'
-import ts from 'typescript'
 
 const key = 'zfile-dialog-fullscreen'
-
-function loadModule(path, deps, window) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  new Function('require', 'exports', 'window', 'watch', 'nextTick', outputText)(
-    (name) => deps[name],
-    exports,
-    window,
-    vue.watch,
-    vue.nextTick
-  )
-  return exports
-}
 
 function fixture(legacy) {
   const window = new EventTarget()
@@ -58,16 +41,16 @@ function fixture(legacy) {
       },
     },
   }
-  const sync = loadModule(
-    '../src/composables/user-preference/useUserPreferenceSync.ts',
-    deps,
-    window
-  )
+  const sync = loadModule('../src/composables/user-preference/useUserPreferenceSync.ts', deps, {
+    window,
+    watch: vue.watch,
+    nextTick: vue.nextTick,
+  })
   deps['~/composables/user-preference/useUserPreferenceSync'] = sync
   const { useDialogFullscreen } = loadModule(
     '../src/components/common/dialog/dialogFullscreenMemory.ts',
     deps,
-    window
+    { window, watch: vue.watch, nextTick: vue.nextTick }
   )
   sync.startUserPreferenceSync()
   return {

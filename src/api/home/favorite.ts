@@ -6,7 +6,8 @@ import {
   clearInvalidDemoFavorites,
   demoFavoriteStorages,
 } from './demo-favorite'
-import axios from '~/http/request'
+import axios, { requestPage } from '~/http/request'
+import type { PageParams } from '~/types/pagination'
 
 export type FavoriteFileType = 'FILE' | 'FOLDER'
 
@@ -21,9 +22,7 @@ export interface FavoriteRemoveParams {
   favoriteId: number
 }
 
-export interface FavoriteListParams {
-  page: number
-  limit: number
+export interface FavoriteListParams extends PageParams {
   storageKey?: string
   keyword?: string
   fileType?: FavoriteFileType
@@ -79,9 +78,9 @@ export const removeFavoriteReq = async (data: FavoriteRemoveParams): Promise<Api
 // valid 是当前页查询时校验的结果。
 export const getFavoriteListReq = async (
   data: FavoriteListParams
-): Promise<ApiResponse<FavoriteRecord[]>> => {
+): Promise<PageResponse<FavoriteRecord>> => {
   if (await resolveDemoMode()) return listDemoFavorites(data)
-  return axios({
+  return requestPage({
     url: '/api/favorite/list',
     method: 'get',
     data,

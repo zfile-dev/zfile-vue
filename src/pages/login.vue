@@ -17,6 +17,7 @@
         <AuthLoginMethods
           v-else
           :selected="selectedMethod"
+          :password-enabled="passwordEnabled"
           :external-label="externalLabel"
           :email-enabled="emailLoginEnabled"
           :passkey-enabled="passkeyEnabled"
@@ -207,7 +208,7 @@
           >
           <template #register>
             <div
-              v-if="!isExternalLogin && registrationEnabled"
+              v-if="passwordEnabled && !isExternalLogin && registrationEnabled"
               class="text-center text-sm text-secondary"
             >
               还没有账号？
@@ -224,8 +225,15 @@
             >
               正在等待 Passkey 验证
             </p>
+            <p
+              v-if="!loadingSso && !ssoList.length && !hasOtherMethods"
+              role="status"
+              class="text-center text-sm text-secondary"
+            >
+              暂无可用的登录方式，请联系管理员。
+            </p>
             <div v-if="ssoList.length" class="pt-1">
-              <div class="relative py-2.5">
+              <div v-if="hasOtherMethods" class="relative py-2.5">
                 <div class="absolute inset-0 flex items-center">
                   <div class="w-full border-t border-border-light"></div>
                 </div>
@@ -238,6 +246,7 @@
                   v-for="item in ssoList"
                   :key="item.provider"
                   :content="item.name || item.provider"
+                  :disabled="!hasOtherMethods"
                   effect="dark"
                   placement="top"
                   :show-after="300"
@@ -246,7 +255,12 @@
                     :href="
                       concatPath(globalConfigStore.serverAddress, 'sso', item.provider, 'login')
                     "
-                    class="zf-auth-sso__provider group inline-flex h-10 w-10 items-center justify-center rounded-zf-md border border-border-light bg-zf-tile shadow-sm outline-none transition-[transform,border-color,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-zp/50 hover:bg-zp/5 hover:shadow focus-visible:border-zp focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-zp"
+                    :class="
+                      hasOtherMethods
+                        ? 'h-11 w-11 rounded-zf-lg'
+                        : 'w-40 max-w-full flex-col gap-3 rounded-zf-xl px-2 py-5 text-center text-sm font-medium text-primary max-sm:w-36'
+                    "
+                    class="zf-auth-sso__provider group inline-flex items-center justify-center border border-zp/20 bg-surface outline-none transition-colors hover:border-zp/60 hover:bg-zp/5 hover:text-zp focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zp"
                     :aria-label="`使用 ${item.name || item.provider} 登录`"
                     data-testid="login-sso-provider"
                     :data-sso-provider="item.provider"
@@ -255,10 +269,13 @@
                     <ImageSourceIcon
                       :icon="item.icon"
                       :click-preview="false"
-                      :size="24"
+                      :size="hasOtherMethods ? 24 : 36"
                       class="transition-transform duration-300 group-hover:scale-105"
                       :class="{ 'dark:invert': item.provider.toLowerCase() === 'github' }"
                     />
+                    <span v-if="!hasOtherMethods" class="text-balance break-all"
+                      >使用{{ item.name || item.provider }}登录</span
+                    >
                   </a>
                 </el-tooltip>
               </div>
@@ -373,7 +390,10 @@ useCustomCode(
   () => customCodeConfig.value?.loginCustomCss,
   () => customCodeConfig.value?.loginCustomJs
 )
-loadGlobalSiteConfigReq(false)
+const passwordEnabled = computed(
+  () => storageConfigStore.globalConfig.passwordLoginEnable !== false
+)
+const siteReady = loadGlobalSiteConfigReq(false)
   .then((res) => {
     if (res.data) {
       storageConfigStore.updateGlobalConfig(res.data)
@@ -644,12 +664,17 @@ const sendEmailCode = async () => {
   if (sendingEmailCode.value) return
   const email = formData.value.email
   sendingEmailCode.value = true
+  sentTo.value = ''
   try {
     await sendLoginEmailCodeReq(email, loginEntry.value)
-    startCountdown(resendSeconds.value)
     if (emailMode.value && email === formData.value.email) {
+      startCountdown(resendSeconds.value)
       sentTo.value = email
       emailCodeInputRef.value?.focus()
+    }
+  } catch (error) {
+    if (emailMode.value && email === formData.value.email) {
+      toast.error(getErrorMessage(error, '发送验证码失败，请稍后重试'))
     }
   } finally {
     sendingEmailCode.value = false
@@ -940,7 +965,15 @@ watch(
   }
 )
 
+const hasOtherMethods = computed(
+  () =>
+    passwordEnabled.value ||
+    emailLoginEnabled.value ||
+    !!externalLabel.value ||
+    passkeyEnabled.value
+)
 const ssoList = ref<SsoLoginItem[]>([])
+const loadingSso = ref(true)
 
 onMounted(async () => {
   const valid = await validateCurrentLoginEntry()
@@ -964,9 +997,14 @@ onMounted(async () => {
       emailLoginEnabled.value = false
     })
 
-  void Promise.all([emailConfig, loginMethod?.loadConfig(), loadPasskeyLoginConfig()]).then(() => {
+  void Promise.all([
+    siteReady,
+    emailConfig,
+    loginMethod?.loadConfig(),
+    loadPasskeyLoginConfig(),
+  ]).then(() => {
     if (!emailLoginEnabled.value && !externalLabel.value && !passkeyEnabled.value) {
-      selectedMethod.value = 'password'
+      selectedMethod.value = passwordEnabled.value ? 'password' : null
     }
     methodsReady.value = true
     void focusFirstInput()
@@ -1006,9 +1044,13 @@ onMounted(async () => {
     }
   })
 
-  loadSsoLoginListReq().then((response) => {
-    ssoList.value = response.data
-  })
+  loadSsoLoginListReq()
+    .then((response) => {
+      ssoList.value = response.data
+    })
+    .finally(() => {
+      loadingSso.value = false
+    })
 
   loadSessionConfig().then((expireDefault) => {
     if (expireDefault !== null) {

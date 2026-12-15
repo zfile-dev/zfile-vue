@@ -36,7 +36,13 @@
     </template>
 
     <div class="zf-admin-share-permission">
-      <div class="zf-admin-share-permission__title">分享权限</div>
+      <div class="zf-admin-share-permission__title">
+        分享权限
+        <div class="mt-1 break-all text-sm font-normal text-regular">{{ displayName(row) }}</div>
+        <div class="mt-1 break-all font-mono text-xs font-normal text-secondary">
+          分享码 {{ row.shareKey }}
+        </div>
+      </div>
       <SharePermissionFields v-model="draftPermission" />
       <p class="zf-admin-share-permission__note">
         未允许预览和下载时为仅浏览，访问者只能查看文件列表
@@ -59,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import { useShareDisplay } from '~/composables/share/useShareDisplay'
 import MessageBox from '~/components/messageBox/messageBox'
 import SharePermissionFields from '~/components/share/SharePermissionFields.vue'
 import {
@@ -74,6 +81,7 @@ const props = defineProps<{
   row: ShareListRow
 }>()
 
+const { displayName } = useShareDisplay()
 const permissionLabels = computed(() => {
   const permission = props.row.permission
   if (!permission) return ['—']
@@ -121,6 +129,7 @@ const confirmEnableIgnore = () =>
     .catch(() => false)
 
 const save = async () => {
+  if (saving.value) return
   const permissionChanged =
     JSON.stringify(draftPermission.value) !== JSON.stringify(currentPermission())
   const ignoreChanged = draftIgnore.value !== !!props.row.ignoreFolderPassword
@@ -128,22 +137,27 @@ const save = async () => {
     visible.value = false
     return
   }
-  if (ignoreChanged && draftIgnore.value && !(await confirmEnableIgnore())) {
-    return
-  }
+  const shareKey = props.row.shareKey
+  const permission = { ...draftPermission.value }
+  const ignoreFolderPassword = draftIgnore.value
   saving.value = true
+  let permissionSaved = false
   try {
+    if (ignoreChanged && ignoreFolderPassword && !(await confirmEnableIgnore())) return
     if (permissionChanged) {
-      await updateAdminSharePermissionReq(props.row.shareKey, { ...draftPermission.value })
+      await updateAdminSharePermissionReq(shareKey, permission)
+      permissionSaved = true
     }
     if (ignoreChanged) {
-      await updateAdminShareIgnoreFolderPasswordReq(props.row.shareKey, {
-        ignoreFolderPassword: draftIgnore.value,
-      })
+      await updateAdminShareIgnoreFolderPasswordReq(shareKey, { ignoreFolderPassword })
     }
     toast.success('分享权限已更新')
     visible.value = false
     emit('saved')
+  } catch (error) {
+    // 两项设置独立提交，第二步失败时列表仍需反映已生效的权限。
+    if (permissionSaved) emit('saved')
+    throw error
   } finally {
     saving.value = false
   }

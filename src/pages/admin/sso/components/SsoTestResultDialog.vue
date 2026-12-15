@@ -9,7 +9,7 @@
     <template #header>
       <ZDialogHeader title="测试授权结果" :subtitle="item?.name || ''">
         <template #icon>
-          <ImageSourceIcon v-if="item?.icon" :icon="item.icon" :click-preview="false" :size="24" />
+          <SsoProviderIcon v-if="item?.icon" :icon="item.icon" :size="24" />
           <KeyIcon v-else class="h-5 w-5" aria-hidden="true" />
         </template>
       </ZDialogHeader>
@@ -18,9 +18,8 @@
     <el-skeleton v-if="loading || !item" :rows="8" animated />
     <template v-else>
       <ZInfoCard type="success" size="sm">
-        <b class="font-semibold">授权成功</b>，已取到 {{ item.name }} 返回的
-        {{ options.length }} 个字段。在右侧确认每一项取到的值，保存后外部账号登录时按这个映射填写
-        ZFile 用户资料。
+        <b class="font-semibold">授权成功</b>，已收到
+        {{ options.length }} 个字段。核对映射后，保存修改或点「完成」。
       </ZInfoCard>
 
       <div class="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -32,49 +31,13 @@
               <ZCopyButton :text="profileJson" label="用户信息 JSON" bordered />
             </span>
           </div>
-          <div class="sso-test-json" data-dialog-scroll>
-            <template v-for="line in jsonLines" :key="line.id">
-              <el-dropdown
-                v-if="line.kind === 'scalar' && line.path"
-                trigger="click"
-                placement="bottom-end"
-                class="block w-full text-xs leading-7"
-                @command="(key: SsoMappingKey) => assign(key, line.path!)"
-              >
-                <button
-                  type="button"
-                  class="sso-test-json__line sso-test-json__line--scalar"
-                  :style="indent(line)"
-                >
-                  <JsonKey v-if="line.key !== null" :name="line.key" />
-                  <span :class="valueClass(line.value)">{{ formatJson(line.value) }}</span>
-                  <span v-if="line.comma" class="text-secondary">,</span>
-                  <span v-if="usedBy[line.path]" class="sso-test-json__used">
-                    <span v-for="label in usedBy[line.path]" :key="label">{{ label }}</span>
-                  </span>
-                  <span v-else class="sso-test-json__assign">设为…</span>
-                </button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <div class="px-3 pb-1 pt-2 text-xs text-secondary">把 {{ line.path }} 设为</div>
-                    <el-dropdown-item v-for="field in fields" :key="field.key" :command="field.key">
-                      <span class="flex w-48 items-center justify-between gap-3">
-                        {{ field.label }}
-                        <span class="truncate font-mono text-xs text-placeholder">
-                          {{ mapping[field.key] || '—' }}
-                        </span>
-                      </span>
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-              <div v-else class="sso-test-json__line" :style="indent(line)">
-                <JsonKey v-if="line.key !== null" :name="line.key" />
-                <span class="text-secondary">{{ line.bracket }}</span>
-                <span v-if="line.comma" class="text-secondary">,</span>
-              </div>
-            </template>
-          </div>
+          <SsoProfileJson
+            :profile="profile"
+            :fields="fields"
+            :mapping="mapping"
+            :used-by="usedBy"
+            @assign="assign"
+          />
         </section>
 
         <section class="min-w-0">
@@ -104,12 +67,10 @@
             <div v-for="field in fields" :key="field.key" class="sso-test-map-row">
               <div class="sso-test-map-row__label">
                 {{ field.label }}
-                <span v-if="field.optional" class="text-xs text-placeholder">选填</span>
               </div>
               <el-select
                 v-model="mapping[field.key]"
                 filterable
-                :clearable="field.optional"
                 placeholder="选择返回结果里的字段"
                 :class="{ 'sso-test-map-row__select--bad': checks[field.key].tone === 'bad' }"
                 :data-testid="`sso-test-map-${field.key}`"
@@ -141,11 +102,7 @@
                 class="sso-test-map-row__check"
                 :class="`sso-test-map-row__check--${checks[field.key].tone}`"
               >
-                <ExclamationTriangleIcon
-                  v-if="checks[field.key].tone !== 'muted'"
-                  class="mt-0.5 h-3.5 w-3.5 shrink-0"
-                  aria-hidden="true"
-                />
+                <ExclamationTriangleIcon class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {{ checks[field.key].text }}
                   <el-button
@@ -170,12 +127,6 @@
               <span>{{ SSO_POLICY_LABEL[item.unboundPolicy] }}</span>
             </div>
             <div class="flex items-center gap-3">
-              <span class="sso-test-preview__avatar">
-                <img v-if="avatarUrl" :src="avatarUrl" alt="" class="h-full w-full object-cover" />
-                <template v-else>{{
-                  (preview.displayName || preview.username || '?').slice(0, 1).toUpperCase()
-                }}</template>
-              </span>
               <div class="min-w-0">
                 <div class="truncate font-semibold text-primary">
                   {{ preview.displayName || '（无昵称）' }}
@@ -223,31 +174,26 @@
 </template>
 
 <script setup lang="ts">
-import { h } from 'vue'
+import SsoProviderIcon from './SsoProviderIcon.vue'
+import SsoProfileJson from './SsoProfileJson.vue'
 import ZDialogHeader from '~/components/common/dialog/ZDialogHeader.vue'
 import ZCopyButton from '~/components/ZCopyButton.vue'
 import ZInfoCard from '~/components/ZInfoCard.vue'
 import type { SsoConfigItem } from '~/composables/admin/sso/types'
 import {
+  DINGTALK_PERSONAL_PERMISSIONS,
   SSO_FIXED_SUBJECT,
   SSO_POLICY_LABEL,
   ssoMappingFields,
   type SsoMappingKey,
 } from '../ssoMeta'
-import {
-  buildSsoJsonLines,
-  flattenSsoProfile,
-  formatSsoValue,
-  resolveSsoProfilePath,
-  type SsoJsonLine,
-  type SsoProfileScalar,
-} from '../ssoProfile'
+import { flattenSsoProfile, formatSsoValue, resolveSsoProfilePath } from '../ssoProfile'
 import KeyIcon from '~icons/heroicons/key'
 import ArrowPathIcon from '~icons/heroicons/arrow-path'
 import ExclamationTriangleIcon from '~icons/heroicons/exclamation-triangle'
 
 type MappingDraft = Record<SsoMappingKey, string>
-type CheckTone = 'ok' | 'warn' | 'bad' | 'muted'
+type CheckTone = 'ok' | 'warn' | 'bad'
 type MappingCheck = {
   tone: CheckTone
   text: string
@@ -268,12 +214,6 @@ const emit = defineEmits<{
   (_e: 'retest'): void
 }>()
 
-const JsonKey = (keyProps: { name: string }) => [
-  h('span', { class: 'text-zp' }, `"${keyProps.name}"`),
-  h('span', { class: 'text-secondary' }, ': '),
-]
-JsonKey.props = ['name']
-
 const dialogVisible = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value),
@@ -284,7 +224,6 @@ const emptyMapping = (): MappingDraft => ({
   displayNameField: '',
   usernameField: '',
   emailField: '',
-  avatarField: '',
 })
 const mapping = reactive<MappingDraft>(emptyMapping())
 const base = ref<MappingDraft>(emptyMapping())
@@ -307,7 +246,6 @@ const fixedSubject = computed(() =>
   props.item ? SSO_FIXED_SUBJECT[props.item.protocolType] || null : null
 )
 const options = computed(() => flattenSsoProfile(props.profile))
-const jsonLines = computed(() => buildSsoJsonLines(props.profile))
 const profileJson = computed(() => JSON.stringify(props.profile, null, 2))
 const changed = computed(() =>
   fields.value.some((field) => mapping[field.key] !== base.value[field.key])
@@ -325,14 +263,31 @@ const usedBy = computed(() => {
 
 const isProviderGithub = computed(() => props.item?.provider === 'github')
 
-const checkField = (key: SsoMappingKey, optional: boolean): MappingCheck => {
+const checkField = (key: SsoMappingKey): MappingCheck => {
   const path = mapping[key].trim()
   if (!path) {
-    return optional
-      ? { tone: 'muted', text: '不使用，用户头像显示为默认头像' }
-      : { tone: 'bad', text: '请选择字段' }
+    return { tone: 'bad', text: '请选择字段' }
   }
   const resolved = resolveSsoProfilePath(props.profile, path)
+  if (
+    props.item?.protocolType === 'DINGTALK' &&
+    key === 'usernameField' &&
+    path.replace(/^\$\./, '') === 'mobile' &&
+    !String(resolved.value ?? '').trim()
+  ) {
+    return {
+      tone: resolved.found ? 'warn' : 'bad',
+      text: `钉钉未返回手机号，请核对 ${DINGTALK_PERSONAL_PERMISSIONS.mobile} 权限后重新授权。`,
+    }
+  }
+  if (
+    !resolved.found &&
+    props.item?.protocolType === 'DINGTALK' &&
+    key === 'emailField' &&
+    path === 'email'
+  ) {
+    return { tone: 'warn', text: '钉钉未返回邮箱，新账号将不带邮箱。' }
+  }
   if (!resolved.found) return { tone: 'bad', text: `返回结果里没有 ${path}` }
   const value = resolved.value
   if (value !== null && typeof value === 'object') {
@@ -352,8 +307,6 @@ const checkField = (key: SsoMappingKey, optional: boolean): MappingCheck => {
         alternative: alt ? { path: alt.path, value: formatSsoValue(alt.value) } : undefined,
       }
     }
-    if (key === 'avatarField')
-      return { tone: 'warn', text: '这次返回为空，用户头像会显示为默认头像' }
     return { tone: 'warn', text: '这次返回为空' }
   }
   if (key === 'usernameField' && /\s|[一-龥]/.test(String(value))) {
@@ -364,13 +317,14 @@ const checkField = (key: SsoMappingKey, optional: boolean): MappingCheck => {
 
 const checks = computed(
   () =>
-    Object.fromEntries(
-      fields.value.map((field) => [field.key, checkField(field.key, !!field.optional)])
-    ) as Record<SsoMappingKey, MappingCheck>
+    Object.fromEntries(fields.value.map((field) => [field.key, checkField(field.key)])) as Record<
+      SsoMappingKey,
+      MappingCheck
+    >
 )
 
 const blocking = computed(() =>
-  fields.value.some((field) => !field.optional && checks.value[field.key]?.tone === 'bad')
+  fields.value.some((field) => checks.value[field.key]?.tone === 'bad')
 )
 
 const valueAt = (key: SsoMappingKey) => {
@@ -385,11 +339,6 @@ const preview = computed(() => ({
   username: valueAt('usernameField'),
   email: valueAt('emailField'),
 }))
-
-const avatarUrl = computed(() => {
-  const value = valueAt('avatarField')
-  return /^https?:\/\//.test(value) ? value : ''
-})
 
 const policySentence = computed(() => {
   const who = preview.value.displayName || preview.value.username || '该用户'
@@ -423,49 +372,9 @@ const handlePrimary = () => {
   }
   emit('save', { ...mapping })
 }
-
-const indent = (line: SsoJsonLine) => ({ paddingLeft: `${12 + line.depth * 18}px` })
-
-const formatJson = (value: SsoProfileScalar | undefined) =>
-  typeof value === 'string' ? `"${value}"` : String(value ?? null)
-
-const valueClass = (value: SsoProfileScalar | undefined) => {
-  if (value === null || value === undefined) return 'text-placeholder'
-  if (typeof value === 'string') return 'min-w-0 truncate text-success'
-  return 'text-warning'
-}
 </script>
 
 <style scoped>
-.sso-test-json {
-  @apply max-h-[54vh] overflow-auto rounded-zf-md border border-border-light bg-zf-tile py-2 font-mono text-xs leading-7;
-}
-
-.sso-test-json__line {
-  @apply flex min-h-[22px] w-full items-center whitespace-nowrap pr-2.5 text-left;
-}
-
-.sso-test-json__line--scalar {
-  @apply cursor-pointer transition-colors hover:bg-zf-hover focus-visible:bg-zf-hover focus-visible:outline-none;
-}
-
-.sso-test-json__used {
-  @apply ml-auto flex shrink-0 gap-1 pl-2 font-sans;
-}
-
-.sso-test-json__used > span {
-  @apply rounded border border-zp/25 bg-zp/5 px-1.5 text-[11px] leading-[18px] text-zp;
-}
-
-.sso-test-json__assign {
-  @apply ml-auto pl-2 font-sans text-xs text-zp opacity-0 transition-opacity;
-}
-
-.sso-test-json__line--scalar:hover .sso-test-json__assign,
-.sso-test-json__line--scalar:focus-visible .sso-test-json__assign {
-  @apply opacity-100;
-}
-
 .sso-test-map-row {
   @apply grid grid-cols-[84px_minmax(0,1fr)] items-center gap-x-3;
 }
@@ -490,19 +399,11 @@ const valueClass = (value: SsoProfileScalar | undefined) => {
   @apply text-danger;
 }
 
-.sso-test-map-row__check--muted {
-  @apply text-secondary;
-}
-
 .sso-test-map-row__select--bad :deep(.el-select__wrapper) {
   box-shadow: 0 0 0 1px var(--el-color-danger) inset;
 }
 
 .sso-test-preview {
   @apply mt-5 rounded-zf-lg border border-border-light p-3.5;
-}
-
-.sso-test-preview__avatar {
-  @apply flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-zp/10 text-sm font-semibold text-zp;
 }
 </style>

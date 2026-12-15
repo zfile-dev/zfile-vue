@@ -19,8 +19,7 @@
         <el-input-number
           :id="`${formId}-min-length`"
           v-model="config.passwordMinLength"
-          :min="4"
-          :max="128"
+          v-bind="SECURITY_NUMBERS.passwordMinLength.bounds"
           :step="1"
           :controls="false"
           align="left"
@@ -62,8 +61,7 @@
         <el-input-number
           :id="`${formId}-expire-days`"
           v-model="config.passwordExpireDays"
-          :min="0"
-          :max="3650"
+          v-bind="SECURITY_NUMBERS.passwordExpireDays.bounds"
           :step="1"
           :controls="false"
           align="left"
@@ -76,8 +74,7 @@
         后要求修改，不能与最近
         <el-input-number
           v-model="config.passwordHistoryCount"
-          :min="0"
-          :max="24"
+          v-bind="SECURITY_NUMBERS.passwordHistoryCount.bounds"
           :step="1"
           :controls="false"
           align="left"
@@ -132,7 +129,11 @@ import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import ExpireOptionEditor from '~/components/ExpireOptionEditor.vue'
 import ZFilterSegment from '~/components/ZFilterSegment.vue'
 import type { SecurityPageConfig } from '~/types/admin-setting'
-import { SECURITY_SECTION_HUES, useSecurityFieldChanges } from '../security-fields'
+import {
+  SECURITY_SECTION_HUES,
+  SECURITY_NUMBERS,
+  useSecurityFieldChanges,
+} from '../security-fields'
 
 const config = defineModel<SecurityPageConfig>('config', { required: true })
 

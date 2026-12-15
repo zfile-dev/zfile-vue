@@ -150,6 +150,7 @@
           <el-button
             class="shrink-0"
             :icon="BeakerIcon"
+            :disabled="testDisabled"
             :loading="checking"
             @click="onTestConnection"
           >
@@ -266,6 +267,7 @@ interface ProxyCheckResponse {
 const props = defineProps<{
   visible: boolean
   proxy: NetworkProxyItem | null
+  testDisabled?: boolean
   testTargetUrl?: string
   testConnectTimeoutSecond?: number
   testReadTimeoutSecond?: number

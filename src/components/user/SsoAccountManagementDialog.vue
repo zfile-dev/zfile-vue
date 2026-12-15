@@ -4,8 +4,8 @@
     class="zf-dialog-max-w-95"
     size="md"
     :icon="LinkIcon"
-    title="第三方账号"
-    subtitle="绑定第三方账号后可使用对应身份提供商登录"
+    title="OAuth2 / OIDC 账号"
+    subtitle="绑定外部账号后，可使用对应的服务商登录"
     :show-footer="false"
   >
     <div>

@@ -54,7 +54,8 @@ import type { AdminCheckCardOption } from '~/types/admin/check-card'
 import { RECORD_LOG_SWITCHES, type LogConfigKey } from '~/composables/admin/recordLogSwitches'
 import { LINK_SECTION_HUES, useLinkFieldChanges } from '../link-fields'
 
-const config = defineModel<Record<string, any>>('config', { required: true })
+import type { LinkSettingFields } from '~/types/admin-setting'
+const config = defineModel<LinkSettingFields>('config', { required: true })
 const changes = useLinkFieldChanges()
 
 const LOG_CARD_DETAILS: Record<LogConfigKey, { description: string; icon: Component }> = {

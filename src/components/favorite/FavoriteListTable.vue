@@ -190,6 +190,7 @@ import {
   type FavoriteRecord,
   type FavoriteStorage,
 } from '~/api/home/favorite'
+import { loadPage } from '~/utils/pagination'
 import { optionLabel } from '~/composables/link/useLinkListTable'
 import { concatPathAndEncodeAll, formatPathForDisplay } from '~/utils'
 import type { AdminTableFilterField } from '~/types/admin/table-filter'
@@ -251,8 +252,8 @@ const tableHeight = computed(() =>
 const storageList = ref<FavoriteStorage[]>([])
 const records = ref<FavoriteRecord[]>([])
 const total = ref(0)
-const page = ref(1)
-const limit = ref(20)
+const pagination = reactive({ page: 1, limit: 20 })
+const { page, limit } = toRefs(pagination)
 const loading = ref(false)
 const firstLoadCompleted = ref(false)
 const loadError = ref(false)
@@ -319,18 +320,20 @@ const loadList = async () => {
   loadError.value = false
   emitStatus()
   try {
-    const response = await getFavoriteListReq({
-      page: page.value,
-      limit: limit.value,
-      storageKey: filters.storageKey || undefined,
-      keyword: filters.keyword || undefined,
-      fileType: filters.fileType || undefined,
-      orderBy: sort.orderBy,
-      orderDirection: sort.orderDirection,
-    })
+    const response = await loadPage(
+      () =>
+        getFavoriteListReq({
+          ...pagination,
+          storageKey: filters.storageKey || undefined,
+          keyword: filters.keyword || undefined,
+          fileType: filters.fileType || undefined,
+          orderBy: sort.orderBy,
+          orderDirection: sort.orderDirection,
+        }),
+      pagination,
+      () => currentRequest === requestId
+    )
     if (currentRequest !== requestId) return
-    if (!Array.isArray(response.data) || typeof response.dataCount !== 'number')
-      throw new Error('收藏列表响应格式不正确')
     records.value = response.data
     total.value = response.dataCount
   } catch (error) {
@@ -402,7 +405,6 @@ const onRemove = async (row: FavoriteRecord) => {
   try {
     await removeFavoriteReq({ favoriteId: row.id })
     toast.success('已取消收藏')
-    if (records.value.length === 1 && page.value > 1) page.value -= 1
     await Promise.all([loadList(), loadStorageList()])
   } catch (error) {
     console.error('[收藏] 取消收藏失败', error)

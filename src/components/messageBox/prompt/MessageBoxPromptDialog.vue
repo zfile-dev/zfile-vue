@@ -2,6 +2,7 @@
   <MessageBoxShell
     variant="prompt"
     :visible="visible"
+    :pending="pending"
     :type="type"
     :danger="danger"
     :title="title"
@@ -15,6 +16,7 @@
     <el-input
       ref="inputRef"
       v-model="form.inputModel"
+      :readonly="pending"
       :placeholder="inputPlaceholder"
       :type="inputType"
       :aria-invalid="Boolean(errorMessage)"
@@ -23,11 +25,13 @@
       class="mt-4 h-11"
       @keyup.enter="handlerClose('confirm')"
     ></el-input>
-    <div v-if="errorMessage" class="mt-1.5 text-left text-xs text-danger">
+    <div v-if="errorMessage" role="alert" class="mt-1.5 text-left text-xs text-danger">
       {{ errorMessage }}
     </div>
     <div v-if="checkbox" class="mt-3 text-left">
-      <el-checkbox v-model="form.checkboxModel">{{ checkboxLabel }}</el-checkbox>
+      <el-checkbox v-model="form.checkboxModel" :disabled="pending">{{
+        checkboxLabel
+      }}</el-checkbox>
     </div>
   </MessageBoxShell>
 </template>
@@ -37,7 +41,7 @@ import type { MessageType } from '../confirm/types'
 import MessageBoxShell, { type MessageBoxShellAction } from '../MessageBoxShell.vue'
 import { DIALOG_LEAVE_DURATION_MS } from '../shared'
 import { useScrollLock } from '@vueuse/core'
-import { ConfirmResult } from './types'
+import type { ConfirmResult, PromptOptions } from './types'
 import { ElCheckbox, ElInput, type InputInstance } from 'element-plus'
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
 import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
@@ -100,6 +104,8 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  beforeConfirm: Function as PropType<PromptOptions['beforeConfirm']>,
+  selectBasenameOnError: Boolean,
   inputValidator: {
     type: Function,
     default: (value: string) => Boolean(value),
@@ -172,8 +178,7 @@ const form = ref({
   checkboxModel: props.defaultChecked!,
 })
 const errorMessage = ref(props.initialInputErrorMessage)
-const pass = ref(false)
-let validateVersion = 0
+const pending = ref(false)
 
 const normalizeValidateResult = (result: boolean | string) => {
   if (result === true) {
@@ -187,33 +192,43 @@ const normalizeValidateResult = (result: boolean | string) => {
   return result || props.inputErrorMessage
 }
 
-const validateInput = async () => {
-  const currentVersion = ++validateVersion
-  const result = await props.inputValidator(form.value.inputModel)
-  const nextError = normalizeValidateResult(result)
-
-  if (currentVersion !== validateVersion) {
-    return pass.value
+const submit = async () => {
+  pending.value = true
+  const value = form.value.inputModel
+  try {
+    errorMessage.value = normalizeValidateResult(await props.inputValidator(value))
+    if (!errorMessage.value && props.beforeConfirm) {
+      errorMessage.value = (await props.beforeConfirm(value)) || ''
+    }
+  } catch {
+    errorMessage.value = '提交失败，请重试'
+  } finally {
+    pending.value = false
   }
-
-  errorMessage.value = nextError
-  pass.value = !nextError
-  return pass.value
+  if (!errorMessage.value) return true
+  await nextTick()
+  const input = inputRef.value?.input
+  if (input && props.beforeConfirm) {
+    input.focus()
+    const dot = props.selectBasenameOnError ? value.lastIndexOf('.') : -1
+    input.setSelectionRange(0, dot > 0 ? dot : value.length)
+  }
+  return false
 }
 
 watch(
   () => form.value.inputModel,
   () => {
     errorMessage.value = ''
-    pass.value = false
   }
 )
 
 const emit = defineEmits(['update:show'])
 const handlerClose = async (type: MessageBoxShellAction) => {
+  if (pending.value || !visible.value) return
   if (type === 'clickModal' && !props.closeOnClickModal) return
   if (type === 'pressEscape' && !props.closeOnPressEscape) return
-  if (type === 'confirm' && !(await validateInput())) return
+  if (type === 'confirm' && !(await submit())) return
 
   const action = type === 'confirm' ? 'confirm' : 'cancel'
   const result: ConfirmResult = {

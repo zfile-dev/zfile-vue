@@ -160,6 +160,7 @@ export function useShareListTable(props: LinkListTableProps, emit: LinkListTable
       '高危操作确认',
       {
         type: 'warning',
+        danger: isAdminMode.value,
         confirmButtonText: '确认清空',
         cancelButtonText: '取消',
         inputPlaceholder: `请输入 ${CLEAN_ALL_KEYWORD}`,

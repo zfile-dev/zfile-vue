@@ -19,14 +19,18 @@
     >
       <ElCheckbox
         label="本页全选"
-        :model-value="selected.size === data.length"
-        :indeterminate="selected.size > 0 && selected.size < data.length"
+        :disabled="!selectableRows.length"
+        :model-value="!!selectableRows.length && selected.size === selectableRows.length"
+        :indeterminate="selected.size > 0 && selected.size < selectableRows.length"
         @change="selectPage"
       />
       <span v-if="selected.size" class="text-xs text-secondary">已选 {{ selected.size }} 项</span>
     </div>
     <slot v-if="props.data.length" name="card-header" />
-    <template v-for="(item, i) in props.data" :key="item.id">
+    <template
+      v-for="(item, i) in props.data"
+      :key="selectionKey ? String(item[selectionKey]) : item.id"
+    >
       <section class="zf-table-plus__record border-b border-border-light p-4 last:border-b-0">
         <slot
           v-if="$slots.record"
@@ -39,6 +43,7 @@
         <ElForm v-else label-position="left" label-width="88px">
           <ElCheckbox
             v-if="isNeedSelection"
+            :disabled="!canSelect(item, i)"
             :model-value="selected.has(item)"
             label="选中"
             @change="toggle(item)"
@@ -96,6 +101,7 @@ type ColumnVNodeLike = {
     type?: string
     label?: string
     prop?: string
+    selectable?: (row: TableRow, index: number) => boolean
   }
   children?: {
     header?: (_scope: { column: unknown }) => VNode[] | VNode | string
@@ -109,30 +115,34 @@ const toColumnVNodeLike = (columnVNode: unknown): ColumnVNodeLike => {
   return columnVNode as ColumnVNodeLike
 }
 
-const props = withDefaults(defineProps<TableProps<TableRow> & { cardBelow?: number }>(), {
-  cardBelow: 0,
-  data: () => [],
-  fit: true,
-  showHeader: true,
-  selectOnIndeterminate: true,
-  indent: 16,
-  treeProps: () => {
-    return {
-      hasChildren: 'hasChildren',
-      children: 'children',
-      checkStrictly: false,
-    }
-  },
-  style: () => ({}),
-  className: '',
-  tableLayout: 'fixed',
-  scrollbarTabindex: void 0,
-  allowDragLastColumn: true,
-})
+const props = withDefaults(
+  defineProps<TableProps<TableRow> & { cardBelow?: number; selectionKey?: string }>(),
+  {
+    cardBelow: 0,
+    selectionKey: '',
+    data: () => [],
+    fit: true,
+    showHeader: true,
+    selectOnIndeterminate: true,
+    indent: 16,
+    treeProps: () => {
+      return {
+        hasChildren: 'hasChildren',
+        children: 'children',
+        checkStrictly: false,
+      }
+    },
+    style: () => ({}),
+    className: '',
+    tableLayout: 'fixed',
+    scrollbarTabindex: void 0,
+    allowDragLastColumn: true,
+  }
+)
 
 const { showTable } = useTableLayout(() => props.cardBelow)
 const tableProps = computed(() => {
-  const { cardBelow: _cardBelow, ...rest } = props
+  const { cardBelow: _cardBelow, selectionKey: _selectionKey, ...rest } = props
   return rest
 })
 const slots = useSlots()
@@ -157,23 +167,34 @@ const handleSortChange = (..._args: unknown[]) => {
   emit('sort-change', ..._args)
 }
 
+let restoringSelection = false
 const selectionChange = (selection: TableRow[]) => {
+  if (restoringSelection) return
+  if (props.selectionKey && showTable.value) selected.value = new Set(selection)
   emit('selection-change', selection)
 }
 
-const isNeedSelection = computed(() => {
-  if (slots['default'] == null) {
-    return false
-  }
-  return slots['default']().some((item) => toColumnVNodeLike(item).props?.type === 'selection')
-})
+const selectionColumn = computed(
+  () =>
+    slots
+      .default?.()
+      .map(toColumnVNodeLike)
+      .find((item) => item.props?.type === 'selection')?.props
+)
+const isNeedSelection = computed(() => !!selectionColumn.value)
+const canSelect = (row: TableRow, index: number) =>
+  selectionColumn.value?.selectable?.(row, index) ?? true
+const selectableRows = computed(() =>
+  selectionColumn.value?.selectable ? props.data.filter(canSelect) : props.data
+)
 
 const selected = shallowRef(new Set<TableRow>())
 const selectPage = (checked: string | number | boolean) => {
-  selected.value = new Set(checked ? props.data : [])
+  selected.value = new Set(checked ? selectableRows.value : [])
   selectionChange([...selected.value])
 }
 const toggle = (item: TableRow) => {
+  if (selectionColumn.value?.selectable && !canSelect(item, props.data.indexOf(item))) return
   const next = new Set(selected.value)
   if (next.has(item)) next.delete(item)
   else next.add(item)
@@ -193,12 +214,32 @@ const clearSelection = () => {
   else selectionChange([])
 }
 
-watch([showTable, () => props.data], ([table], [previous]) => {
+watch([showTable, () => props.data], ([table, rows], [previous, oldRows]) => {
+  if (rows === oldRows && props.selectionKey) return
   if (table !== previous || selected.value.size) {
     selected.value = new Set()
     selectionChange([])
   }
 })
+
+// 表格每次重新挂载都有独立的勾选状态，恢复期间不向外发送中间结果。
+watch(
+  elTableRef,
+  (table) => {
+    const key = props.selectionKey
+    if (!table || !key || !selected.value.size) return
+    const keys = new Set([...selected.value].map((row) => row[key]))
+    restoringSelection = true
+    try {
+      for (const row of props.data) {
+        if (keys.has(row[key])) table.toggleRowSelection(row, true)
+      }
+    } finally {
+      restoringSelection = false
+    }
+  },
+  { flush: 'post' }
+)
 defineExpose({
   getSelectionRows,
   clearSelection,

@@ -1,46 +1,48 @@
 <template>
-  <div class="share-wrapper">
-    <div class="share-hero-panel">
-      <div class="share-hero-brand zf-dark-bg-transparent relative flex flex-col overflow-hidden">
-        <div class="relative min-h-[300px] w-full flex-1">
-          <AuthShareCard />
-          <AuthHeroGradient />
-        </div>
-
-        <div class="relative z-20 flex flex-col justify-end px-8 pb-12 pt-8 md:px-12">
-          <AuthHeroCopy title="文件分享" compact />
-        </div>
-      </div>
-
-      <div class="share-hero-content flex flex-col">
-        <slot />
-      </div>
+  <div class="zf-share-entry">
+    <div class="zf-share-entry__body">
+      <ShareFlight ref="flightRef" />
+      <h1 class="zf-share-entry__title text-center font-semibold text-primary">{{ title }}</h1>
+      <p v-if="description" class="mt-2 text-center text-sm text-regular">{{ description }}</p>
+      <slot />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import AuthShareCard from '~/components/auth/AuthShareCard.vue'
-import AuthHeroCopy from '~/components/auth/AuthHeroCopy.vue'
-import AuthHeroGradient from '~/components/auth/AuthHeroGradient.vue'
+import ShareFlight from './ShareFlight.vue'
+
+defineProps<{ title: string; description?: string }>()
+const flightRef = ref<InstanceType<typeof ShareFlight>>()
+defineExpose({ pulse: () => flightRef.value?.pulse() })
 </script>
 
 <style scoped>
-.share-wrapper {
-  @apply flex w-full items-center justify-center bg-page;
-  min-height: calc(100vh - 88px);
-  padding: 20px;
+.zf-share-entry {
+  @apply grid min-h-full place-items-center bg-surface;
+  grid-template-columns: minmax(0, 1fr);
+  background-image: radial-gradient(
+    ellipse 480px 170px at 50% 39%,
+    rgb(var(--zfile-primary-rgb) / 0.04),
+    transparent
+  );
+  padding: 2rem 1.375rem calc(2.5rem + 5svh);
 }
-
-.share-hero-panel {
-  @apply grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-zf-xl bg-surface shadow-zf-modal md:min-h-[500px] md:grid-cols-5;
+.zf-share-entry__body {
+  width: min(100%, 496px);
+  min-width: 0;
 }
-
-.share-hero-brand {
-  @apply relative hidden flex-col justify-between overflow-hidden bg-zfile-sidebar md:col-span-2 md:flex;
+.zf-share-entry__title {
+  font-size: 26px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
 }
-
-.share-hero-content {
-  @apply col-span-1 flex items-center justify-center p-6 md:col-span-3 md:p-16;
+@media (max-width: 700px) {
+  .zf-share-entry__title {
+    font-size: 23px;
+  }
+  .zf-share-entry {
+    padding-inline: 1.25rem;
+  }
 }
 </style>

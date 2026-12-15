@@ -1,12 +1,12 @@
-import axios from '~/http/request'
+import axios, { requestPage } from '~/http/request'
 import type { ShortLinkItem } from '~/types/short-link'
 
 type LinkId = string | number
 
 export const getUserShortLinkListReq = (
   params: RequestData = {}
-): Promise<ApiResponse<ShortLinkItem[]>> => {
-  return axios({
+): Promise<PageResponse<ShortLinkItem>> => {
+  return requestPage({
     url: '/api/short-link/list',
     method: 'GET',
     data: params,

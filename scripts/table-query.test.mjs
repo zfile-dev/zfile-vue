@@ -1,34 +1,198 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as vue from 'vue'
-import ts from 'typescript'
 
-const loadModule = async (path, dependencies = {}) => {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+import { deferred } from './deferred.mjs'
+
+const { buildDateRange, tableDatePicker } = await loadModule(
+  'composables/admin/useAdminTableFilter.ts'
+)
+
+test('列表日期快捷筛选按 GMT+8 跨日，包含今天且只发送日期', () => {
+  const midnight = new Date('2024-02-29T16:00:00Z')
+  assert.equal(tableDatePicker.valueFormat, 'YYYY-MM-DD')
+  assert.deepEqual(buildDateRange('today', new Date(midnight.getTime() - 1)), [
+    '2024-02-29',
+    '2024-02-29',
+  ])
+  assert.deepEqual(buildDateRange('today', midnight), ['2024-03-01', '2024-03-01'])
+  assert.deepEqual(buildDateRange('7d', midnight), ['2024-02-24', '2024-03-01'])
+  assert.deepEqual(buildDateRange('30d', midnight), ['2024-02-01', '2024-03-01'])
+  assert.deepEqual(buildDateRange('all', midnight), [])
+})
+
+const pagination = await loadModule('../src/utils/pagination.ts')
+const { useAdminPagedList } = await loadModule('../src/composables/admin/useAdminPagedList.ts', {
+  '~/utils/pagination': pagination,
+  '~/utils/http-error': await loadModule('../src/utils/http-error.ts'),
+})
+const { useAdminLogList } = await loadModule('composables/admin/useAdminLogList.ts', {
+  '~/composables/admin/useAdminPagedList': { useAdminPagedList },
+})
+
+test('日志删除只使用当前成功查询，重置失败、查询中和待提交关键词均禁止删除', async (t) => {
+  const params = vue.reactive({ page: 1, limit: 10, types: ['file'] })
+  const requests = []
+  const scope = vue.effectScope()
+  t.after(() => scope.stop())
+  const state = scope.run(() =>
+    useAdminLogList(
+      (query) => {
+        const request = { ...deferred(), query }
+        requests.push(request)
+        return request.promise
+      },
+      params,
+      () => params,
+      () => params.types.length > 0
+    )
+  )
+  const first = state.loadData()
+  requests[0].resolve({ data: [{ id: 1 }], dataCount: 1 })
+  await first
+  const target = state.deleteTarget.value
+  assert.equal(target.all, false)
+  assert.equal(target.total, 1)
+  state.keywordPending.value = true
+  assert.equal(state.deleteTarget.value, null)
+  state.keywordPending.value = false
+  params.types.pop()
+  assert.deepEqual(target.params.types, ['file'])
+  assert.equal(state.deleteTarget.value, null)
+  const reset = state.loadData()
+  assert.equal(state.deleteTarget.value, null)
+  requests[1].reject(new Error('重置失败'))
+  await assert.rejects(reset)
+  assert.equal(state.loadError.value, '重置失败')
+  assert.equal(state.showList.value, true)
+  assert.equal(state.deleteTarget.value, null)
+  const retry = state.loadData()
+  const latest = state.loadData()
+  requests[3].resolve({ data: [{ id: 2 }], dataCount: 20 })
+  await latest
+  requests[2].reject(new Error('过期请求'))
+  await assert.rejects(retry)
+  assert.equal(state.loadError.value, '')
+  assert.equal(state.deleteTarget.value.total, 20)
+  assert.equal(state.deleteTarget.value.all, true)
+})
+
+const { useAdminLogDelete } = await loadModule(
+  'composables/admin/useAdminBatchDelete.ts',
+  { '~/components/messageBox/messageBox': { default: {} } },
+  { useToast: () => ({ warning() {}, success() {} }) }
+)
+
+function logDeleteFixture(overrides = {}) {
+  const calls = []
+  const pageRows = [{ id: 21 }, { id: 22 }]
+  const props = vue.shallowReactive({
+    pageRows,
+    selectedRows: [...pageRows],
+    target: { total: 22, params: { page: 3, username: 'demo' }, all: false },
+    reload: () => calls.push('reload'),
+    deleteRows: async ({ ids }) => calls.push(['ids', ids]),
+    deleteQuery: async (params, all) => calls.push(['query', params, all]),
+    ...overrides,
   })
-  const exports = {}
-  new Function('require', 'exports', outputText)((name) => {
-    if (name === 'vue') return vue
-    if (name in dependencies) return dependencies[name]
-    throw new Error(`未提供测试依赖：${name}`)
-  }, exports)
-  return exports
+  const flow = useAdminLogDelete(props)
+  return { flow, props, calls }
 }
 
-const deferred = () => {
-  let resolve, reject
-  const promise = new Promise((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
+test('末页全选可以选择范围，取消后重开仍默认仅删除本页 ID', async () => {
+  const { flow, calls } = logDeleteFixture()
+  flow.open()
+  assert.equal(flow.pending.value.canExpand, true)
+  flow.scope.value = 'query'
+  flow.visible.value = false
+  await flow.confirm()
+  assert.deepEqual(calls, [])
+  flow.open()
+  assert.equal(flow.scope.value, 'page')
+  await Promise.all([flow.confirm(), flow.confirm()])
+  assert.deepEqual(calls, [['ids', [21, 22]], 'reload'])
+})
 
-const { useAdminPagedList } = await loadModule('../src/composables/admin/useAdminPagedList.ts')
-const mountPagedList = (t) => {
+test('删除请求已发送后取消勾选，成功时仍刷新列表', async () => {
+  const request = deferred()
+  const { flow, props, calls } = logDeleteFixture({ deleteRows: () => request.promise })
+  flow.open()
+  const pending = flow.confirm()
+  props.selectedRows = []
+  assert.deepEqual(calls, [])
+  request.resolve()
+  await pending
+  assert.deepEqual(calls, ['reload'])
+})
+
+test('部分选择、只有一页、未筛选的审计日志均不能跨页', async () => {
+  for (const props of [
+    { selectedRows: [{ id: 22 }] },
+    { target: { total: 2, params: { username: 'demo' }, all: false } },
+    { target: { total: 22, params: {}, all: true } },
+  ]) {
+    const { flow, calls } = logDeleteFixture(props)
+    flow.open()
+    assert.equal(flow.pending.value.canExpand, false)
+    flow.scope.value = 'query'
+    await flow.confirm()
+    assert.deepEqual(calls, [])
+    flow.open()
+    await flow.confirm()
+    assert.deepEqual(calls, [['ids', props.selectedRows ? [22] : [21, 22]], 'reload'])
+  }
+})
+
+test('只有明确选择全部页后才提交筛选快照或显式全量确认', async () => {
+  for (const all of [false, true]) {
+    const params = all ? { page: 1 } : { page: 1, username: 'demo' }
+    const { flow, calls } = logDeleteFixture({
+      allowUnfiltered: all,
+      target: { total: 30, params, all },
+    })
+    flow.open()
+    flow.scope.value = 'query'
+    await flow.confirm()
+    assert.deepEqual(calls, [['query', params, all], 'reload'])
+  }
+})
+
+test('重新查询、勾选变化或失效的列表不能沿用旧确认', async () => {
+  for (const change of [
+    (props) => {
+      props.target = { ...props.target }
+    },
+    (props) => {
+      props.selectedRows = [{ id: 21 }]
+    },
+    (props) => {
+      props.target = null
+    },
+  ]) {
+    const { flow, props, calls } = logDeleteFixture()
+    flow.open()
+    flow.scope.value = 'query'
+    change(props)
+    await flow.confirm()
+    assert.deepEqual(calls, [])
+  }
+})
+
+test('无勾选、重复 ID、跨页残留或没有有效查询结果时不能发起删除', () => {
+  for (const options of [
+    { selectedRows: [] },
+    { selectedRows: [{ id: 21 }, { id: 21 }] },
+    { selectedRows: [{ id: 21 }, { id: 23 }] },
+    { target: null },
+  ]) {
+    const { flow } = logDeleteFixture(options)
+    flow.open()
+    assert.equal(flow.visible.value, false)
+  }
+})
+
+const mountPagedList = (t, params) => {
   const requests = []
   const scope = vue.effectScope()
   const state = scope.run(() =>
@@ -36,11 +200,74 @@ const mountPagedList = (t) => {
       const request = deferred()
       requests.push(request)
       return request.promise
-    })
+    }, params)
   )
   t.after(() => scope.stop())
   return { state, requests, scope }
 }
+
+test('分页请求要求数组和非负整数总数，保留有效响应的其他字段', async () => {
+  let response
+  const { requestPage } = await loadModule('../src/http/request.ts', {
+    '~/http': { default: { get: async () => response } },
+  })
+  const request = () => requestPage({ url: '/list', method: 'get' })
+  for (const invalid of [
+    { data: { records: [], totalCount: 0 } },
+    { data: {}, dataCount: 0 },
+    { data: [] },
+    ...[null, '0', -1, 0.5, NaN].map((dataCount) => ({ data: [], dataCount })),
+  ]) {
+    response = invalid
+    await assert.rejects(request(), /分页响应格式不正确/)
+  }
+  response = { code: '0', msg: 'ok', data: [], dataCount: 0, traceId: 'test' }
+  assert.deepEqual(await request(), response)
+})
+
+test('批量删除后直接跳到最后一页，补查失败可以在该页重试', async (t) => {
+  const params = { page: 8, limit: 20 }
+  const { state, requests } = mountPagedList(t, params)
+  const pending = state.loadData()
+  requests[0].resolve({ data: [], dataCount: 40 })
+  await vue.nextTick()
+  assert.equal(params.page, 2)
+  assert.equal(state.loading.value, true)
+  requests[1].reject(new Error('补查失败'))
+  await assert.rejects(pending, /补查失败/)
+  assert.equal(state.loading.value, false)
+  const retry = state.loadData()
+  requests[2].resolve({ data: [{ id: 40 }], dataCount: 40 })
+  await retry
+  assert.equal(state.total.value, 40)
+  assert.deepEqual(state.pageData.value, [{ id: 40 }])
+})
+
+test('删除全部记录后回到第一页且不再补查', async (t) => {
+  const params = { page: 4, limit: 10 }
+  const { state, requests } = mountPagedList(t, params)
+  const pending = state.loadData()
+  requests[0].resolve({ data: [], dataCount: 0 })
+  await pending
+  assert.equal(params.page, 1)
+  assert.equal(requests.length, 1)
+  assert.equal(state.total.value, 0)
+})
+
+test('过期请求的空页不改写当前页码或触发补查', async (t) => {
+  const params = { page: 4, limit: 10 }
+  const { state, requests } = mountPagedList(t, params)
+  const previous = state.loadData()
+  params.page = 5
+  const current = state.loadData()
+  requests[0].resolve({ data: [], dataCount: 5 })
+  await previous
+  assert.equal(params.page, 5)
+  assert.equal(requests.length, 2)
+  requests[1].resolve({ data: [{ id: 41 }], dataCount: 41 })
+  await current
+  assert.equal(state.total.value, 41)
+})
 
 for (const firstToFinish of [0, 1]) {
   test(`分页查询仅由最新请求更新数据与加载状态，先完成请求 ${firstToFinish + 1}`, async (t) => {
@@ -78,6 +305,20 @@ test('过期请求失败不结束新请求的加载状态，错误仍透传', as
   assert.equal(state.loading.value, false)
 })
 
+test('页面首次请求失败时隐藏空列表，重试成功才显示空列表', async (t) => {
+  const { state, requests } = mountPagedList(t)
+  const failed = state.reload()
+  requests[0].reject(new Error('读取失败'))
+  await failed
+  assert.equal(state.loadError.value, '读取失败')
+  assert.equal(state.showList.value, false)
+  const retry = state.reload()
+  requests[1].resolve({ data: [], dataCount: 0 })
+  await retry
+  assert.equal(state.loadError.value, '')
+  assert.equal(state.showList.value, true)
+})
+
 test('最新请求失败后结束加载并允许重试', async (t) => {
   const { state, requests } = mountPagedList(t)
   const failed = state.loadData()
@@ -108,6 +349,7 @@ const mountLinkList = async (
   const { useLinkListTable } = await loadModule('../src/composables/link/useLinkListTable.ts', {
     '@vueuse/core': { useElementSize: () => ({ height: vue.ref(0) }) },
     '~/utils/http-error': await loadModule('../src/utils/http-error.ts'),
+    '~/utils/pagination': pagination,
     '~/utils/user-visible-path': { resolveUserVisiblePaths: resolvePaths },
     '~/stores/global-config': { default: () => ({ adminTable: { size: 'default' } }) },
     '~/stores/storage-config': { default: () => ({ loginInfo: { isLogin: true } }) },

@@ -1,4 +1,4 @@
-import axios from '~/http/request'
+import axios, { requestPage } from '~/http/request'
 import useGlobalConfigStore from '~/stores/global-config'
 import type { AxiosResponse } from 'axios'
 import type {
@@ -20,7 +20,7 @@ interface CreateShareLinkParams {
   sharePath: string
   shareEntries: ShareEntry[]
   shareType: string
-  expireDate?: Date | string | null
+  expireDate?: string | null
   shareKey?: string | null
   password?: string | null
   ignoreFolderPassword?: boolean
@@ -116,8 +116,8 @@ export const resolveShareFileDownloadUrl = (url?: string) => {
 
 export const getUserShareListReq = (
   params: RequestData = {}
-): Promise<ApiResponse<ShareLinkInfo[]>> => {
-  return axios({
+): Promise<PageResponse<ShareLinkInfo>> => {
+  return requestPage({
     url: '/api/share/list',
     method: 'GET',
     data: params,
@@ -126,21 +126,21 @@ export const getUserShareListReq = (
 
 export const deleteShareReq = (shareKey: string): Promise<ApiResponse<void>> => {
   return axios({
-    url: `/api/share/${shareKey}`,
+    url: `/api/share/by-key/${encodeURIComponent(shareKey)}`,
     method: 'DELETE',
   })
 }
 
 export const deleteExpiredSharesReq = (): Promise<ApiResponse<number>> => {
   return axios({
-    url: '/api/share/expired',
+    url: '/api/share/cleanup/expired',
     method: 'DELETE',
   })
 }
 
 export const deleteAllMySharesReq = (): Promise<ApiResponse<number>> => {
   return axios({
-    url: '/api/share/all',
+    url: '/api/share/cleanup/all',
     method: 'DELETE',
   })
 }

@@ -39,9 +39,7 @@
             <ElDatePickerPlus
               v-model="draft.createDate"
               type="daterange"
-              :value-format="dateValueFormat"
-              :default-time="defaultTime"
-              :shortcuts="shortcuts"
+              v-bind="tableDatePicker"
               range-separator="至"
               start-placeholder="开始时间"
               end-placeholder="结束时间"
@@ -250,7 +248,7 @@
 
         <ElTableColumnPlus label="创建时间" width="160">
           <template #default="{ row }">
-            <AdminTimeCell :value="row.createDate" />
+            <AdminTimeCell :value="serverTimeToLocal(row.createDate)" />
           </template>
         </ElTableColumnPlus>
 
@@ -303,17 +301,17 @@ import AdminTableFilterBar from '~/components/admin/shared/AdminTableFilterBar.v
 import AdminTablePageLayout from '~/components/admin/shared/AdminTablePageLayout.vue'
 import ListLoadError from '~/components/common/ListLoadError.vue'
 import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue'
+import { serverTimeToLocal } from '~/utils/server-time'
 import AdminTimeCell from '~/components/admin/shared/AdminTimeCell.vue'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import ZPinyinSelect from '~/components/ZPinyinSelect.vue'
 import ShareEntriesPopover from '~/components/share/ShareEntriesPopover.vue'
 import ShareQrCodeDialog from '~/components/share/ShareQrCodeDialog.vue'
 
-import { countActiveFilters } from '~/composables/admin/useAdminTableFilter'
+import { countActiveFilters, tableDatePicker } from '~/composables/admin/useAdminTableFilter'
 import { LINK_STATUS_OPTIONS, useLinkListFilterFields } from '~/composables/link/useLinkListTable'
 import { useShareDisplay } from '~/composables/share/useShareDisplay'
 import { useShareListTable } from '~/composables/share/useShareListTable'
-import { dateValueFormat, defaultTime, shortcuts } from '~/utils'
 import { formatSharePermission } from '~/utils/share-permission'
 import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
 import type { LinkListTableEmit, LinkListTableProps } from '~/types/link-list-table'

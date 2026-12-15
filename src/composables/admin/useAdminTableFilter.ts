@@ -1,4 +1,3 @@
-import { formatLocalDateTime } from '~/utils'
 import type {
   AdminTableDateRangeKey,
   AdminTableFilterField,
@@ -21,37 +20,45 @@ export const countActiveFilters = (
   fields: AdminTableFilterField[]
 ) => fields.filter((field) => !isFilterValueEmpty(values[field.prop], field.empty)).length
 
-const startOfDay = (offsetDays: number) => {
-  const date = new Date()
-  date.setHours(0, 0, 0, 0)
-  date.setDate(date.getDate() - offsetDays)
-  return date
+// 与列表接口的 GMT+8 日历日一致。选择器接收本地 Date，传输时只取年月日。
+const businessDates = (days: number, now: Date): [string, string] => {
+  const end = new Date(now.getTime() + 8 * 60 * 60 * 1000)
+  const start = new Date(end)
+  start.setUTCDate(end.getUTCDate() - days + 1)
+  return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)]
 }
 
-const endOfToday = () => {
-  const date = new Date()
-  date.setHours(23, 59, 59, 0)
-  return date
+const shortcut = (text: string, days: number) => ({
+  text,
+  value: () => businessDates(days, new Date()).map((date) => new Date(date + 'T00:00:00')),
+})
+
+export const tableDatePicker = {
+  valueFormat: 'YYYY-MM-DD',
+  shortcuts: [
+    shortcut('最近一周', 7),
+    shortcut('最近一个月', 30),
+    shortcut('最近三个月', 90),
+    shortcut('最近半年', 180),
+    shortcut('最近一年', 365),
+  ],
 }
 
-const PRESET_OFFSETS: Record<Exclude<AdminTableDateRangeKey, 'all' | 'custom'>, number> = {
-  today: 0,
-  '7d': 6,
-  '30d': 29,
+const PRESET_DAYS: Record<Exclude<AdminTableDateRangeKey, 'all' | 'custom'>, number> = {
+  today: 1,
+  '7d': 7,
+  '30d': 30,
 }
 
-export const buildDateRange = (key: AdminTableDateRangeKey): string[] => {
+export const buildDateRange = (key: AdminTableDateRangeKey, now = new Date()): string[] => {
   if (key === 'all' || key === 'custom') return []
-  return [
-    formatLocalDateTime(startOfDay(PRESET_OFFSETS[key])) ?? '',
-    formatLocalDateTime(endOfToday()) ?? '',
-  ]
+  return businessDates(PRESET_DAYS[key], now)
 }
 
 export const detectDateRangeKey = (range: unknown): AdminTableDateRangeKey => {
   if (isFilterValueEmpty(range)) return 'all'
   const value = JSON.stringify(range)
-  const preset = (Object.keys(PRESET_OFFSETS) as (keyof typeof PRESET_OFFSETS)[]).find(
+  const preset = (Object.keys(PRESET_DAYS) as (keyof typeof PRESET_DAYS)[]).find(
     (key) => JSON.stringify(buildDateRange(key)) === value
   )
   return preset ?? 'custom'

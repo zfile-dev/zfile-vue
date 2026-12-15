@@ -1,4 +1,5 @@
 import type { StorageTypeInfo } from '~/types/admin/storage'
+import type { PageParams } from '~/types/pagination'
 import type { ShareEntry, ShareLinkInfo } from '~/types/share'
 
 export interface StorageOption {
@@ -37,9 +38,7 @@ export type LinkListFilters = {
   createDate: string[]
 }
 
-export interface LinkListQueryParams {
-  page: number
-  limit: number
+export interface LinkListQueryParams extends PageParams {
   status: string
   keyword?: string
   storageKey?: string

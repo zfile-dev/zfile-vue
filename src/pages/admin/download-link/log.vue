@@ -39,9 +39,6 @@
               </div>
             </div>
           </el-popover>
-          <el-button :icon="TrashIcon" @click="batchDeleteLinkLogByQuery">
-            {{ hasFilters ? '删除筛选结果' : '删除全部结果' }}
-          </el-button>
         </template>
       </AdminPageHeader>
 
@@ -54,8 +51,10 @@
             keyword-placeholder="搜索文件路径"
             date-prop="searchDate"
             date-segment
+            inline-reset
             :selected-count="selectedRows.length"
             :loading="loading"
+            @keyword-pending="keywordPending = $event"
             @apply="applyFilters"
             @clear-selection="tableRef?.clearSelection()"
           >
@@ -131,10 +130,8 @@
               <el-form-item label="下载时间" class="zf-admin-filter-bar__span">
                 <ElDatePickerPlus
                   v-model="draft.searchDate"
-                  :shortcuts="shortcuts"
                   type="daterange"
-                  :value-format="dateValueFormat"
-                  :default-time="defaultTime"
+                  v-bind="tableDatePicker"
                   range-separator="至"
                   start-placeholder="开始时间"
                   end-placeholder="结束时间"
@@ -142,9 +139,16 @@
               </el-form-item>
             </template>
             <template #selection>
-              <el-button type="danger" plain :icon="TrashIcon" @click="batchDeleteLink">
-                删除
-              </el-button>
+              <AdminLogActions
+                allow-unfiltered
+                entity-name="下载日志"
+                :page-rows="pageData"
+                :selected-rows="selectedRows"
+                :target="deleteTarget"
+                :delete-rows="batchDeleteDownloadLogReq"
+                :delete-query="batchDeleteDownloadLogReqByQueryReq"
+                :reload="loadData"
+              />
             </template>
           </AdminTableFilterBar>
         </template>
@@ -219,6 +223,12 @@
             </el-popconfirm>
           </div>
         </DefineLogActions>
+        <ListLoadError
+          v-if="loadError"
+          :message="loadError"
+          :has-data="showList"
+          @retry="loadData"
+        />
         <AdminTableSkeleton
           v-if="initialLoading"
           :columns="tableSkeletonColumns"
@@ -228,9 +238,10 @@
         />
 
         <ElTablePlus
-          v-else
+          v-if="showList"
           ref="tableRef"
           v-loading="loading"
+          selection-key="id"
           :card-below="cardBelow"
           :data="pageData"
           :size="globalConfigStore.adminTable.size"
@@ -310,7 +321,7 @@
           </template>
         </ElTablePlus>
 
-        <template #pagination>
+        <template v-if="showList" #pagination>
           <AdminPagination
             v-model:page="searchParam.page"
             v-model:limit="searchParam.limit"
@@ -324,6 +335,7 @@
 </template>
 
 <script setup lang="ts">
+import ListLoadError from '~/components/common/ListLoadError.vue'
 import { useElementSize, createReusableTemplate } from '@vueuse/core'
 import AdminLogRecord from '~/components/admin/shared/AdminLogRecord.vue'
 import { ElTableColumn as TableColumn } from 'element-plus'
@@ -331,18 +343,17 @@ import AdminStorageLabel from '~/components/admin/shared/AdminStorageLabel.vue'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
 import useStorageList from '~/composables/admin/useStorageList'
 import type { LocationQueryValue } from 'vue-router'
-import { dateValueFormat, defaultTime, shortcuts } from '~/utils'
 import ZPinyinSelect from '~/components/ZPinyinSelect.vue'
 import ZEmptyState from '~/components/ZEmptyState.vue'
+import AdminLogActions from '~/components/admin/shared/AdminLogActions.vue'
 import AdminTableFilterBar from '~/components/admin/shared/AdminTableFilterBar.vue'
 import AdminFileCell from '~/components/admin/shared/AdminFileCell.vue'
 import AdminTimeCell from '~/components/admin/shared/AdminTimeCell.vue'
 import AdminUserAgentCell from '~/components/admin/shared/AdminUserAgentCell.vue'
 import AdminRefererCell from '~/components/admin/shared/AdminRefererCell.vue'
-import { countActiveFilters } from '~/composables/admin/useAdminTableFilter'
+import { countActiveFilters, tableDatePicker } from '~/composables/admin/useAdminTableFilter'
 import type { AdminTableFilterField } from '~/types/admin/table-filter'
-import { useAdminBatchDeleteFlow } from '~/composables/admin/useAdminBatchDelete'
-import { useAdminPagedList } from '~/composables/admin/useAdminPagedList'
+import { useAdminLogList } from '~/composables/admin/useAdminLogList'
 import type { DownloadLogItem } from '~/types/admin/download-log'
 import { useTemplateRef } from 'vue'
 
@@ -515,8 +526,21 @@ const filterFields: AdminTableFilterField[] = [
 
 const route = useRoute()
 
-const { loading, initialLoading, pageData, total, loadData } = useAdminPagedList(() =>
-  getDownloadLogListReq(searchParam.value)
+const {
+  loading,
+  initialLoading,
+  pageData,
+  total,
+  showList,
+  loadError,
+  reload: loadData,
+  keywordPending,
+  deleteTarget,
+} = useAdminLogList(
+  getDownloadLogListReq,
+  searchParam.value,
+  () => searchParam.value,
+  () => hasFilters.value
 )
 
 const applyQueryFilters = () => {
@@ -563,14 +587,6 @@ const [DefineLogResult, LogResult] = createReusableTemplate<{ row: DownloadLogIt
 const [DefineLogActions, LogActions] = createReusableTemplate<{ row: DownloadLogItem }>()
 const tableRef = useTemplateRef('tableRef')
 const selectedRows = ref<DownloadLogItem[]>([])
-const { batchDelete: batchDeleteLink, batchDeleteByQuery: batchDeleteLinkLogByQuery } =
-  useAdminBatchDeleteFlow<DownloadLogItem>({
-    entityName: '下载日志',
-    getSelectionRows: (): DownloadLogItem[] => selectedRows.value,
-    deleteRows: (rows) => batchDeleteDownloadLogReq({ ids: rows.map((item) => item.id) }),
-    byQuery: { total, request: () => batchDeleteDownloadLogReqByQueryReq(searchParam.value) },
-    reload: loadData,
-  })
 
 let openLink = (url: string) => {
   window.open(url)

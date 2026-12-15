@@ -26,7 +26,7 @@
         v-if="modified"
         :id="revertId"
         type="button"
-        class="zf-admin-setting-field__revert"
+        class="zf-btn-action zf-admin-setting-field__revert"
         :aria-labelledby="`${revertId} ${titleId}`"
         @click="emit('revert')"
       >

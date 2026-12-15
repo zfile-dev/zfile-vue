@@ -3,17 +3,18 @@
     v-model="visible"
     :form-data="showCreateForm ? newBatchForm : undefined"
     :title="dialogTitle"
-    size="xl"
+    size="xxl"
     append-to-body
     dialog-class="zf-dialog-max-w-95"
     :show-footer="false"
   >
-    <div v-if="currentView === 'batches'" class="space-y-4">
+    <div v-if="!activeBatch" class="space-y-4">
       <ZSettingItem compact class="flex-wrap">
         <template #description>
-          当前共 <strong class="font-mono text-primary">{{ batches.length }}</strong> 个批次，
-          可用邀请码余量
-          <strong class="font-mono text-warning">{{ availableCodesCount }}</strong> 个
+          当前共
+          <strong class="font-mono text-primary">{{ batchesReady ? batches.length : '—' }}</strong>
+          个批次， 剩余可注册次数
+          <strong class="font-mono text-warning">{{ availableUses ?? '—' }}</strong> 次
         </template>
         <el-button
           type="primary"
@@ -71,7 +72,6 @@
                 <el-date-picker
                   v-model="newBatchForm.expiresAt"
                   type="datetime"
-                  value-format="YYYY-MM-DD HH:mm:ss"
                   :disabled-date="disablePastDate"
                   placeholder="留空表示永不过期"
                   class="[--el-date-editor-width:100%]"
@@ -93,7 +93,57 @@
         </div>
       </transition>
 
-      <el-table v-loading="loadingBatches" :data="batches" border size="small" max-height="450">
+      <DefineBatchStatus v-slot="{ row }">
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <ZStatusBadge v-if="row.exhausted" size="sm">已耗尽</ZStatusBadge>
+          <el-switch
+            v-else
+            v-model="row.enabled"
+            :disabled="!!batchError"
+            size="small"
+            :aria-label="`启用批次 ${row.name}`"
+            @change="changeBatchEnabled(row)"
+          />
+          <ZStatusBadge v-if="isInviteBatchExpired(row, now.getTime())" size="sm" type="danger"
+            >已过期</ZStatusBadge
+          >
+        </div>
+      </DefineBatchStatus>
+      <DefineBatchActions v-slot="{ row }">
+        <el-button link type="primary" size="small" :icon="EyeIcon" @click="activeBatch = row">
+          查看码
+        </el-button>
+        <el-popconfirm
+          :title="`确定删除批次「${row.name}」（#${row.id}）？其中邀请码与使用记录将一并删除。`"
+          confirm-button-text="删除"
+          confirm-button-type="danger"
+          cancel-button-text="取消"
+          width="240"
+          @confirm="deleteBatch(row)"
+        >
+          <template #reference>
+            <el-button :disabled="!!batchError" link type="danger" size="small" :icon="TrashIcon"
+              >删除</el-button
+            >
+          </template>
+        </el-popconfirm>
+      </DefineBatchActions>
+      <ListLoadError
+        v-if="batchError"
+        :message="batchError"
+        :has-data="batches.length > 0"
+        :retrying="loadingBatches"
+        @retry="loadBatches"
+      />
+      <ElTablePlus
+        v-if="!batchError || batches.length"
+        v-loading="loadingBatches"
+        :card-below="1030"
+        :data="batches"
+        border
+        size="small"
+        max-height="450"
+      >
         <InviteBatchColumn prop="name" label="批次名称" min-width="170" />
         <InviteBatchColumn prop="remark" label="备注" min-width="130" show-overflow-tooltip />
         <InviteBatchColumn label="消耗进度" width="150">
@@ -118,71 +168,76 @@
         <InviteBatchColumn label="单码使用次数" prop="maxUsesPerCode" width="110" align="center" />
         <InviteBatchColumn label="到期时间" width="160">
           <template #default="{ row }">
-            <span v-if="row.expiresAt" class="font-mono text-xs">{{ row.expiresAt }}</span>
+            <span v-if="row.expiresAt" class="font-mono text-xs">{{
+              serverTimeToLocal(row.expiresAt)
+            }}</span>
             <ZStatusBadge v-else size="sm">永不过期</ZStatusBadge>
           </template>
         </InviteBatchColumn>
         <InviteBatchColumn label="状态" width="160" align="center">
-          <template #default="{ row }">
-            <div class="flex flex-wrap items-center justify-center gap-2">
-              <ZStatusBadge v-if="row.exhausted" size="sm">已耗尽</ZStatusBadge>
-              <el-switch
-                v-else
-                v-model="row.enabled"
-                size="small"
-                :aria-label="`启用批次 ${row.name}`"
-                @change="changeBatchEnabled(row)"
-              />
-              <ZStatusBadge v-if="isInviteBatchExpired(row, now.getTime())" size="sm" type="danger"
-                >已过期</ZStatusBadge
-              >
-            </div>
-          </template>
+          <template #default="{ row }"><BatchStatus :row="row" /> </template>
         </InviteBatchColumn>
         <InviteBatchColumn label="操作" width="150" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              size="small"
-              :icon="EyeIcon"
-              @click="drillDownToCodes(row)"
-            >
-              查看码
-            </el-button>
-            <el-popconfirm
-              title="确定删除该批次？其中邀请码与使用记录将一并删除。"
-              confirm-button-text="删除"
-              confirm-button-type="danger"
-              cancel-button-text="取消"
-              width="240"
-              @confirm="deleteBatch(row)"
-            >
-              <template #reference>
-                <el-button link type="danger" size="small" :icon="TrashIcon">删除</el-button>
-              </template>
-            </el-popconfirm>
-          </template>
+          <template #default="{ row }"><BatchActions :row="row" /> </template>
         </InviteBatchColumn>
-      </el-table>
+
+        <template #record="{ index }">
+          <div class="space-y-2 text-sm">
+            <div class="flex items-start justify-between gap-3">
+              <span class="min-w-0 break-all font-medium text-primary">{{
+                batches[index].name
+              }}</span>
+              <BatchStatus :row="batches[index]" />
+            </div>
+            <p v-if="batches[index].remark" class="break-all text-xs text-secondary">
+              {{ batches[index].remark }}
+            </p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-regular">
+              <span>已用 {{ batches[index].usedCount }} / {{ batches[index].maxUseCount }} 次</span>
+              <span>单码 {{ batches[index].maxUsesPerCode }} 次</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-secondary">{{
+                batches[index].expiresAt
+                  ? serverTimeToLocal(batches[index].expiresAt) + ' 到期'
+                  : '永不过期'
+              }}</span>
+              <div class="flex gap-3"><BatchActions :row="batches[index]" /></div>
+            </div>
+          </div>
+        </template>
+        <template #empty>{{ loadingBatches ? '正在加载邀请码批次…' : '暂无邀请码批次' }}</template>
+      </ElTablePlus>
     </div>
 
-    <div v-else-if="currentView === 'codes'" class="space-y-4">
+    <div v-else class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div class="flex items-center gap-2">
-          <el-button :icon="ArrowLeftIcon" @click="currentView = 'batches'">
-            返回批次列表
-          </el-button>
+          <el-button :icon="ArrowLeftIcon" @click="activeBatch = null"> 返回批次列表 </el-button>
           <span class="text-secondary">/</span>
-          <span class="text-sm font-bold text-primary"> {{ activeBatch?.name }} · 邀请码明细 </span>
+          <span class="text-sm font-bold text-primary"> {{ activeBatch.name }} · 邀请码明细 </span>
         </div>
         <div class="flex items-center gap-2">
-          <el-button @click="copyAllCodes">复制全部</el-button>
-          <el-button @click="downloadCsv">导出 CSV</el-button>
+          <el-button :disabled="!codes.length" @click="copyAllCodes">复制全部</el-button>
+          <el-button :disabled="!codes.length" @click="downloadCsv">导出 CSV</el-button>
         </div>
       </div>
 
-      <el-table v-loading="loadingCodes" :data="codes" border size="small" max-height="450">
+      <ListLoadError
+        v-if="codesError"
+        :message="codesError"
+        :has-data="false"
+        @retry="retryCodes"
+      />
+      <el-table
+        v-else
+        v-loading="loadingCodes"
+        :data="codes"
+        :empty-text="loadingCodes ? '正在加载邀请码…' : '暂无邀请码'"
+        border
+        size="small"
+        max-height="450"
+      >
         <InviteCodeColumn label="邀请码" min-width="220">
           <template #default="{ row }">
             <div class="flex items-center justify-between gap-2">
@@ -281,7 +336,19 @@
       size="md"
       append-to-body
     >
-      <el-table v-loading="loadingUsages" :data="usages" border empty-text="暂无使用记录">
+      <ListLoadError
+        v-if="usagesError"
+        :message="usagesError"
+        :has-data="false"
+        @retry="retryUsages"
+      />
+      <el-table
+        v-else
+        v-loading="loadingUsages"
+        :data="usages"
+        border
+        :empty-text="loadingUsages ? '正在加载使用记录…' : '暂无使用记录'"
+      >
         <InviteUsageColumn label="用户" min-width="160">
           <template #default="{ row }">
             <router-link
@@ -298,7 +365,7 @@
           <template #default="{ row }">{{ row.email || '-' }}</template>
         </InviteUsageColumn>
         <InviteUsageColumn label="使用时间" width="160">
-          <template #default="{ row }">{{ formatInviteUsedAt(row.usedAt) }}</template>
+          <template #default="{ row }">{{ serverTimeToLocal(row.usedAt) || '-' }}</template>
         </InviteUsageColumn>
       </el-table>
     </ZDrawer>
@@ -306,6 +373,8 @@
 </template>
 
 <script setup lang="ts">
+import ListLoadError from '~/components/common/ListLoadError.vue'
+import { getErrorMessage } from '~/utils/http-error'
 import { ElTableColumn as TableColumn } from 'element-plus'
 import type { InputInstance } from 'element-plus'
 import { useInputAutofocus } from '~/composables/useInputAutofocus'
@@ -324,8 +393,10 @@ import {
   type InviteCodeVO,
   type InviteUsageVO,
 } from '~/api/admin/admin-registration'
-import { copyToClipboard, formatLocalDateTime } from '~/utils'
-import { useNow } from '@vueuse/core'
+import { copyToClipboard } from '~/utils'
+import { formatServerTime, serverTimeToLocal } from '~/utils/server-time'
+import { useInviteRows } from './useInviteRows'
+import { createReusableTemplate, useNow } from '@vueuse/core'
 import {
   countAvailableInviteUses,
   isInviteBatchExpired,
@@ -343,42 +414,67 @@ import ArrowLeftIcon from '~icons/heroicons/arrow-left'
 
 const visible = defineModel<boolean>('modelValue', { default: false })
 const emit = defineEmits<{
-  (e: 'batchesUpdated', count: number): void
+  (e: 'batchesUpdated', count: number | null): void
 }>()
 
 const toast = useToast()
 const now = useNow({ interval: 1000 })
 
-const currentView = ref<'batches' | 'codes'>('batches')
+const activeBatch = ref<InviteBatchVO | null>(null)
 const showCreateForm = ref(false)
 const nameInputRef = ref<InputInstance>()
 const focusFirstInput = useInputAutofocus(
   () => nameInputRef.value,
-  () => visible.value && showCreateForm.value && currentView.value === 'batches'
+  () => visible.value && showCreateForm.value && !activeBatch.value
 )
 
 const batches = ref<InviteBatchVO[]>([])
 const loadingBatches = ref(false)
+const batchesReady = ref(false)
+const batchError = ref('')
+let batchRequest = 0
+onScopeDispose(() => {
+  batchRequest++
+})
 const generating = ref(false)
 const createFormRef = ref()
 
-const activeBatch = ref<InviteBatchVO | null>(null)
-const codes = ref<InviteCodeVO[]>([])
-const loadingCodes = ref(false)
+const {
+  rows: codes,
+  loading: loadingCodes,
+  loadError: codesError,
+  retry: retryCodes,
+} = useInviteRows(() => activeBatch.value?.id, loadInviteCodesReq)
 
 const plainCodesVisible = ref(false)
 const plainCodes = ref<string[]>([])
 
 const usagesVisible = ref(false)
-const loadingUsages = ref(false)
-const usages = ref<InviteUsageVO[]>([])
-const currentInviteCode = ref('')
+const selectedCode = ref<InviteCodeVO | null>(null)
+const currentInviteCode = computed(() => selectedCode.value?.code || selectedCode.value?.maskedCode)
+const {
+  rows: usages,
+  loading: loadingUsages,
+  loadError: usagesError,
+  retry: retryUsages,
+} = useInviteRows(
+  () => (usagesVisible.value ? selectedCode.value?.id : undefined),
+  loadInviteUsagesReq
+)
+watch(
+  activeBatch,
+  () => {
+    usagesVisible.value = false
+    selectedCode.value = null
+  },
+  { flush: 'sync' }
+)
 
 const newBatchForm = reactive({
   name: '',
   count: 10,
   maxUsesPerCode: 1,
-  expiresAt: null as string | null,
+  expiresAt: null as Date | null,
   remark: '',
 })
 
@@ -390,8 +486,8 @@ const createRules = {
   maxUsesPerCode: [{ required: true, message: '请输入单码使用次数', trigger: 'blur' }],
   expiresAt: [
     {
-      validator: (_rule: unknown, value: string | null, callback: (error?: Error) => void) => {
-        if (!value || new Date(value.replace(' ', 'T')).getTime() > Date.now()) {
+      validator: (_rule: unknown, value: Date | null, callback: (error?: Error) => void) => {
+        if (!value || value.getTime() > Date.now()) {
           callback()
           return
         }
@@ -402,28 +498,33 @@ const createRules = {
   ],
 }
 
-const availableCodesCount = computed(() =>
-  countAvailableInviteUses(batches.value, now.value.getTime())
+const availableUses = computed(() =>
+  batchesReady.value ? countAvailableInviteUses(batches.value, now.value.getTime()) : null
 )
-watch(availableCodesCount, (count) => emit('batchesUpdated', count))
+watch(availableUses, (count) => emit('batchesUpdated', count))
 
 const dialogTitle = computed(() => {
-  if (currentView.value === 'codes') {
+  if (activeBatch.value) {
     return `${activeBatch.value?.name || '邀请码'} · 明细列表`
   }
   return '邀请码管理'
 })
 
 const loadBatches = async () => {
+  const request = ++batchRequest
   loadingBatches.value = true
   try {
     const res = await loadInviteBatchesReq()
-    batches.value = res.data || []
-    emit('batchesUpdated', availableCodesCount.value)
+    if (request !== batchRequest) return
+    batches.value = res.data
+    batchesReady.value = true
+    batchError.value = ''
   } catch (err) {
-    console.error('[InviteAssetDialog] 加载邀请码批次失败:', err)
+    if (request !== batchRequest) return
+    batchesReady.value = false
+    batchError.value = getErrorMessage(err, '邀请码批次读取失败')
   } finally {
-    loadingBatches.value = false
+    if (request === batchRequest) loadingBatches.value = false
   }
 }
 
@@ -431,24 +532,8 @@ const changeBatchEnabled = async (batch: InviteBatchVO) => {
   try {
     await updateInviteBatchEnabledReq(batch.id, batch.enabled)
     toast.success(batch.enabled ? '批次已启用' : '批次已停用')
-    emit('batchesUpdated', availableCodesCount.value)
   } catch {
     batch.enabled = !batch.enabled
-  }
-}
-
-const drillDownToCodes = async (batch: InviteBatchVO) => {
-  activeBatch.value = batch
-  currentView.value = 'codes'
-  loadingCodes.value = true
-  codes.value = []
-  try {
-    const res = await loadInviteCodesReq(batch.id)
-    codes.value = res.data || []
-  } catch (err) {
-    console.error('[InviteAssetDialog] 加载批次邀请码明细失败:', err)
-  } finally {
-    loadingCodes.value = false
   }
 }
 
@@ -456,7 +541,10 @@ const confirmCreateBatch = async () => {
   if (!(await createFormRef.value?.validate().catch(() => false))) return
   generating.value = true
   try {
-    const res = await generateInviteBatchReq({ ...newBatchForm })
+    const res = await generateInviteBatchReq({
+      ...newBatchForm,
+      expiresAt: newBatchForm.expiresAt ? formatServerTime(newBatchForm.expiresAt) : null,
+    })
     plainCodes.value = res.data?.codes || []
     showCreateForm.value = false
     plainCodesVisible.value = true
@@ -484,6 +572,7 @@ const changeCodeRevoked = async (code: InviteCodeVO, revoked: boolean) => {
     await updateInviteCodeRevokedReq(code.id, revoked)
     code.revoked = revoked
     toast.success(revoked ? '邀请码已撤销' : '邀请码已恢复')
+    await loadBatches()
   } catch (err) {
     console.error('[InviteAssetDialog] 更改邀请码撤销状态失败:', err)
   }
@@ -500,19 +589,9 @@ const deleteCode = async (code: InviteCodeVO) => {
   }
 }
 
-const viewUsages = async (code: InviteCodeVO) => {
-  currentInviteCode.value = code.code || code.maskedCode
+const viewUsages = (code: InviteCodeVO) => {
+  selectedCode.value = code
   usagesVisible.value = true
-  loadingUsages.value = true
-  usages.value = []
-  try {
-    const res = await loadInviteUsagesReq(code.id)
-    usages.value = res.data || []
-  } catch (err) {
-    console.error('[InviteAssetDialog] 获取邀请码使用记录失败:', err)
-  } finally {
-    loadingUsages.value = false
-  }
 }
 
 const formatInviteUser = (usage: InviteUsageVO) => {
@@ -520,8 +599,6 @@ const formatInviteUser = (usage: InviteUsageVO) => {
   if (!usage.username) return usage.nickname
   return `${usage.nickname}（${usage.username}）`
 }
-
-const formatInviteUsedAt = (usedAt: string) => formatLocalDateTime(new Date(usedAt)) || '-'
 
 const copyAllCodes = async () => {
   const text = codes.value.map((c) => c.code || c.maskedCode).join('\n')
@@ -549,7 +626,7 @@ const downloadCsv = () => {
   const rows = codes.value.map((c) => {
     const codeVal = c.code || c.maskedCode
     const statusText = inviteCodeStatus(c, batch, now.value.getTime())
-    const lastUsed = c.lastUsedAt || '未使用'
+    const lastUsed = serverTimeToLocal(c.lastUsedAt) || '未使用'
     return [codeVal, c.usedCount, c.maxUses, statusText, lastUsed]
   })
   downloadBlob(
@@ -559,8 +636,8 @@ const downloadCsv = () => {
 }
 
 watch(visible, (val) => {
+  activeBatch.value = null
   if (val) {
-    currentView.value = 'batches'
     showCreateForm.value = false
     newBatchForm.name = `邀请码批次 ${new Date().toLocaleDateString()}`
     newBatchForm.count = 10
@@ -575,6 +652,8 @@ onMounted(() => {
   loadBatches()
 })
 
+const [DefineBatchStatus, BatchStatus] = createReusableTemplate<{ row: InviteBatchVO }>()
+const [DefineBatchActions, BatchActions] = createReusableTemplate<{ row: InviteBatchVO }>()
 const InviteBatchColumn = TableColumn<InviteBatchVO>
 const InviteCodeColumn = TableColumn<InviteCodeVO>
 const InviteUsageColumn = TableColumn<InviteUsageVO>

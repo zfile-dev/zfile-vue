@@ -1,12 +1,12 @@
-import axios from '~/http/request'
+import axios, { requestPage } from '~/http/request'
 import type { LoginLogItem } from '~/types/admin/login-log'
 
 type LogId = string | number
 
 export type LoginLogMode = 'off' | 'all' | 'ignoreSuccessPwd' | 'ignoreAllPwd'
 
-export const getLoginLogListReq = (data?: RequestData): Promise<ApiResponse<LoginLogItem[]>> => {
-  return axios({
+export const getLoginLogListReq = (data?: RequestData): Promise<PageResponse<LoginLogItem>> => {
+  return requestPage({
     url: '/api/admin/login/log/list',
     method: 'get',
     data,
@@ -43,10 +43,14 @@ export const batchDeleteLoginLogReq = (data?: RequestData): Promise<ApiResponse<
   })
 }
 
-export const batchDeleteLoginLogByQueryReq = (data?: RequestData): Promise<ApiResponse<void>> => {
+export const batchDeleteLoginLogByQueryReq = (
+  data: object,
+  confirmAll: boolean
+): Promise<ApiResponse<void>> => {
   return axios({
     url: '/api/admin/login/log/delete/batch/query',
     method: 'post',
+    params: { confirmAll },
     data,
   })
 }

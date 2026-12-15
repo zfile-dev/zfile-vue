@@ -1,59 +1,28 @@
 <template>
   <div class="zf-file-index__body h-full" data-file-surface>
-    <ShareHeroShell>
-      <ShareInvalidPanel
-        v-if="state.error && !state.error.editCode"
-        :error="state.error"
-        :share-key="normalizedShareKey"
-        @action="resetToIdle"
-      />
-
-      <ShareAccessPanel
-        v-else
-        :title="state.viewState === 'needPassword' ? '访问受限' : '输入分享码'"
-        :description="state.viewState === 'needPassword' ? '此分享受密码保护，请输入访问密码' : ''"
-        :submit-text="submitLabel"
-        :loading="state.pendingKind !== 'none'"
-        @submit="handleSubmit"
-      >
-        <div>
-          <label for="share-key-input" class="zf-field-label">分享码</label>
-          <el-input
-            id="share-key-input"
-            ref="shareKeyInputRef"
-            v-model="state.shareKeyInput"
-            placeholder="请输入分享码，例如 ebcdaeee"
-            size="large"
-            :disabled="state.pendingKind !== 'none'"
-            :aria-invalid="!!state.error"
-            :aria-describedby="state.error ? 'share-code-error' : undefined"
-            @keyup.enter="handleSubmit"
-          />
-          <p v-if="state.error" id="share-code-error" role="alert" class="mt-2 text-sm text-danger">
-            {{ state.error.title }}。{{ state.error.description }}
-          </p>
-        </div>
-
-        <transition name="el-zoom-in-top">
-          <SharePasswordField
-            v-if="state.viewState === 'needPassword'"
-            ref="passwordInputRef"
-            v-model="state.passwordInput"
-            :disabled="state.pendingKind !== 'none'"
-            @submit="handleSubmit"
-          />
-        </transition>
-      </ShareAccessPanel>
-    </ShareHeroShell>
+    <ShareInvalidPanel
+      v-if="state.error && !state.error.editCode"
+      :error="state.error"
+      :share-key="normalizedShareKey"
+      @action="resetToIdle"
+    />
+    <ShareAccessPanel
+      v-else
+      v-model:code="state.shareKeyInput"
+      v-model:password-input="state.passwordInput"
+      :needs-password="needsPassword"
+      :busy="busy"
+      :submit-label="submitLabel"
+      :error="state.error"
+      @submit="handleSubmit"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import type { InputInstance } from 'element-plus'
-import ShareHeroShell from '~/components/share/ShareHeroShell.vue'
-import ShareInvalidPanel from '~/components/share/ShareInvalidPanel.vue'
 import ShareAccessPanel from '~/components/auth/ShareAccessPanel.vue'
-import SharePasswordField from '~/components/auth/SharePasswordField.vue'
+import ShareInvalidPanel from '~/components/share/ShareInvalidPanel.vue'
+import { normalizeShareKey } from '~/utils/share-key'
 import { getShareInfoReq, verifySharePasswordReq } from '~/api/home/share'
 import {
   describeShareAccessError,
@@ -85,9 +54,6 @@ interface VerifyResponse {
 const router = useRouter()
 const route = useRoute()
 
-const shareKeyInputRef = ref<InputInstance>()
-const passwordInputRef = ref<InstanceType<typeof SharePasswordField>>()
-
 const state = reactive({
   shareKeyInput: normalizeRouteValue(route.query.code, ''),
   passwordInput: '',
@@ -99,22 +65,13 @@ const state = reactive({
 
 const probeCache = ref<ProbeCache | null>(null)
 
-const normalizedShareKey = computed(() => {
-  const raw = state.shareKeyInput.trim()
-  const match = raw.match(/\/share\/([^/?#]+)/)
-  if (match) {
-    try {
-      return decodeURIComponent(match[1])
-    } catch {
-      return match[1]
-    }
-  }
-  return raw
-})
+const normalizedShareKey = computed(() => normalizeShareKey(state.shareKeyInput))
+const needsPassword = computed(() => state.viewState === 'needPassword')
+const busy = computed(() => state.pendingKind !== 'none')
 
 const submitLabel = computed(() => {
-  if (state.pendingKind !== 'none') return '验证中…'
-  if (state.viewState === 'needPassword') return '查看文件'
+  if (busy.value) return state.pendingKind === 'probing' ? '查找中…' : '验证中…'
+  if (needsPassword.value) return '查看文件'
   return '查找分享'
 })
 
@@ -131,10 +88,6 @@ watch(
     }
   }
 )
-
-onMounted(() => {
-  nextTick(() => shareKeyInputRef.value?.focus())
-})
 
 const navigateToShare = async (shareKey: string, pwd?: string) => {
   await router.push({
@@ -164,8 +117,6 @@ const handleProbe = async (shareKey: string) => {
     }
 
     state.viewState = 'needPassword'
-    await nextTick()
-    passwordInputRef.value?.focus()
   } catch (error) {
     if (version !== state.inputVersion) return
     probeCache.value = null
@@ -222,12 +173,7 @@ const handleVerify = async (shareKey: string) => {
 
 const handleSubmit = async () => {
   const shareKey = normalizedShareKey.value
-  if (!shareKey) {
-    toast.warning('请输入分享码')
-    return
-  }
-
-  if (state.pendingKind !== 'none') return
+  if (busy.value) return
 
   const cache = probeCache.value
   if (cache?.shareKey === shareKey) {
@@ -248,7 +194,6 @@ const resetToIdle = () => {
   state.error = null
   probeCache.value = null
   state.passwordInput = ''
-  nextTick(() => shareKeyInputRef.value?.focus())
 }
 </script>
 

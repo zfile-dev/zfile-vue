@@ -33,7 +33,7 @@ const props = withDefaults(
   }>(),
   {
     limit: undefined,
-    pageSizes: () => [10, 50, 100, 200, 1000, 99999999],
+    pageSizes: () => [10, 50, 100, 200, 1000],
   }
 )
 

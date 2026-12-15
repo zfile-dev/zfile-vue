@@ -1,67 +1,46 @@
 <template>
   <div ref="logPage" class="zf-admin-login-log flex h-full flex-col">
     <AdminSettingLayout>
-      <DefineModeDropdown v-slot="{ inHeader }">
-        <el-dropdown
-          trigger="click"
-          :disabled="!loginLogMode || savingMode"
-          @command="onLoginLogModeChange"
-        >
-          <button
-            v-if="inHeader"
-            type="button"
-            class="inline-flex min-h-7 items-center gap-1 rounded-zf-sm text-xs font-medium text-secondary hover:text-zp focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp disabled:cursor-wait"
-            :disabled="!loginLogMode || savingMode"
-            :title="'切换登录日志记录模式，当前为' + loginLogModeLabel"
-            :aria-label="'切换登录日志记录模式，当前为' + loginLogModeLabel"
-          >
-            密码
-            <span v-if="!compact" class="ml-1 border-l border-border pl-2 font-normal">{{
-              loginLogModeLabel
-            }}</span>
-            <ChevronDownIcon class="size-3.5" aria-hidden="true" />
-          </button>
-          <el-button
-            v-else
-            :disabled="!loginLogMode || savingMode"
-            :icon="CogIcon"
-            data-admin-search-field="登录日志模式"
-          >
-            记录模式：
-            <span v-if="loginLogMode">{{ loginLogModeLabel }}</span>
-            <span
-              v-else
-              class="inline-block h-3 w-14 animate-pulse rounded-zf-sm bg-border"
-              aria-label="加载中"
-            ></span>
-            <ChevronDownIcon class="ml-1 h-4 w-4" aria-hidden="true" />
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item
-                v-for="option in LOGIN_LOG_MODE_OPTIONS"
-                :key="option.value"
-                :command="option.value"
-              >
-                <span class="flex min-w-[148px] items-center justify-between gap-3">
-                  {{ option.label }}
-                  <CheckIcon
-                    v-if="option.value === loginLogMode"
-                    class="h-4 w-4 text-zp"
-                    aria-hidden="true"
-                  />
-                </span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </DefineModeDropdown>
       <AdminPageHeader title="登录日志">
         <template #action>
-          <ModeDropdown :in-header="false" />
-          <el-button :icon="TrashIcon" @click="batchDeleteLoginLogByQuery">
-            {{ hasFilters ? '删除筛选结果' : '删除全部结果' }}
-          </el-button>
+          <el-dropdown
+            trigger="click"
+            :disabled="!loginLogMode || savingMode"
+            @command="onLoginLogModeChange"
+          >
+            <el-button
+              :disabled="!loginLogMode || savingMode"
+              :icon="CogIcon"
+              data-admin-search-field="登录日志模式"
+            >
+              记录模式：
+              <span v-if="loginLogMode">{{ loginLogModeLabel }}</span>
+              <span
+                v-else
+                class="inline-block h-3 w-14 animate-pulse rounded-zf-sm bg-border"
+                aria-label="加载中"
+              ></span>
+              <ChevronDownIcon class="ml-1 h-4 w-4" aria-hidden="true" />
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  v-for="option in LOGIN_LOG_MODE_OPTIONS"
+                  :key="option.value"
+                  :command="option.value"
+                >
+                  <span class="flex min-w-[148px] items-center justify-between gap-3">
+                    {{ option.label }}
+                    <CheckIcon
+                      v-if="option.value === loginLogMode"
+                      class="h-4 w-4 text-zp"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </template>
       </AdminPageHeader>
 
@@ -74,8 +53,10 @@
             keyword-placeholder="搜索用户名"
             date-prop="searchDate"
             date-segment
+            inline-reset
             :selected-count="selectedRows.length"
             :loading="loading"
+            @keyword-pending="keywordPending = $event"
             @apply="applyFilters"
             @clear-selection="tableRef?.clearSelection()"
           >
@@ -84,7 +65,11 @@
                 <el-input v-model="draft.password" clearable />
               </el-form-item>
               <el-form-item label="登录结果">
-                <el-input v-model="draft.result" clearable />
+                <el-input
+                  v-model="draft.result"
+                  placeholder="输入登录结果或失败原因关键词"
+                  clearable
+                />
               </el-form-item>
               <el-form-item label="请求 IP">
                 <el-input v-model="draft.ip" clearable />
@@ -98,10 +83,8 @@
               <el-form-item label="登录时间" class="zf-admin-filter-bar__span">
                 <ElDatePickerPlus
                   v-model="draft.searchDate"
-                  :shortcuts="shortcuts"
                   type="daterange"
-                  :value-format="dateValueFormat"
-                  :default-time="defaultTime"
+                  v-bind="tableDatePicker"
                   range-separator="至"
                   start-placeholder="开始时间"
                   end-placeholder="结束时间"
@@ -109,9 +92,16 @@
               </el-form-item>
             </template>
             <template #selection>
-              <el-button type="danger" plain :icon="TrashIcon" @click="batchDeleteLoginLog">
-                删除
-              </el-button>
+              <AdminLogActions
+                allow-unfiltered
+                entity-name="登录日志"
+                :page-rows="pageData"
+                :selected-rows="selectedRows"
+                :target="deleteTarget"
+                :delete-rows="batchDeleteLoginLogReq"
+                :delete-query="batchDeleteLoginLogByQueryReq"
+                :reload="loadData"
+              />
             </template>
           </AdminTableFilterBar>
         </template>
@@ -151,6 +141,12 @@
             </el-popconfirm>
           </div>
         </DefineLogActions>
+        <ListLoadError
+          v-if="loadError"
+          :message="loadError"
+          :has-data="showList"
+          @retry="loadData"
+        />
         <AdminTableSkeleton
           v-if="initialLoading"
           :columns="tableSkeletonColumns"
@@ -161,9 +157,10 @@
         />
 
         <ElTablePlus
-          v-else
+          v-if="showList"
           ref="tableRef"
           v-loading="loading"
+          selection-key="id"
           :card-below="cardBelow"
           :data="pageData"
           :size="globalConfigStore.adminTable.size"
@@ -196,7 +193,6 @@
             >
           </el-table-column>
           <el-table-column label="密码" :width="modeColumnWidth" show-overflow-tooltip>
-            <template #header><ModeDropdown :in-header="true" /></template>
             <template #default="{ row }">
               <span v-if="row.password" class="font-mono text-xs text-secondary">
                 {{ row.password }}
@@ -238,7 +234,7 @@
           </template>
         </ElTablePlus>
 
-        <template #pagination>
+        <template v-if="showList" #pagination>
           <AdminPagination
             v-model:page="searchParam.page"
             v-model:limit="searchParam.limit"
@@ -252,13 +248,12 @@
 </template>
 
 <script setup lang="ts">
+import ListLoadError from '~/components/common/ListLoadError.vue'
 import { ElTableColumn as TableColumn } from 'element-plus'
 import { useElementSize, createReusableTemplate } from '@vueuse/core'
 import AdminLogRecord from '~/components/admin/shared/AdminLogRecord.vue'
-import { dateValueFormat, defaultTime, shortcuts } from '~/utils'
-import { useAdminBatchDeleteFlow } from '~/composables/admin/useAdminBatchDelete'
-import { useAdminPagedList } from '~/composables/admin/useAdminPagedList'
-import { countActiveFilters } from '~/composables/admin/useAdminTableFilter'
+import { useAdminLogList } from '~/composables/admin/useAdminLogList'
+import { countActiveFilters, tableDatePicker } from '~/composables/admin/useAdminTableFilter'
 
 import {
   batchDeleteLoginLogByQueryReq,
@@ -273,6 +268,7 @@ import type { LoginLogItem } from '~/types/admin/login-log'
 import type { AdminTableFilterField } from '~/types/admin/table-filter'
 import { useTemplateRef } from 'vue'
 
+import AdminLogActions from '~/components/admin/shared/AdminLogActions.vue'
 import AdminTableFilterBar from '~/components/admin/shared/AdminTableFilterBar.vue'
 import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue'
 import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
@@ -329,13 +325,24 @@ const searchParam = reactive({
   ip: '',
   userAgent: '',
   referer: '',
-  dateFrom: '',
-  dateTo: '',
   searchDate: [] as string[],
 })
 
-const { loading, initialLoading, pageData, total, loadData } = useAdminPagedList(() =>
-  getLoginLogListReq(searchParam)
+const {
+  loading,
+  initialLoading,
+  pageData,
+  total,
+  showList,
+  loadError,
+  reload: loadData,
+  keywordPending,
+  deleteTarget,
+} = useAdminLogList(
+  getLoginLogListReq,
+  searchParam,
+  () => searchParam,
+  () => hasFilters.value
 )
 
 const hasFilters = computed(
@@ -389,21 +396,11 @@ const modeColumnWidth = computed(() => {
   if (compact.value) return logWidth.value < 766 ? 90 : 136
   return Math.min(208, Math.floor(logWidth.value * 0.16))
 })
-const [DefineModeDropdown, ModeDropdown] = createReusableTemplate<{ inHeader: boolean }>()
 const [DefineLogIdentity, LogIdentity] = createReusableTemplate<{ row: LoginLogItem }>()
 const [DefineLogResult, LogResult] = createReusableTemplate<{ row: LoginLogItem }>()
 const [DefineLogActions, LogActions] = createReusableTemplate<{ row: LoginLogItem }>()
 const tableRef = useTemplateRef('tableRef')
 const selectedRows = ref<LoginLogItem[]>([])
-
-const { batchDelete: batchDeleteLoginLog, batchDeleteByQuery: batchDeleteLoginLogByQuery } =
-  useAdminBatchDeleteFlow<LoginLogItem>({
-    entityName: '登录日志',
-    getSelectionRows: (): LoginLogItem[] => selectedRows.value,
-    deleteRows: (rows) => batchDeleteLoginLogReq({ ids: rows.map((item) => item.id) }),
-    byQuery: { total, request: () => batchDeleteLoginLogByQueryReq(searchParam) },
-    reload: loadData,
-  })
 
 onMounted(() => {
   loadData()

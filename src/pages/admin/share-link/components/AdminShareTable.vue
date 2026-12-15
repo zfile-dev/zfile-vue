@@ -13,6 +13,7 @@
         keyword-placeholder="搜索分享码或名称"
         :selected-count="selectedRows.length"
         :loading="loading"
+        @keyword-pending="keywordPending = $event"
         @apply="applyFilters"
         @clear-selection="tableRef?.clearSelection()"
       >
@@ -65,9 +66,7 @@
             <ElDatePickerPlus
               v-model="draft.createDate"
               type="daterange"
-              :value-format="dateValueFormat"
-              :default-time="defaultTime"
-              :shortcuts="shortcuts"
+              v-bind="tableDatePicker"
               range-separator="至"
               start-placeholder="开始时间"
               end-placeholder="结束时间"
@@ -76,7 +75,12 @@
           </el-form-item>
         </template>
         <template #tools>
-          <el-button :icon="DocumentArrowDownIcon" @click="exportShares">导出分享</el-button>
+          <AdminListExportButton
+            :keyword-pending="keywordPending"
+            :disabled="loading || !!loadError"
+            @export="exportShares"
+            >导出分享</AdminListExportButton
+          >
           <el-button :icon="CogIcon" @click="openShareExpireConfig">分享设置</el-button>
           <el-dropdown trigger="click" @command="handleCleanCommand">
             <el-button :loading="cleanExpiredLoading || cleanAllLoading">
@@ -242,6 +246,7 @@
       v-if="firstLoadCompleted"
       ref="tableRef"
       v-loading="loading"
+      selection-key="shareKey"
       :card-below="cardBelow"
       :data="list"
       :size="tableSize"
@@ -290,7 +295,9 @@
         </template>
       </ElTableColumnPlus>
       <ElTableColumnPlus label="创建时间" :width="createdWidth">
-        <template #default="{ row }"><AdminTimeCell :value="row.createDate" /></template>
+        <template #default="{ row }"
+          ><AdminTimeCell :value="serverTimeToLocal(row.createDate)"
+        /></template>
       </ElTableColumnPlus>
       <ElTableColumnPlus label="有效期至" width="160">
         <template #default="{ row }"
@@ -319,7 +326,9 @@
               <dt>访问 / 下载</dt>
               <dd><RecordStats :row="list[index]" /></dd>
               <dt>创建时间</dt>
-              <dd class="tabular-nums text-regular">{{ list[index].createDate || '—' }}</dd>
+              <dd class="tabular-nums text-regular">
+                {{ serverTimeToLocal(list[index].createDate) || '—' }}
+              </dd>
               <dt>有效期至</dt>
               <dd>
                 <AdminExpiryCell
@@ -377,6 +386,7 @@ import AdminTableFilterBar from '~/components/admin/shared/AdminTableFilterBar.v
 import ListLoadError from '~/components/common/ListLoadError.vue'
 import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue'
 import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
+import { serverTimeToLocal } from '~/utils/server-time'
 import AdminTimeCell from '~/components/admin/shared/AdminTimeCell.vue'
 import AdminUserCell from '~/components/admin/shared/AdminUserCell.vue'
 import ZEmptyState from '~/components/ZEmptyState.vue'
@@ -387,16 +397,15 @@ import SharePermissionEditDialog from '~/components/share/SharePermissionEditDia
 import AdminSharePermissionCell from './AdminSharePermissionCell.vue'
 import ShareEntriesPopover from '~/components/share/ShareEntriesPopover.vue'
 
-import { countActiveFilters } from '~/composables/admin/useAdminTableFilter'
+import { countActiveFilters, tableDatePicker } from '~/composables/admin/useAdminTableFilter'
 import { useShareDisplay } from '~/composables/share/useShareDisplay'
 import { useShareListTable } from '~/composables/share/useShareListTable'
 import { LINK_STATUS_OPTIONS, optionLabel } from '~/composables/link/useLinkListTable'
-import { dateValueFormat, defaultTime, shortcuts } from '~/utils'
 import type { AdminTableFilterField } from '~/types/admin/table-filter'
 import type { LinkListTableEmit, LinkListTableProps, ShareListRow } from '~/types/link-list-table'
 
 import TrashIcon from '~icons/heroicons/trash'
-import DocumentArrowDownIcon from '~icons/heroicons/document-arrow-down'
+import AdminListExportButton from '~/components/admin/shared/AdminListExportButton.vue'
 import CogIcon from '~icons/heroicons/cog-6-tooth'
 import ShieldCheckIcon from '~icons/heroicons/shield-check'
 import ChevronDownIcon from '~icons/heroicons/chevron-down'
@@ -452,6 +461,7 @@ const {
   copyLink,
 } = useShareListTable(props, emit)
 
+const keywordPending = ref(false)
 const selectedRows = ref<ShareListRow[]>([])
 
 const findStorage = (value: unknown) => storageOptions.value.find((item) => item.key === value)

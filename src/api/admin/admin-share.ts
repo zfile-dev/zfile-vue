@@ -1,11 +1,11 @@
-import axios from '~/http/request'
+import axios, { requestPage } from '~/http/request'
 import type { AxiosResponse } from 'axios'
 import type { ShareLinkInfo, SharePermission } from '~/types/share'
 
 export const getAdminShareListReq = (
   params: RequestData = {}
-): Promise<ApiResponse<ShareLinkInfo[]>> => {
-  return axios({
+): Promise<PageResponse<ShareLinkInfo>> => {
+  return requestPage({
     url: '/api/admin/share/list',
     method: 'get',
     data: params,

@@ -28,9 +28,14 @@
         <component :is="icon" class="h-5 w-5" aria-hidden="true" />
       </div>
       <div class="min-w-0 flex-1">
-        <h2 v-if="title" class="zf-admin-setting-group__title">
+        <h2
+          v-if="title"
+          class="zf-admin-setting-group__title"
+          :class="{ 'flex-wrap': $slots.badge }"
+        >
           {{ title }}
           <ProBadge v-if="pro" />
+          <slot name="badge" />
           <span v-if="changedCount" class="zf-admin-setting-group__changed">
             {{ changedCount }} 项已修改
           </span>

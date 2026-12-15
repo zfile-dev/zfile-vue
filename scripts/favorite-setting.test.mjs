@@ -1,23 +1,14 @@
+import { loadModule } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as vue from 'vue'
-import ts from 'typescript'
 
 class ConfigRefreshError extends Error {}
 
 const mountSetting = async ({ save = async () => true } = {}) => {
-  const source = await readFile(
-    new URL('../src/composables/admin/useFavoriteSetting.ts', import.meta.url),
-    'utf8'
-  )
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
   const configData = vue.ref({ favoriteEnabled: true, siteName: 'ZFile' })
   const requests = []
   const messages = []
-  const exports = {}
   const dependencies = {
     vue,
     '~/composables/admin/useAdminConfigPage': {
@@ -35,10 +26,7 @@ const mountSetting = async ({ save = async () => true } = {}) => {
       useToast: () => ({ success: (message) => messages.push(message) }),
     },
   }
-  new Function('require', 'exports', outputText)((name) => {
-    if (name in dependencies) return dependencies[name]
-    throw new Error(`未提供测试依赖：${name}`)
-  }, exports)
+  const exports = loadModule('composables/admin/useFavoriteSetting.ts', dependencies)
   return { state: exports.default(), requests, messages }
 }
 

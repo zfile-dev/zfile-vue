@@ -32,7 +32,7 @@
           <template v-if="keywordPending" #suffix>
             <button
               type="button"
-              class="zf-admin-filter-bar__submit"
+              class="zf-btn-action zf-admin-filter-bar__submit"
               title="按回车搜索"
               aria-label="搜索"
               @click="applyKeyword"
@@ -56,6 +56,14 @@
             activeFieldCount
           }}</span>
         </el-button>
+        <el-button
+          v-if="inlineReset && hasAnyFilter"
+          link
+          class="zf-admin-filter-bar__reset"
+          @click="resetAll"
+        >
+          重置
+        </el-button>
       </div>
 
       <span
@@ -72,7 +80,7 @@
         </button>
         <button
           type="button"
-          class="zf-admin-filter-bar__chip-remove"
+          class="zf-btn-action zf-admin-filter-bar__chip-remove"
           :aria-label="`移除条件 ${chip.label}`"
           @click="removeChip(chip.prop)"
         >
@@ -80,7 +88,12 @@
         </button>
       </span>
 
-      <el-button v-if="hasAnyFilter" link class="zf-admin-filter-bar__reset" @click="resetAll">
+      <el-button
+        v-if="hasAnyFilter && !inlineReset"
+        link
+        class="zf-admin-filter-bar__reset"
+        @click="resetAll"
+      >
         重置
       </el-button>
 
@@ -106,8 +119,7 @@
       v-if="dateProp && dateSegment && (preferPickerSheet || dateSheetVisible)"
       v-model="dateSheetVisible"
       :range="dateRange"
-      :shortcuts="shortcuts"
-      :value-format="dateValueFormat"
+      v-bind="tableDatePicker"
       :default-time="defaultTime"
       @confirm="applyDateRange"
     />
@@ -189,7 +201,7 @@
 
 <script setup lang="ts" generic="T extends AdminTableFilterValues">
 import DateRangeSheet from '~/components/date-picker/DateRangeSheet.vue'
-import { dateValueFormat, defaultTime, shortcuts } from '~/utils'
+import { defaultTime } from '~/utils'
 import ZFilterSegment from '~/components/ZFilterSegment.vue'
 import type { ButtonInstance } from 'element-plus'
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
@@ -202,6 +214,7 @@ import {
   emptyFilterValue,
   formatDateRangeFilter,
   isFilterValueEmpty,
+  tableDatePicker,
 } from '~/composables/admin/useAdminTableFilter'
 import type {
   AdminTableDateRangeKey,
@@ -221,6 +234,7 @@ const props = withDefaults(
     keywordPlaceholder?: string
     dateProp?: string
     dateSegment?: boolean
+    inlineReset?: boolean
     selectedCount?: number
     loading?: boolean
   }>(),
@@ -230,6 +244,7 @@ const props = withDefaults(
     keywordPlaceholder: '搜索',
     dateProp: '',
     dateSegment: false,
+    inlineReset: false,
     selectedCount: 0,
     loading: false,
   }
@@ -238,6 +253,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (_e: 'apply', _patch: Partial<T>): void
   (_e: 'clear-selection'): void
+  (_e: 'keyword-pending', _pending: boolean): void
 }>()
 
 defineSlots<{
@@ -281,6 +297,8 @@ watch(
 const keywordPending = computed(
   () => !!props.keywordProp && keyword.value.trim() !== String(valueOf(props.keywordProp) ?? '')
 )
+
+watch(keywordPending, (pending) => emit('keyword-pending', pending))
 
 const submitFilters = (patch: AdminTableFilterValues = {}) => {
   if (props.keywordProp) patch[props.keywordProp] = keyword.value.trim()

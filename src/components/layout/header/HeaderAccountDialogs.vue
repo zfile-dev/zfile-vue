@@ -9,21 +9,24 @@
   <SsoAccountManagementDialog v-if="mounted.sso" ref="ssoAccountManagementDialogRef" />
   <TwoFAManagementDialog v-if="mounted.twoFactor" ref="twoFactorManagementDialogRef" />
   <MyLinkDialog
+    v-if="shareMounted"
     v-model:visible="myShareDialogVisible"
     kind="share"
     :storage-list="storageList"
     :active-storage-key="activeStorageKey"
   />
   <MyLinkDialog
+    v-if="linkMounted"
     v-model:visible="myShortLinkDialogVisible"
     kind="shortLink"
     :storage-list="storageList"
     :active-storage-key="activeStorageKey"
   />
-  <MyLinkDialog v-model:visible="myFavoriteDialogVisible" kind="favorite" />
+  <MyLinkDialog v-if="favoriteMounted" v-model:visible="myFavoriteDialogVisible" kind="favorite" />
 </template>
 
 <script setup lang="ts">
+import useLazyMount from '~/composables/useLazyMount'
 import type { Ref } from 'vue'
 import { until } from '@vueuse/core'
 
@@ -63,6 +66,10 @@ const twoFactorManagementDialogRef = ref<OpenDialogExpose>()
 const myShareDialogVisible = ref(false)
 const myShortLinkDialogVisible = ref(false)
 const myFavoriteDialogVisible = ref(false)
+
+const shareMounted = useLazyMount(myShareDialogVisible)
+const linkMounted = useLazyMount(myShortLinkDialogVisible)
+const favoriteMounted = useLazyMount(myFavoriteDialogVisible)
 
 const mounted = reactive({
   updatePwd: false,

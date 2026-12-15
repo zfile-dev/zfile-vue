@@ -1,12 +1,12 @@
-import axios from '~/http/request'
+import axios, { requestPage } from '~/http/request'
 import type { DownloadLogItem, DownloadStorageOption } from '~/types/admin/download-log'
 
 type LogId = string | number
 
 export const getDownloadLogListReq = (
   data?: RequestData
-): Promise<ApiResponse<DownloadLogItem[]>> => {
-  return axios({
+): Promise<PageResponse<DownloadLogItem>> => {
+  return requestPage({
     url: '/api/admin/download/log/list',
     method: 'get',
     data,
@@ -38,11 +38,13 @@ export const batchDeleteDownloadLogReq = (data?: RequestData): Promise<ApiRespon
 }
 
 export const batchDeleteDownloadLogReqByQueryReq = (
-  data?: RequestData
+  data: object,
+  confirmAll: boolean
 ): Promise<ApiResponse<void>> => {
   return axios({
     url: '/api/admin/download/log/delete/batch/query',
     method: 'post',
+    params: { confirmAll },
     data,
   })
 }

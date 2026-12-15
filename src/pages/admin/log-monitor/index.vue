@@ -274,7 +274,7 @@
       <button
         v-if="!following && unseenCount > 0"
         type="button"
-        class="absolute bottom-4 right-5 z-10 flex h-8 items-center gap-1.5 rounded-full bg-zp-dark px-3.5 text-xs font-medium text-on-zp shadow-lg transition-colors hover:bg-zp"
+        class="zf-btn-action zf-btn-action--solid absolute bottom-4 right-5 z-10 flex h-8 items-center gap-1.5 rounded-full bg-zp-dark px-3.5 text-xs font-medium text-on-zp shadow-lg transition-colors hover:bg-zp"
         @click="setFollowing(true)"
       >
         <i-heroicons-arrow-down class="h-3.5 w-3.5" />
@@ -285,7 +285,7 @@
     <div class="zf-log-statusbar">
       <button
         type="button"
-        class="zf-log-statusbar__follow"
+        class="zf-btn-action zf-log-statusbar__follow"
         :class="{ 'zf-log-statusbar__follow--off': !following }"
         :aria-pressed="following"
         @click="setFollowing(!following)"
@@ -303,7 +303,7 @@
       <span class="flex-1"></span>
       <button
         type="button"
-        class="zf-log-statusbar__action"
+        class="zf-btn-action zf-log-statusbar__action"
         :disabled="errorEntryIds.length === 0"
         @click="jumpToNextError"
       >

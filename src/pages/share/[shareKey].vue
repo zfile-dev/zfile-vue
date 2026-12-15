@@ -1,78 +1,63 @@
 <template>
-  <div class="zf-file-index__body h-full" data-file-surface @contextmenu="showFileMenu">
-    <template v-if="heroVisible">
-      <ShareHeroShell>
-        <div
-          v-if="openingCardVisible"
-          class="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 text-center"
-          role="status"
-          aria-live="polite"
-        >
-          <el-icon class="is-loading text-zp" :size="32" aria-hidden="true">
-            <i-mdi-loading />
-          </el-icon>
-          <AuthHeading title="正在打开分享" />
-        </div>
+  <div
+    :class="showFiles ? pageBodyClass : 'zf-file-index__body h-full'"
+    data-file-surface
+    @contextmenu="showFileMenu"
+  >
+    <ShareHeroShell v-if="openingCardVisible" title="正在打开分享" role="status" aria-live="polite">
+      <div class="mt-4 flex justify-center">
+        <el-icon class="is-loading text-zp" :size="24" aria-hidden="true">
+          <i-mdi-loading />
+        </el-icon>
+      </div>
+    </ShareHeroShell>
+    <ShareAccessPanel
+      v-else-if="shareError?.editCode"
+      v-model:code="retryInput"
+      :error="retryInput === failedKey ? shareError : null"
+      :submit-label="retrying ? '查找中…' : '查找分享'"
+      :busy="retrying"
+      @submit="retryCode"
+    />
+    <ShareInvalidPanel
+      v-else-if="shareError"
+      :error="shareError"
+      :share-key="failedKey"
+      @action="editShareCode"
+    />
+    <ShareAccessPanel
+      v-else-if="!shareVerified && !shareInitializing"
+      v-model:password-input="passwordInput"
+      needs-password
+      :submit-label="verifying ? '验证中…' : '查看文件'"
+      :busy="verifying"
+      @submit="verifyPassword"
+    />
 
-        <ShareAccessPanel
-          v-else-if="shareError?.editCode"
-          title="输入分享码"
-          submit-text="查找分享"
-          :loading="retrying"
-          @submit="retryCode"
-        >
-          <div>
-            <label for="retry-share-code" class="zf-field-label">分享码</label>
-            <el-input
-              id="retry-share-code"
-              v-model="retryInput"
-              size="large"
-              :disabled="retrying"
-              :aria-invalid="retryInput === failedKey"
-              aria-describedby="retry-message"
-            />
-            <p id="retry-message" role="alert" class="mt-2 text-sm text-danger">
-              <template v-if="retryInput === failedKey"
-                >{{ shareError.title }}。{{ shareError.description }}</template
-              >
-            </p>
-          </div>
-        </ShareAccessPanel>
-        <ShareInvalidPanel
-          v-else-if="shareError"
-          :error="shareError"
-          :share-key="normalizeRouteValue(route.params.shareKey, '')"
-          @action="editShareCode"
-        />
-
-        <ShareAccessPanel
-          v-else
-          title="访问受限"
-          description="此分享受密码保护，请输入访问密码"
-          :submit-text="verifying ? '验证中…' : '查看文件'"
-          :loading="verifying"
-          @submit="verifyPassword"
-        >
-          <SharePasswordField ref="passwordInputRef" v-model="passwordInput" />
-        </ShareAccessPanel>
-      </ShareHeroShell>
-    </template>
-
+    <FileErrorState
+      v-else-if="showFiles && listFailure && !listFailure.keepList"
+      title="分享文件加载失败"
+      :detail="listFailure.message"
+      :actions="[{ label: '重试', variant: 'primary', handler: retryList }]"
+    />
     <div
-      v-else-if="shareVerified"
+      v-else-if="showFiles"
       ref="fileIndexBodyRef"
-      :class="
-        'zf-file-index__table--' +
-        (isMobile
-          ? storageConfigStore.globalConfig?.mobileLayout
-          : storageConfigStore.globalConfig?.layout)
-      "
+      :class="[workspaceClass, fileIndexBodyClass]"
+      :style="fileGutterStyle"
     >
+      <ListLoadError
+        v-if="listFailure"
+        :message="listFailure.message"
+        :has-data="true"
+        @retry="retryList"
+      />
       <FileListSummary />
 
       <TableFileView
         v-if="!galleryActive && zfileSettingCache.view.type === 'table'"
         :share-mode="true"
+        :gutter="fileGutterPx"
         class="zf-file-view"
         data-file-view
       />
@@ -86,19 +71,9 @@
 
       <BaseContextMenu mode="share" />
 
-      <TextViewerDialog />
-
-      <PdfViewerDialog />
-
       <VideoPlayerDialog />
 
-      <OfficeViewerDialog />
-
-      <KkFileViewerDialog />
-
-      <ThreeDPreviewDialog />
-
-      <ImagePreviewDialog />
+      <FilePreviewDialogs />
 
       <AudioPlayer />
 
@@ -111,7 +86,10 @@
 </template>
 
 <script setup lang="ts">
-import { isMobile } from '~/utils'
+import FileErrorState from '~/components/file/view/FileErrorState.vue'
+import ListLoadError from '~/components/common/ListLoadError.vue'
+import FilePreviewDialogs from '~/components/file/preview/FilePreviewDialogs.vue'
+import useFilePageLayout from '~/composables/file/useFilePageLayout'
 import { normalizeRouteValue } from '~/utils/route-value'
 import TableFileView from '~/components/file/view/TableFileView.vue'
 import CardFileView from '~/components/file/view/CardFileView.vue'
@@ -122,9 +100,8 @@ import MobileActionBar from '~/components/file/MobileActionBar.vue'
 import SelectionStatsChip from '~/components/file/SelectionStatsChip.vue'
 import ShareHeroShell from '~/components/share/ShareHeroShell.vue'
 import ShareInvalidPanel from '~/components/share/ShareInvalidPanel.vue'
-import AuthHeading from '~/components/auth/AuthHeading.vue'
+import { normalizeShareKey } from '~/utils/share-key'
 import ShareAccessPanel from '~/components/auth/ShareAccessPanel.vue'
-import SharePasswordField from '~/components/auth/SharePasswordField.vue'
 
 import useFileInteractionConfig from '~/composables/file/useFileInteractionConfig'
 
@@ -135,6 +112,8 @@ useFileViewHotkeys()
 
 import useShareData from '~/composables/share/useShareData'
 const {
+  listFailure,
+  retryList,
   shareInitializing,
   shareVerified,
   sharePassword,
@@ -171,6 +150,11 @@ const galleryActive = computed(
 const OPENING_CARD_DELAY_MS = 200
 const OPENING_CARD_MIN_VISIBLE_MS = 400
 const openingCardVisible = ref(false)
+const showFiles = computed(
+  () => shareVerified.value && !openingCardVisible.value && !shareError.value
+)
+const { pageBodyClass, workspaceClass, fileIndexBodyClass, fileGutterStyle, fileGutterPx } =
+  useFilePageLayout()
 let openingCardShownAt = 0
 let openingCardTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -207,27 +191,13 @@ watch(
   { immediate: true }
 )
 
-const heroVisible = computed(
-  () =>
-    openingCardVisible.value ||
-    shareError.value ||
-    (!shareVerified.value && !shareInitializing.value)
-)
-
 const passwordInput = ref('')
-const passwordInputRef = ref<InstanceType<typeof SharePasswordField>>()
 const verifying = ref(false)
 
 onBeforeMount(async () => {
   fileDataStore.imgMode = false
   if (route.query.pwd) passwordInput.value = String(route.query.pwd)
   await initShare()
-
-  nextTick(() => {
-    if (!shareVerified.value && !shareError.value) {
-      passwordInputRef.value?.focus()
-    }
-  })
 })
 
 const verifyPassword = async () => {
@@ -269,11 +239,7 @@ const failedKey = computed(() => normalizeRouteValue(route.params.shareKey, ''))
 const retryInput = ref(failedKey.value)
 const retrying = ref(false)
 const retryCode = async () => {
-  const value = retryInput.value.trim()
-  if (!value) {
-    toast.warning('请输入分享码')
-    return
-  }
+  const value = normalizeShareKey(retryInput.value)
   if (retrying.value) return
   retrying.value = true
   try {
@@ -295,44 +261,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-.zf-file-index__body > div:has(.zf-file-table--empty),
-.zf-file-index__body > div:has(.zf-file-table--only-back),
-.zf-file-index__body > div:has(.zf-gallery__body--empty),
-.zf-file-index__body > div:has(.zf-file-card) {
-  @apply flex h-full min-h-0 flex-col;
-}
-
-.zf-file-index__body > div:has(.zf-file-table--empty) > .zf-file-view,
-.zf-file-index__body > div:has(.zf-file-table--only-back) > .zf-file-view,
-.zf-file-index__body > div:has(.zf-gallery__body--empty) > .zf-file-view,
-.zf-file-index__body > div:has(.zf-file-card) > .zf-file-view {
-  @apply min-h-0 flex-1;
-}
+@use '../../components/file/file-page-layout.scss';
 
 .zf-file-index__body :deep(.zf-file-table--empty .el-scrollbar__view) {
   @apply h-full;
-}
-
-.zf-file-index__table--center {
-  @apply mx-auto w-4/5;
-
-  @media (width < 768px) {
-    width: 87.5%;
-    --zf-file-gutter: 0.5rem;
-  }
-}
-
-.zf-file-index__table--card {
-  @apply mx-auto w-11/12 max-w-7xl;
-
-  &::after {
-    content: '';
-    @apply relative top-2 block h-2.5;
-  }
-
-  .zf-file-view {
-    @apply my-5 rounded-zf-md bg-surface p-5 shadow-lg;
-  }
 }
 </style>
 

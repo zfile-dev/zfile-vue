@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { getErrorMessage } from '~/utils/http-error'
+import { loadPage } from '~/utils/pagination'
 import { useElementSize } from '@vueuse/core'
 import type ElTablePlus from '~/components/table/ElTablePlus.vue'
 import { resolveUserVisiblePaths } from '~/utils/user-visible-path'
@@ -43,7 +44,7 @@ export const useLinkListFilterFields = (storageOptions: Ref<StorageOption[]>) =>
   ])
 
 export interface LinkListTableOptions<Raw, Row extends LinkListRow, Extra extends object> {
-  fetcher: (_params: LinkListQueryParams) => Promise<ApiResponse<Raw[]>>
+  fetcher: (_params: LinkListQueryParams) => Promise<PageResponse<Raw>>
   normalize: (_item: Raw) => Row
   pathField: keyof Row & string
   extraFilters?: Extra
@@ -177,17 +178,13 @@ export const useLinkListTable = <
     loading.value = true
     emitStatus()
 
-    return options
-      .fetcher(buildQueryParams())
-      .then(async (res) => {
+    return loadPage(
+      () => options.fetcher(buildQueryParams()),
+      pagination,
+      () => currentRequest === requestId
+    )
+      .then(async ({ data: records, dataCount: total }) => {
         if (currentRequest !== requestId) return
-        const records = Array.isArray(res.data) ? res.data : []
-        const total = Number(res.dataCount ?? 0)
-
-        if (records.length === 0 && total > 0 && pagination.page > 1) {
-          pagination.page = Math.max(1, pagination.page - 1)
-          return fetchList()
-        }
 
         const rows = records.map(options.normalize)
         const visibleRows = isAdminMode.value

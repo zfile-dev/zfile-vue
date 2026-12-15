@@ -328,9 +328,10 @@ const guardEditingChanges = (action: () => void) => {
     return
   }
   confirmingDiscard = true
-  MessageBox.confirm('当前模板有未保存的修改，继续将丢失，确定继续？', '放弃未保存的修改', {
-    confirmButtonText: '继续',
-    cancelButtonText: '取消',
+  MessageBox.confirm('当前模板有未保存的修改，放弃后无法恢复。', '放弃未保存的修改？', {
+    danger: true,
+    confirmButtonText: '放弃修改',
+    cancelButtonText: '继续编辑',
     type: 'warning',
   })
     .then(action)

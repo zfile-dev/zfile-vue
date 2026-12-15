@@ -58,6 +58,7 @@ import type { LoginFormMethod } from '~/types/auth'
 
 const props = defineProps<{
   selected: LoginFormMethod | null
+  passwordEnabled: boolean
   emailEnabled: boolean
   externalLabel?: string | null
   passkeyEnabled: boolean
@@ -74,14 +75,14 @@ type Choice = {
   icon: Component
 }
 const methods = computed(() => {
-  const choices: Choice[] = [
-    {
+  const choices: Choice[] = []
+  if (props.passwordEnabled)
+    choices.push({
       name: 'password',
       title: '密码登录',
       description: '使用本地账号的用户名或邮箱和密码登录。',
       icon: KeyIcon,
-    },
-  ]
+    })
   if (props.emailEnabled)
     choices.push({
       name: 'email',
