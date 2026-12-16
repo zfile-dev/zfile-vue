@@ -4,8 +4,10 @@ import {
   storageSortReq,
   switchEnableReq,
 } from '~/api/admin/admin-storage'
+import { getErrorMessage } from '~/utils/http-error'
 import Sortable from 'sortablejs'
 import { isMobile } from '~/utils'
+import { confirmAdminDelete } from '~/composables/admin/useAdminBatchDelete'
 import useStorageCopy from '~/composables/admin/storage/storage-copy'
 import MessageBox from '~/components/messageBox/messageBox'
 import {
@@ -65,15 +67,11 @@ interface SortableInstance {
 const cacheManageVisible = ref(false)
 const currentCacheManageId = ref<string | number | undefined>(undefined)
 
-const loading = ref(false)
-const storageList = ref<StorageItem[]>([])
 const searchKey = ref('')
 
 const statusFilter = ref<'all' | 'enabled' | 'disabled'>('all')
 const healthFilter = ref<'all' | 'normal' | 'abnormal'>('all')
 const typeFilter = ref('all')
-
-const pinyinIndexMap = ref<Map<StorageItem['id'], PinyinSearchIndex[]>>(new Map())
 
 const { openDialog: openCopyStorageDialog } = useStorageCopy()
 
@@ -82,6 +80,12 @@ export default function useStorageList(
   storageGridRef: Ref<HTMLElement | null>
 ) {
   const toast = useToast()
+  const storageList = ref<StorageItem[]>([])
+  const pinyinIndexMap = ref<Map<StorageItem['id'], PinyinSearchIndex[]>>(new Map())
+  const loading = ref(false)
+  const loadError = ref('')
+  const loaded = ref(false)
+  let requestId = 0
   let sortableIns: SortableInstance | null = null
 
   const destroySortable = () => {
@@ -97,21 +101,15 @@ export default function useStorageList(
     router.push('/admin/storage-edit/' + row.id)
   }
 
-  const deleteStorage = (row: StorageItem) => {
-    MessageBox.confirm(`确定删除存储源「${row.name}」？`, '删除存储源', {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning',
-      danger: true,
-      callback: (action: string) => {
-        if (action === 'confirm') {
-          deleteStorageReq(row.id).then(() => {
-            toast.success('删除成功')
-            init()
-          })
-        }
-      },
+  const deleteStorage = async (row: StorageItem) => {
+    const confirmed = await confirmAdminDelete({
+      title: '删除存储源',
+      message: `确定删除存储源「${row.name}」？该存储源的短链和用户授权将一并删除。`,
     })
+    if (!confirmed) return
+    await deleteStorageReq(row.id)
+    toast.success('删除成功')
+    init()
   }
 
   const handleClose = (done: () => void) => {
@@ -246,18 +244,26 @@ export default function useStorageList(
         return [item.id, indexes] as const
       })
     )
-    pinyinIndexMap.value = new Map(entries)
+    if (storageList.value === list) pinyinIndexMap.value = new Map(entries)
   }
 
   const init = () => {
+    const current = ++requestId
     loading.value = true
     loadStorageListReq({} as Record<string, never>)
       .then((response: StorageListResponse) => {
-        storageList.value = response.data || []
+        if (current !== requestId) return
+        if (!Array.isArray(response.data)) throw new Error('存储源列表响应格式不正确')
+        storageList.value = response.data
+        loaded.value = true
+        loadError.value = ''
         buildPinyinIndexes(storageList.value)
       })
+      .catch((error) => {
+        if (current === requestId) loadError.value = getErrorMessage(error, '存储源列表请求失败')
+      })
       .finally(() => {
-        loading.value = false
+        if (current === requestId) loading.value = false
       })
   }
 
@@ -347,6 +353,8 @@ export default function useStorageList(
 
   return {
     init,
+    loaded,
+    loadError,
     loading,
     storageList,
     searchKey,

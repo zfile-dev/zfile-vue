@@ -11,7 +11,7 @@ export const useStorageEditRules = (
   const manualRules: FormRules = {
     name: [{ required: true, message: '请输入存储源名称', trigger: 'change' }],
     key: [createStorageKeyRule({ currentKey: currentEditStorageKey })],
-    type: [{ required: true, message: '存储策略不能为空' }],
+    type: [{ required: true, message: '请选择存储策略' }],
     'storageSourceAllParam.url': [
       {
         type: 'url',

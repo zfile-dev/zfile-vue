@@ -43,6 +43,7 @@ const CATEGORY_OF: Record<string, string> = {
   'google-drive': 'netdisk',
   'baidu-netdisk': 'netdisk',
   open115: 'netdisk',
+  clouddrive2: 'netdisk',
 }
 
 const KEYWORDS: Record<string, string> = {
@@ -67,6 +68,7 @@ const KEYWORDS: Record<string, string> = {
   'google-drive': 'gdrive google 谷歌',
   'baidu-netdisk': 'baidu 百度 bdpan 网盘',
   open115: '115 open115',
+  clouddrive2: 'cloud drive cd2 grpc 云盘 网盘',
 }
 
 const CATEGORIES: { id: string; name: string; icon: Component }[] = [
@@ -151,6 +153,7 @@ function pick(key: string) {
       class="zf-storage-type-picker__trigger"
       :class="{ 'zf-storage-type-picker__trigger--disabled': disabled }"
       :disabled="disabled"
+      :aria-invalid="formItem?.validateState === 'error'"
       @click="openPicker"
     >
       <template v-if="selected">
@@ -301,6 +304,15 @@ function pick(key: string) {
 }
 .zf-storage-type-picker__trigger:not(:disabled):hover {
   box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+.zf-storage-type-picker__trigger[aria-invalid='true']:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+
+  &:focus {
+    box-shadow:
+      0 0 0 1px var(--el-color-danger) inset,
+      0 0 0 3px var(--zf-input-focus-halo);
+  }
 }
 .zf-storage-type-picker__trigger--disabled {
   @apply cursor-not-allowed;

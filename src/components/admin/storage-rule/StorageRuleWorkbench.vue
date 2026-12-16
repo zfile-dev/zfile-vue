@@ -155,33 +155,22 @@ defineEmits<{
   font-weight: 500;
   letter-spacing: 0.02em;
   @apply text-zp;
-  transition:
-    background-color 0.25s ease,
-    border-color 0.25s ease,
-    color 0.25s ease,
-    box-shadow 0.25s ease,
-    transform 0.25s ease;
-
-  :deep(.el-icon) {
-    transition: transform 0.25s ease;
-  }
 
   &:hover,
   &:focus {
     border-style: solid;
     background: var(--el-color-primary-light-8);
     @apply border-zp text-zp;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px -8px rgb(var(--zfile-primary-rgb) / 0.45);
-
-    :deep(.el-icon) {
-      transform: rotate(90deg) scale(1.1);
-    }
   }
 
-  &:active {
-    transform: translateY(0);
-    box-shadow: 0 2px 6px -4px rgb(var(--zfile-primary-rgb) / 0.35);
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    :deep(.el-icon) {
+      transition: transform 0.25s ease;
+    }
+
+    &:enabled:hover :deep(.el-icon) {
+      transform: rotate(90deg) scale(1.1);
+    }
   }
 }
 </style>

@@ -11,6 +11,7 @@
     :required="field.required"
     :prop="'storageSourceAllParam.' + field.key"
   >
+    <template #error="{ error }"><StorageFieldError :message="error" /></template>
     <template v-if="isOAuthCredentialField" #label>
       <span class="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span>
@@ -191,6 +192,7 @@
         v-model="storageItem.storageSourceAllParam[field.key]"
         class="w-full"
         clearable
+        data-storage-field-control="proxyId"
         placeholder="不使用代理"
         :loading="proxyLoading"
         @visible-change="onProxySelectVisibleChange"
@@ -241,6 +243,7 @@
       <el-switch
         v-model="storageItem.storageSourceAllParam[field.key]"
         :disabled="proFieldDisabled"
+        :before-change="isCloudDriveDirectDownload ? confirmDirectDownload : undefined"
       />
     </template>
 
@@ -318,7 +321,7 @@
 
     <div v-else>字段 {{ field.key }} 的类型 {{ field.type }} 暂不支持。</div>
 
-    <div class="el-form-item-tips">
+    <div class="el-form-item-tips order-last">
       <div v-if="isOAuthTokenField && storageItem.reauthorized" class="mb-1 text-xs text-secondary">
         保存存储源后生效
       </div>
@@ -381,7 +384,14 @@
         </template>
       </div>
 
-      <div v-if="field.description" v-html="field.description"></div>
+      <ZInfoCard
+        v-if="isCloudDriveDirectDownload && storageItem.storageSourceAllParam.redirectMode"
+        type="danger"
+        size="sm"
+      >
+        {{ field.description }}
+      </ZInfoCard>
+      <div v-else-if="field.description" v-html="field.description"></div>
 
       <div
         v-if="field.key === 'domain' && storageItem.storageSourceAllParam['domain']"
@@ -436,8 +446,11 @@ import type { PropType } from 'vue'
 import type { FormItemInstance } from 'element-plus'
 import type { OAuthCredentialResult } from '~/types/admin/storage-oauth'
 import { oauthProviders } from './oauth-authorization'
+import StorageFieldError from './StorageFieldError.vue'
 import CheckCircleIcon from '~icons/heroicons/check-circle'
 import ZPinyinSelect from '~/components/ZPinyinSelect.vue'
+import ZInfoCard from '~/components/ZInfoCard.vue'
+import MessageBox from '~/components/messageBox/messageBox'
 import ZFilterSegment, { type ZFilterSegmentOption } from '~/components/ZFilterSegment.vue'
 import ProBadge from '~/components/admin/shared/ProBadge.vue'
 import ContainerPathHint from '~/components/admin/storage/ContainerPathHint.vue'
@@ -520,6 +533,27 @@ onMounted(() => {
     loadProxyOptions()
   }
 })
+
+const isCloudDriveDirectDownload = computed(
+  () => storageItem.value.type === 'clouddrive2' && props.field.key === 'redirectMode'
+)
+
+async function confirmDirectDownload() {
+  const item = storageItem.value
+  if (item.storageSourceAllParam.redirectMode) return true
+  try {
+    await MessageBox.confirm(props.field.description, '非中转下载会暴露 API 令牌', {
+      type: 'warning',
+      danger: true,
+      confirmButtonText: '我已了解风险，开启非中转',
+      cancelButtonText: '保持中转',
+    })
+    return storageItem.value === item && isCloudDriveDirectDownload.value
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return false
+    throw error
+  }
+}
 
 const isBaiduNetdisk = computed(() => storageItem.value.type === 'baidu-netdisk')
 

@@ -11,7 +11,7 @@ interface UseStorageEditSubmitOptions {
   loading: Ref<boolean>
   isEditMode: Ref<boolean>
   router: Router
-  handleValidationFailure: (invalidFields: Record<string, any>) => void
+  handleValidationFailure: () => void
   onSaved: () => void
 }
 
@@ -26,7 +26,7 @@ export const useStorageEditSubmit = ({
 }: UseStorageEditSubmitOptions) => {
   const toast = useToast()
   const submitForm = () => {
-    storageEditForm.value?.validate((valid, invalidFields) => {
+    storageEditForm.value?.validate((valid) => {
       if (valid) {
         loading.value = true
         saveStorageSettingReq(storageItem.value)
@@ -57,7 +57,7 @@ export const useStorageEditSubmit = ({
                   closeOnPressEscape: true,
                   distinguishCancelAndClose: true,
                   showClose: false,
-                  type: 'warning',
+                  type: 'error',
                   callback: (action: string) => {
                     if (action === 'cancel') {
                       router.push('/admin/storage-list')
@@ -101,7 +101,7 @@ export const useStorageEditSubmit = ({
             loading.value = false
           })
       } else {
-        handleValidationFailure(invalidFields || {})
+        handleValidationFailure()
       }
     })
   }

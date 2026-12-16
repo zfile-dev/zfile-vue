@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { loadModule } from './test-module.mjs'
 
-const source = await readFile(
-  new URL('../src/pages/admin/storage-edit/components/oauth-authorization.ts', import.meta.url),
-  'utf8'
-)
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-})
-const { checkOAuthResult, parseOAuthTokens, validateOAuthTokens } = await import(
-  `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
+const { checkOAuthResult, parseOAuthTokens, validateOAuthTokens } = loadModule(
+  '../src/pages/admin/storage-edit/components/oauth-authorization.ts'
 )
 const session = {
   state: 'zfile-paste.current-session',

@@ -9,12 +9,14 @@
           </legend>
           <div class="storage-edit-subgroup__body">
             <el-form-item label="存储源名称" prop="name">
+              <template #error="{ error }"><StorageFieldError :message="error" /></template>
               <el-input ref="nameInputRef" v-model="storageItem.name" />
             </el-form-item>
 
             <el-form-item label="存储源别名" prop="key">
+              <template #error="{ error }"><StorageFieldError :message="error" /></template>
               <el-input v-model="storageItem.key" placeholder="留空则自动使用存储源 ID" />
-              <div class="el-form-item-tips">
+              <div class="el-form-item-tips order-last">
                 用于 URL，如
                 {{ concatPath(serverAddress, storageItem.key || '{存储源 ID}') }}；留空则使用存储源
                 ID
@@ -32,6 +34,7 @@
             </el-form-item>
 
             <el-form-item label="存储策略" prop="type">
+              <template #error="{ error }"><StorageFieldError :message="error" /></template>
               <StorageTypePicker
                 v-model="storageItem.type"
                 :options="supportStorageType"
@@ -171,6 +174,7 @@
 import type { InputInstance } from 'element-plus'
 import { useInputAutofocus } from '~/composables/useInputAutofocus'
 import { computed } from 'vue'
+import StorageFieldError from './StorageFieldError.vue'
 import StorageTypePicker from './StorageTypePicker.vue'
 import { concatPath } from '~/utils'
 import GlobeAltIcon from '~icons/heroicons/globe-alt'

@@ -6,7 +6,7 @@ import { constant } from '~/constant'
 export const STORAGE_KEY_MAX_LENGTH = 64
 
 export interface StorageKeyFormatOptions {
-  maxLength?: number
+  label?: string
   allowedSystemNames?: string[]
 }
 
@@ -16,14 +16,14 @@ export interface StorageKeyRuleOptions extends StorageKeyFormatOptions {
 
 export const getStorageKeyFormatError = (
   value: string,
-  { maxLength, allowedSystemNames = [] }: StorageKeyFormatOptions = {}
+  { label = '存储源别名', allowedSystemNames = [] }: StorageKeyFormatOptions = {}
 ): string | undefined => {
   const normalized = value.trim().toLowerCase()
   if (!allowedSystemNames.includes(normalized) && constant.systemNames.includes(normalized)) {
     return '不可占用系统级名称，请修改。'
   }
-  if (maxLength !== undefined && value.length > maxLength) {
-    return `存储源别名长度不能超过 ${maxLength} 个字符。`
+  if (value.length > STORAGE_KEY_MAX_LENGTH) {
+    return `${label}长度不能超过 ${STORAGE_KEY_MAX_LENGTH} 个字符。`
   }
   if (!/^[\w-]+$/.test(value)) {
     return '只允许使用字母、数字、下划线、横杠。'
@@ -33,7 +33,7 @@ export const getStorageKeyFormatError = (
 
 export const createStorageKeyRule = ({
   currentKey,
-  maxLength = STORAGE_KEY_MAX_LENGTH,
+  label,
   allowedSystemNames,
 }: StorageKeyRuleOptions = {}): FormItemRule => ({
   validator: (_rule, value: string | null | undefined, callback) => {
@@ -41,7 +41,7 @@ export const createStorageKeyRule = ({
       callback()
       return
     }
-    const formatError = getStorageKeyFormatError(value, { maxLength, allowedSystemNames })
+    const formatError = getStorageKeyFormatError(value, { label, allowedSystemNames })
     if (formatError) {
       callback(new Error(formatError))
       return
@@ -50,8 +50,9 @@ export const createStorageKeyRule = ({
       callback()
       return
     }
-    existStorageKeyReq({ storageKey: value }).then((res) => {
-      callback(res.data ? new Error('该存储源别名已存在，请修改。') : undefined)
-    })
+    existStorageKeyReq({ storageKey: value }).then(
+      (res) => callback(res.data ? new Error('该存储源别名已存在，请修改。') : undefined),
+      () => callback(new Error('暂时无法校验存储源别名，请稍后重试。'))
+    )
   },
 })

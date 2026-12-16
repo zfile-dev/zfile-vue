@@ -20,6 +20,25 @@
     </div>
 
     <div class="storage-edit-footer__actions zf-btn-row">
+      <div
+        v-if="errorCount"
+        class="mr-auto flex items-center gap-3 text-sm max-sm:basis-full"
+        data-testid="storage-edit-errors"
+      >
+        <span class="inline-flex items-center gap-1.5 text-danger" role="status">
+          <ExclamationCircleIcon class="h-4 w-4" aria-hidden="true" />
+          有 {{ errorCount }} 项需要修改
+        </span>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 border-l border-border pl-3 text-zp hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
+          @click="emit('locateError')"
+        >
+          {{ errorCount > 1 ? '下一处错误' : '定位错误' }}
+          <ArrowDownIcon class="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
       <div v-if="showConnectionTest" class="storage-edit-footer__test">
         <el-button
           class="text-regular"
@@ -82,6 +101,8 @@
 </template>
 
 <script setup lang="ts">
+import ArrowDownIcon from '~icons/heroicons/arrow-down'
+import ExclamationCircleIcon from '~icons/heroicons/exclamation-circle'
 import BeakerIcon from '~icons/heroicons/beaker'
 import CheckBadgeIcon from '~icons/heroicons/check-badge-solid'
 import CheckCircleIcon from '~icons/heroicons/check-circle'
@@ -96,6 +117,7 @@ import type {
 } from '../composables/useStorageTestConnection'
 
 defineProps<{
+  errorCount: number
   loading: boolean
   isFirstStep: boolean
   isLastStep: boolean
@@ -108,7 +130,14 @@ defineProps<{
   saveDisabled?: boolean
 }>()
 
-const emit = defineEmits(['prev', 'next', 'submit', 'testConnection', 'clearConnectionTest'])
+const emit = defineEmits([
+  'locateError',
+  'prev',
+  'next',
+  'submit',
+  'testConnection',
+  'clearConnectionTest',
+])
 </script>
 
 <style scoped>

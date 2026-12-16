@@ -7,8 +7,6 @@
       :label-width="globalConfigStore.adminForm.labelWidth"
       :label-position="globalConfigStore.adminForm.labelPosition"
       :size="globalConfigStore.adminForm.size"
-      scroll-to-error
-      status-icon
       class="zf-storage-edit zf-admin-form flex min-h-0 flex-1 flex-col"
       :rules="rules"
       :validate-on-rule-change="false"
@@ -121,24 +119,12 @@
       </AdminSettingLayout>
     </el-form>
 
-    <el-tour
-      v-model="fieldTourVisible"
-      :close-on-press-escape="false"
-      :scroll-into-view-options="{ behavior: 'instant', block: 'center' }"
-      :content-style="{ width: 'min(320px, calc(100vw - 32px))' }"
-    >
-      <el-tour-step
-        :target="fieldTourTarget"
-        :title="fieldTour?.title"
-        :description="fieldTour?.description"
-        :next-button-props="{ children: '知道了' }"
-      />
-      <template #indicators><span /></template>
-    </el-tour>
+    <AdminLocateHint v-if="fieldHint" v-bind="fieldHint" @close="closeFieldHint" />
 
     <Teleport defer to="main">
       <StorageEditFooter
         :loading="pageLoading"
+        :error-count="errorCount"
         :is-first-step="isFirstStep"
         :is-last-step="isLastStep"
         :is-edit-mode="isEditMode"
@@ -148,6 +134,7 @@
         :connection-test-result="connectionTestResult"
         :webdav-copy-probe-loading="webdavCopyProbeLoading"
         :save-disabled="createBlockedByQuota"
+        @locate-error="locateNextError"
         @prev="goPrev"
         @next="goNext"
         @submit="handleSubmit"
@@ -159,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
 import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
 import type { FormInstance } from 'element-plus'
@@ -176,8 +163,8 @@ import {
   isQuotaReached,
 } from '~/utils/resource-quota'
 import useGlobalConfigStore from '~/stores/global-config'
-import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
-import { useModalLayerRegistration } from '~/composables/useModalLayer'
+import useAdminLocate from '~/composables/admin/useAdminLocate'
+import AdminLocateHint from '~/components/admin/shared/AdminLocateHint.vue'
 import StorageEditFooter from './components/StorageEditFooter.vue'
 import StorageEditStep from './components/StorageEditStep.vue'
 import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
@@ -286,6 +273,8 @@ const {
   goPrev,
   goToStep,
   handleValidationFailure,
+  errorCount,
+  locateNextError,
   findStepIndexByProp,
 } = useStorageEditWizard({
   storageEditForm,
@@ -295,22 +284,14 @@ const {
   isEditMode,
 })
 
-interface FieldTour {
-  prop: string
-  title: string
-  description: string
-}
-
-const FIELD_TOURS: Record<string, FieldTour> = {
+const fieldHints: Record<string, { prop: string; message: string }> = {
   proxyId: {
     prop: 'storageSourceAllParam.proxyId',
-    title: '网络代理',
-    description: '在这里更换该存储源使用的网络代理。',
+    message: '在这里更换该存储源使用的网络代理。',
   },
   searchEnable: {
     prop: 'searchEnable',
-    title: '文件搜索',
-    description: '开启后保存，用户在该存储源上的搜索权限才会生效。',
+    message: '开启并保存后，搜索权限才会生效。',
   },
 }
 
@@ -318,42 +299,24 @@ const routeField = computed(() => {
   const field = route.query.field
   return typeof field === 'string' ? field : null
 })
-const fieldTour = computed(() => (routeField.value ? FIELD_TOURS[routeField.value] : undefined))
-
 const routeFieldStepKey = computed(() => {
   if (!isEditMode.value || !baselineReady.value || !routeField.value) return null
   const index = findStepIndexByProp(routeField.value)
   return index < 0 ? null : `${routeField.value}:${index}`
 })
 
-const FIELD_TOUR_WAIT_MS = 3000
+const { locate, hint: fieldHint, clear: closeFieldHint } = useAdminLocate()
 
-const waitForFieldElement = async (prop: string, isCancelled: () => boolean) => {
-  const deadline = Date.now() + FIELD_TOUR_WAIT_MS
-  while (!isCancelled() && Date.now() < deadline) {
-    const element = storageEditForm.value?.getField(prop)?.$el
-    if (element instanceof HTMLElement) return element
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-  }
-  return undefined
-}
-
-const fieldTourVisible = ref(false)
-const fieldTourTarget = shallowRef<HTMLElement>()
-const closeFieldTour = () => {
-  fieldTourVisible.value = false
-}
-
-useModalLayerRegistration(fieldTourVisible, {
-  source: 'storage-field-tour',
-  onEscape: closeFieldTour,
-})
-useDialogBackClose({ visible: () => fieldTourVisible.value, close: closeFieldTour })
-
-watch(currentStepIndex, closeFieldTour)
+let locatingStep: number | undefined
 watch(
   currentStepIndex,
-  () => {
+  (step) => {
+    // 外链会直接定位到控件，避免先滚到步骤栏再滚到字段。
+    if (step === locatingStep) {
+      locatingStep = undefined
+      return
+    }
+    closeFieldHint()
     stepsRef.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
   },
   { flush: 'post' }
@@ -361,29 +324,28 @@ watch(
 watch(
   () => route.params.storageId,
   () => {
-    closeFieldTour()
+    closeFieldHint()
     currentStepIndex.value = 0
     visitedStepKeys.value.clear()
   }
 )
 
-watch(routeFieldStepKey, async (key, _previousKey, onCleanup) => {
-  closeFieldTour()
+watch(routeFieldStepKey, (key) => {
+  closeFieldHint()
   if (!key || !routeField.value) return
   const index = findStepIndexByProp(routeField.value)
-  let cancelled = false
-  onCleanup(() => {
-    cancelled = true
-  })
+  const hint = fieldHints[routeField.value]
+  locatingStep = hint && index !== currentStepIndex.value ? index : undefined
   currentStepIndex.value = index
   visitedStepKeys.value.add(renderSteps.value[index].key)
-  const tour = fieldTour.value
-  if (!tour) return
-  const target = await waitForFieldElement(tour.prop, () => cancelled)
-  if (!cancelled && target) {
-    fieldTourTarget.value = target
-    fieldTourVisible.value = true
-  }
+  if (!hint) return
+  locate(
+    () =>
+      storageEditForm.value
+        ?.getField(hint.prop)
+        ?.$el?.querySelector<HTMLElement>('[data-storage-field-control]'),
+    { message: hint.message, control: true }
+  )
 })
 
 const serverAddress = computed(() => {
@@ -604,13 +566,21 @@ const onStepClick = (index: number) => {
   padding: 16px 4px;
 }
 
-:deep(.el-form-item) {
-  transition: outline 0.2s ease-in-out;
+.zf-storage-edit :deep([data-admin-control-located][data-storage-field-control='proxyId']),
+.zf-storage-edit :deep([data-admin-control-located] .el-switch__core) {
+  border-radius: var(--zf-radius-md);
+  outline: 2px solid var(--el-color-warning);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px rgba(var(--el-color-warning-rgb), 0.18);
 }
 
-:deep(.zf-storage-edit--error-flash) {
-  outline: 2px solid var(--el-color-danger);
-  outline-offset: 4px;
+.zf-storage-edit :deep([data-admin-control-located] .el-switch__core) {
+  @apply rounded-full;
+}
+
+.zf-storage-edit :deep(.el-form-item.is-error) {
+  --zf-input-focus-halo: rgba(var(--el-color-danger-rgb), 0.12);
+  scroll-margin-top: min(100px, 18vh);
 }
 </style>
 

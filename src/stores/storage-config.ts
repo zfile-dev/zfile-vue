@@ -21,6 +21,30 @@ export interface ShareRuntime {
   storageKey: string
 }
 
+const emptyFolderConfig = () => ({
+  storageId: null as number | null,
+  readmeConfigId: null as number | null,
+  readmeFilePath: null as string | null,
+  readmeText: null,
+  proxyUpload: false,
+  readmeDisplayMode: null,
+  galleryMode: GALLERY_MODES.OFF as GalleryMode,
+  galleryAutoRatio: 70,
+  galleryAutoMinImageCount: 3,
+  permission: {} as FolderPermission,
+  metadata: {
+    uploadType: null,
+    supportRenameFolder: null,
+    supportMoveFolder: null,
+    supportCopyFolder: null,
+    supportCopyFile: null as boolean | null,
+    supportDeleteNotEmptyFolder: null,
+    needCreateFolderBeforeUpload: null,
+    resumableUpload: true,
+  },
+  rootPath: null,
+})
+
 const useStorageConfigStore = defineStore('storageConfigStore', {
   state: () => {
     return {
@@ -50,6 +74,7 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
         mobileLayout: 'full',
         showAnnouncement: false,
         searchEnable: false,
+        passwordLoginEnable: true as boolean | undefined,
         showLogin: false,
         guestHomepageScope: 'fileHome',
         siteHomeName: '首页',
@@ -108,31 +133,10 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
         username: '',
         nickname: '',
         adminLoginRedirect: '',
+        loginPolicy: undefined as string | undefined,
         ldapManaged: false,
       },
-      folderConfig: {
-        storageId: null as number | null,
-        readmeConfigId: null as number | null,
-        readmeFilePath: null as string | null,
-        readmeText: null,
-        proxyUpload: false,
-        readmeDisplayMode: null,
-        galleryMode: GALLERY_MODES.OFF as GalleryMode,
-        galleryAutoRatio: 70,
-        galleryAutoMinImageCount: 3,
-        permission: {} as FolderPermission,
-        metadata: {
-          uploadType: null,
-          supportRenameFolder: null,
-          supportMoveFolder: null,
-          supportCopyFolder: null,
-          supportCopyFile: null as boolean | null,
-          supportDeleteNotEmptyFolder: null,
-          needCreateFolderBeforeUpload: null,
-          resumableUpload: true,
-        },
-        rootPath: null,
-      },
+      folderConfig: emptyFolderConfig(),
       user: {
         rootPath: '',
       },
@@ -143,7 +147,9 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
     }
   },
   getters: {
+    isSharePreview: (state) => Boolean(state.shareRuntime.shareKey),
     textEditUnavailableReason: (state) => {
+      if (state.shareRuntime.shareKey) return '分享文件仅支持只读预览。'
       const permission = state.folderConfig.permission
       const missing = [
         !permission.textEdit && '文本编辑',
@@ -216,6 +222,9 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
     },
     updateGlobalConfig(val: typeof this.globalConfig) {
       this.globalConfig = val
+    },
+    invalidateFolderConfig() {
+      this.folderConfig = { ...emptyFolderConfig(), permission: { download: false } }
     },
     updateFolderConfig(val: typeof this.folderConfig) {
       this.folderConfig = val

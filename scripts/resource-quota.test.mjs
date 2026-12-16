@@ -1,20 +1,6 @@
+import { loadModule as load } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
-
-const require = createRequire(import.meta.url)
-const load = async (path) => {
-  const source = await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  vm.runInNewContext(outputText, { exports, require, console })
-  return exports
-}
 
 const { isQuotaReached, buildResourceQuotaNotice, buildQuotaLimitTooltip } =
   await load('utils/resource-quota.ts')

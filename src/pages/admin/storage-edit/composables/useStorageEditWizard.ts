@@ -1,5 +1,7 @@
-import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { computed, inject, nextTick, ref, watch, type Ref } from 'vue'
 import type { FormInstance } from 'element-plus'
+import { isMobile } from '~/utils/models/window'
+import { getScrollBehavior } from '~/utils/motion'
 import { STEPS } from '../constants/storageEditGroups'
 import type { FieldShowMap, StorageEditStep, StorageItem, StorageSourceParam } from '../types'
 
@@ -69,10 +71,11 @@ export const useStorageEditWizard = (options: {
     if (!form) return true
 
     try {
-      await form.validateField(props as any)
+      await form.validateField(props)
       return true
-    } catch (invalidFields) {
-      handleValidationFailure(invalidFields as Record<string, unknown>)
+    } catch (error) {
+      if (error instanceof Error) throw error
+      handleValidationFailure()
       return false
     }
   }
@@ -135,27 +138,55 @@ export const useStorageEditWizard = (options: {
     })
   }
 
-  const handleValidationFailure = (invalidFields: Record<string, any>) => {
-    const firstProp = Object.keys(invalidFields || {})[0]
-    if (!firstProp) return
+  const scrollContainer = inject<Ref<HTMLElement | null>>('adminScrollContainerRef', ref(null))
+  const errorRows = computed(() =>
+    (storageEditForm.value?.fields ?? [])
+      .filter((field) => field.validateState === 'error')
+      .map((field) => field.$el)
+      .filter((row): row is HTMLDivElement => !!row)
+  )
+  const errorCount = computed(() => errorRows.value.length)
+  let lastLocated: HTMLElement | undefined
 
-    const stepIndex = findStepIndexByProp(firstProp)
-    if (stepIndex >= 0) {
-      currentStepIndex.value = stepIndex
-      markVisited(renderSteps.value[stepIndex].key)
+  watch(errorCount, (count) => {
+    if (!count) lastLocated = undefined
+  })
+
+  const isBefore = (a: HTMLElement, b: HTMLElement) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  const locateNextError = async () => {
+    await nextTick()
+    // 条件字段可能晚于同组的其他字段挂载，注册顺序不一定是页面顺序。
+    const rows = errorRows.value.slice().sort((a, b) => (isBefore(a, b) ? -1 : 1))
+    const previous = lastLocated
+    const next = previous?.isConnected && rows.find((item) => isBefore(previous, item))
+    const row = next || rows[0]
+    if (!row) return
+    lastLocated = row
+
+    if (!isMobile.value) {
+      const control = row.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), button:not(:disabled)'
+      )
+      control?.focus({ preventScroll: true })
     }
 
-    nextTick(() => {
-      const form = storageEditForm.value
-      if (!form) return
+    const viewport = scrollContainer.value?.getBoundingClientRect()
+    const bounds = row.getBoundingClientRect()
+    if (
+      !viewport ||
+      isMobile.value ||
+      bounds.top < viewport.top + 96 ||
+      bounds.bottom > viewport.bottom - 48
+    ) {
+      row.scrollIntoView({ block: 'start', behavior: getScrollBehavior() })
+    }
+  }
 
-      form.scrollToField(firstProp)
-      const fieldElement = form.getField(firstProp)?.$el
-      if (!(fieldElement instanceof HTMLElement)) return
-
-      fieldElement.classList.add('zf-storage-edit--error-flash')
-      setTimeout(() => fieldElement.classList.remove('zf-storage-edit--error-flash'), 1500)
-    })
+  const handleValidationFailure = () => {
+    lastLocated = undefined
+    void locateNextError()
   }
 
   watch(
@@ -200,6 +231,8 @@ export const useStorageEditWizard = (options: {
     goPrev,
     goToStep,
     handleValidationFailure,
+    errorCount,
+    locateNextError,
     findStepIndexByProp,
   }
 }

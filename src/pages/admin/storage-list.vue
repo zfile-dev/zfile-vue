@@ -87,7 +87,13 @@
         </div>
       </div>
 
-      <ul v-if="loading" role="list" class="storage-grid">
+      <ListLoadError
+        v-if="loadError"
+        :message="loadError"
+        :has-data="loaded && storageList.length > 0"
+        @retry="init"
+      />
+      <ul v-if="!loaded && !loadError" role="list" class="storage-grid">
         <li v-for="i in 6" :key="i" class="storage-card pointer-events-none animate-pulse">
           <div class="card-header">
             <div class="h-5 w-14 rounded-full bg-border"></div>
@@ -106,7 +112,13 @@
         </li>
       </ul>
 
-      <ul v-else ref="storageGridRef" role="list" class="storage-grid">
+      <ul
+        v-if="loaded && (!loadError || storageList.length)"
+        ref="storageGridRef"
+        v-loading="loading"
+        role="list"
+        class="storage-grid"
+      >
         <li v-if="storageList.length === 0" class="col-span-full">
           <ZEmptyState label="还没有存储源" illustration="storage">
             <el-button
@@ -162,6 +174,7 @@
               <ZStatusBadge
                 v-else
                 type="success"
+                class="dark:opacity-80"
                 dot
                 clickable
                 :aria-label="`停用存储源 ${storage.name}`"
@@ -177,7 +190,7 @@
               <ExtensionSlot name="admin.storage-list.card-action" :storage="storage" />
               <button
                 type="button"
-                class="action-btn"
+                class="zf-btn-action action-btn"
                 title="前台打开"
                 :aria-label="`前台打开${storage.name}`"
                 @click.stop="openStorage(storage.key)"
@@ -190,7 +203,11 @@
                 popper-class="rounded-zf-lg"
                 @command="handleStorageOperator"
               >
-                <button type="button" class="action-btn" :aria-label="`${storage.name}更多操作`">
+                <button
+                  type="button"
+                  class="zf-btn-action action-btn"
+                  :aria-label="`${storage.name}更多操作`"
+                >
                   <i-material-symbols-more-horiz class="text-lg" aria-hidden="true" />
                 </button>
                 <template #dropdown>
@@ -377,6 +394,7 @@ import {
 } from '~/utils/resource-quota'
 
 let router = useRouter()
+import ListLoadError from '~/components/common/ListLoadError.vue'
 import useStorageList from '~/composables/admin/storage/storage-list'
 import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
 import { loadViewConfigReq, patchViewSettingReq } from '~/api/admin/admin-setting'
@@ -398,6 +416,8 @@ const { isProEdition, licenseMaxStorages } = useEdition()
 const {
   init,
   loading,
+  loaded,
+  loadError,
   storageList,
   searchKey,
   statusFilter,
@@ -413,7 +433,9 @@ const {
   switchEnableStatus,
 } = useStorageList(router, storageGridRef)
 
-const storageTotalCount = computed(() => (loading.value ? null : storageList.value.length))
+const storageTotalCount = computed(() =>
+  !loaded.value || loadError.value ? null : storageList.value.length
+)
 const isStorageLimitReached = computed(() =>
   isQuotaReached(storageTotalCount.value, licenseMaxStorages.value)
 )
