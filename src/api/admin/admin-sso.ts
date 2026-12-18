@@ -2,6 +2,10 @@ import axios from '~/http/request'
 import type { SsoConfigItem } from '~/composables/admin/sso/types'
 import type { OidcDiscoveryResult } from '~/types/admin/sso'
 
+export const loginOptionsReq = (): Promise<
+  ApiResponse<Pick<SsoConfigItem, 'id' | 'name' | 'enabled'>[]>
+> => axios({ url: '/api/admin/sso/login-options', method: 'get' })
+
 export const listReq = (): Promise<ApiResponse<SsoConfigItem[]>> => {
   return axios({
     url: '/api/admin/sso/providers',

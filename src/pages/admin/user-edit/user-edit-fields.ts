@@ -5,6 +5,7 @@ export const USER_ROW_FIELDS = {
   username: ['username'],
   nickname: ['nickname'],
   email: ['email', 'emailVerified'],
+  loginPolicy: ['loginPolicy'],
   password: ['password'],
   defaults: ['defaultPermissions'],
 } as const
@@ -12,7 +13,7 @@ export const USER_ROW_FIELDS = {
 export type UserRowName = keyof typeof USER_ROW_FIELDS
 
 export const USER_SECTION_ROWS: Record<string, readonly UserRowName[]> = {
-  'user-edit-account': ['enable', 'username', 'nickname', 'email', 'password'],
+  'user-edit-account': ['enable', 'username', 'nickname', 'email', 'loginPolicy', 'password'],
   'user-edit-defaults': ['defaults'],
 }
 

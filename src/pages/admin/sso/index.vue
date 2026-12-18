@@ -1,7 +1,11 @@
 <template>
   <div class="zf-admin-sso-setting flex h-full flex-col">
     <AdminSettingLayout>
-      <AdminPageHeader title="单点登录" />
+      <AdminPageHeader title="单点登录">
+        <template v-if="hasProviders" #action>
+          <SsoCreateDropdown :templates="templateOptions" @select="openCreate" />
+        </template>
+      </AdminPageHeader>
 
       <AdminNoticeBanner
         v-if="createdItem"
@@ -12,12 +16,12 @@
       >
         {{
           createdItem.enabled
-            ? '已在登录页显示，但还没测试过。用你自己的账号测试授权一次，确认取到的昵称、用户名和邮箱无误。'
-            : '还没有在登录页显示。开启显示后，用你自己的账号测试授权一次，确认取到的昵称、用户名和邮箱无误。'
+            ? '测试授权后可按返回结果调整用户信息映射。'
+            : '开启登录页显示后即可测试授权。'
         }}
         <template #actions>
           <el-button
-            v-if="createdItem.enabled"
+            v-if="createdItem.enabled && createdItem.identityConfigConfirmed"
             type="primary"
             :icon="PlayIcon"
             :loading="testingId === createdItem.id"
@@ -25,29 +29,22 @@
           >
             测试授权
           </el-button>
+          <el-button @click="openEdit(createdItem, true)">配置字段映射</el-button>
           <el-button @click="createdId = null">稍后再说</el-button>
         </template>
       </AdminNoticeBanner>
 
-      <div class="grid items-start gap-5 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div
+        class="grid items-start gap-6"
+        :class="{ 'xl:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)]': hasProviders }"
+      >
         <section
           class="min-w-0 rounded-zf-xl border border-zf-edge bg-surface shadow-zf-card"
           aria-label="登录方式"
         >
-          <div
-            class="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-3"
-          >
-            <h2 class="flex items-center gap-2 text-base font-semibold text-primary">
-              <span
-                class="zf-hue-tile zf-hue--blue flex h-8 w-8 items-center justify-center rounded-zf-md"
-                ><i-heroicons-key class="h-4 w-4" aria-hidden="true" /></span
-              >登录方式
-            </h2>
-            <SsoCreateDropdown :templates="templateOptions" @select="openCreate" />
-          </div>
           <SsoConfigSkeleton v-if="!loaded" />
           <SsoEmptyState
-            v-else-if="!ssoConfigList.length"
+            v-else-if="!hasProviders"
             :templates="templateOptions"
             @select="openCreate"
           />
@@ -59,12 +56,11 @@
             :testing-id="testingId"
             @edit="openEdit"
             @test="startTest"
-            @remove="(item) => removeItem(item)"
             @toggle="toggleEnabled"
             @reorder="handleReorder"
           />
         </section>
-        <SsoLoginPreview :items="visibleProviders" :loading="!loaded" />
+        <SsoLoginPreview v-if="hasProviders" :items="visibleProviders" />
       </div>
     </AdminSettingLayout>
 
@@ -79,6 +75,7 @@
     <SsoEditDialog
       v-model="editVisible"
       :item="editingItem"
+      :open-mapping="editMapping"
       :server-address="serverAddress"
       :saving="saving"
       @save="handleSave"
@@ -139,6 +136,7 @@ const {
   removeSsoConfig,
 } = useSsoConfig()
 
+const hasProviders = computed(() => ssoConfigList.value.length > 0)
 const visibleProviders = computed(() =>
   ssoConfigList.value.filter((item) => item.enabled && item.identityConfigConfirmed !== false)
 )
@@ -176,12 +174,18 @@ const openCreate = (provider: string) => {
   createVisible.value = true
 }
 
-const handleCreate = async (draft: SsoConfigDraft) => {
+const handleCreate = async (draft: SsoConfigDraft, testAfterCreate: boolean) => {
+  if (creating.value) return
   creating.value = true
   try {
     createdId.value = await createSsoConfig(draft)
     createVisible.value = false
-    toast.success('登录方式已创建')
+    const item = createdItem.value
+    if (testAfterCreate && item?.enabled && item.identityConfigConfirmed) {
+      await startTest(item)
+    } else {
+      toast.success('登录方式已创建')
+    }
   } finally {
     creating.value = false
   }
@@ -192,7 +196,9 @@ const editingId = ref<number | string | null>(null)
 const editingItem = computed(() => findItem(editingId.value))
 const saving = ref(false)
 
-const openEdit = (item: SsoConfigItem) => {
+const editMapping = ref(false)
+const openEdit = (item: SsoConfigItem, mapping = false) => {
+  editMapping.value = mapping
   editingId.value = item.id
   editVisible.value = true
 }
@@ -323,5 +329,5 @@ const handleSaveMapping = async (mapping: Record<SsoMappingKey, string>) => {
 <route lang="yaml">
 meta:
   layout: admin
-  name: 单点登录
+  name: 单点登录（OAuth2 / OIDC）
 </route>

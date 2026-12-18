@@ -4,9 +4,31 @@
     variant="card"
     :hue="SECURITY_SECTION_HUES['security-setting-defense']"
     :icon="ShieldCheckIcon"
-    title="防暴力破解"
+    title="登录防护"
+    data-admin-search-keywords="防暴力破解"
     :changed-count="changes.sectionChanged('security-setting-defense')"
   >
+    <AdminSettingRow
+      title="双因素认证（2FA）"
+      data-admin-search-keywords="两步验证 二次验证 MFA TOTP 动态口令"
+      :label-for="`${formId}-two-factor`"
+      control-width="auto"
+      v-bind="changes.rowBinding('twoFactor')"
+    >
+      <template #description>
+        用户绑定验证器 App 后，登录时额外输入动态码。管理员在<router-link
+          to="/admin/my-account"
+          class="text-zp hover:underline"
+          >我的账户</router-link
+        >中绑定。
+      </template>
+      <el-switch
+        :id="`${formId}-two-factor`"
+        v-model="config.twoFactorEnable"
+        aria-label="双因素认证（2FA）"
+      />
+    </AdminSettingRow>
+
     <AdminSettingRow title="图形验证码" block v-bind="changes.rowBinding('captcha')">
       <AdminRadioCardGroup
         v-model="config.loginCaptchaMode"
@@ -23,8 +45,7 @@
             输错
             <el-input-number
               v-model="config.loginCaptchaFailThreshold"
-              :min="1"
-              :max="99"
+              v-bind="SECURITY_NUMBERS.loginCaptchaFailThreshold.bounds"
               :controls="false"
               align="left"
               size="small"
@@ -36,8 +57,7 @@
             后显示，
             <el-input-number
               v-model="config.loginCaptchaResetWindowMinutes"
-              :min="1"
-              :max="1440"
+              v-bind="SECURITY_NUMBERS.loginCaptchaResetWindowMinutes.bounds"
               :controls="false"
               align="left"
               size="small"
@@ -152,8 +172,7 @@
         同一 IP 在
         <el-input-number
           v-model="config.loginIpFailWindowMinutes"
-          :min="1"
-          :max="1440"
+          v-bind="SECURITY_NUMBERS.loginIpFailWindowMinutes.bounds"
           :controls="false"
           align="left"
           size="small"
@@ -165,8 +184,7 @@
         内输错
         <el-input-number
           v-model="config.loginIpFailThreshold"
-          :min="1"
-          :max="999"
+          v-bind="SECURITY_NUMBERS.loginIpFailThreshold.bounds"
           :controls="false"
           align="left"
           size="small"
@@ -178,8 +196,7 @@
         ，锁定
         <el-input-number
           v-model="config.loginIpLockMinutes"
-          :min="1"
-          :max="10080"
+          v-bind="SECURITY_NUMBERS.loginIpLockMinutes.bounds"
           :controls="false"
           align="left"
           size="small"
@@ -204,8 +221,12 @@ import ShieldCheckIcon from '~icons/heroicons/shield-check'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
 import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import AdminRadioCardGroup from '~/components/admin/shared/AdminRadioCardGroup.vue'
-import { SECURITY_SECTION_HUES, useSecurityFieldChanges } from '../security-fields'
-import useTurnstile from '~/composables/auth/useTurnstile'
+import {
+  SECURITY_SECTION_HUES,
+  SECURITY_NUMBERS,
+  useSecurityFieldChanges,
+} from '../security-fields'
+import useSettingsTurnstile from '~/composables/admin/useSettingsTurnstile'
 import type { SecurityPageConfig, SecurityConfigVO } from '~/types/admin-setting'
 
 const props = defineProps<{
@@ -229,66 +250,26 @@ const captchaOptions = computed(() => [
   { value: 'always', title: '始终显示', description: '每次登录都要输入验证码。' },
 ])
 
-const turnstileContainerRef = ref()
 const {
-  turnstileToken,
+  turnstileContainerRef,
   turnstileLoading,
   turnstileError,
-  scheduleTurnstileRender,
-  cancelScheduledRender,
-  resetTurnstile,
   retryTurnstile,
-  removeTurnstile,
-  cleanup: cleanupTurnstile,
-} = useTurnstile(turnstileContainerRef, 'login_config')
-
-const isTurnstileVerificationRequired = computed(() => {
-  if (
-    !config.value.loginTurnstileEnable ||
-    !props.savedConfig ||
-    !config.value.loginTurnstileSiteKey?.trim() ||
-    config.value.clearLoginTurnstileSecretKey ||
-    (!config.value.loginTurnstileSecretConfigured && !config.value.loginTurnstileSecretKey?.trim())
-  ) {
-    return false
-  }
-
-  return (
-    props.savedConfig.loginTurnstileEnable !== true ||
-    config.value.loginTurnstileSiteKey !== props.savedConfig.loginTurnstileSiteKey ||
-    !!config.value.loginTurnstileSecretKey?.trim()
-  )
-})
-
-watch(turnstileToken, (token) => {
-  config.value.loginTurnstileToken = token || ''
-  if (token) {
-    console.log('[AdminSecurity] Cloudflare Turnstile 验证通过，已获得 Token')
-  }
-})
-
-watch(
-  [isTurnstileVerificationRequired, () => config.value.loginTurnstileSiteKey],
-  ([required, siteKey]) => {
-    if (!required || !siteKey) {
-      cancelScheduledRender()
-      void removeTurnstile()
-      config.value.loginTurnstileToken = ''
-      return
-    }
-    scheduleTurnstileRender(siteKey)
-  },
-  { immediate: true, flush: 'post' }
-)
-
-onBeforeUnmount(() => {
-  cleanupTurnstile()
-})
-
-defineExpose({
   isTurnstileVerificationRequired,
+  verificationToken,
+  errors,
   resetTurnstile,
-})
+} = useSettingsTurnstile('login_config', () => ({
+  enabled: config.value.loginTurnstileEnable,
+  site: config.value.loginTurnstileSiteKey,
+  secret: config.value.loginTurnstileSecretKey,
+  configured: config.value.loginTurnstileSecretConfigured,
+  clear: config.value.clearLoginTurnstileSecretKey,
+  savedEnabled: props.savedConfig?.loginTurnstileEnable,
+  savedSite: props.savedConfig?.loginTurnstileSiteKey,
+}))
+
+defineExpose({ verificationToken, errors, resetTurnstile })
 </script>
 
 <style scoped>

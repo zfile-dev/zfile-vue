@@ -90,7 +90,11 @@
           </AdminSettingFieldRow>
 
           <AdminSettingFieldRow>
-            <AdminSettingField label="登录密码" label-for="my-account-password">
+            <AdminSettingField
+              v-if="allowsLogin(fullUserData?.loginPolicy, 'password')"
+              label="登录密码"
+              label-for="my-account-password"
+            >
               <el-form-item prop="password" label="" class="zf-my-account-password mb-0 w-full">
                 <el-input
                   id="my-account-password"
@@ -239,6 +243,12 @@
               label="系统未开启 Passkey"
               compact
             />
+            <p
+              v-else-if="!allowsLogin(fullUserData?.loginPolicy, 'passkey')"
+              class="text-sm text-secondary"
+            >
+              当前登录策略未允许 Passkey。
+            </p>
             <PasskeyManager v-else :enabled="!!siteSetting?.passkeyEnable" :active="true" />
           </div>
         </AdminSettingGroup>
@@ -298,13 +308,19 @@ import ShieldCheckIcon from '~icons/heroicons/shield-check'
 import KeyIcon from '~icons/heroicons/key'
 import LinkIcon from '~icons/heroicons/link'
 
+import { allowsLogin } from '~/utils/login-policy'
 const adminUserId = 1
 const profileFormRef = ref<FormInstance | null>(null)
 const twoFactorSectionRef = ref(null)
 const passkeySectionRef = ref(null)
-const profileForm = ref({ username: '', nickname: '', password: '', adminLoginRedirect: '' })
+const profileForm = ref({
+  username: '',
+  nickname: '',
+  password: '',
+  adminLoginRedirect: '',
+})
 const saving = ref(false)
-const fullUserData = ref<Record<string, unknown> | null>(null)
+const fullUserData = ref<import('~/types/admin/user').UserDetail | null>(null)
 const storageList = ref<StorageSourceAdminItem[]>([])
 const redirectPickerVisible = ref(false)
 const redirectPickerTab = ref('admin')
@@ -466,7 +482,10 @@ const saveProfile = async () => {
   return saveOrUpdateUserReq({
     ...fullUserData.value,
     nickname: profileForm.value.nickname,
-    password: profileForm.value.password,
+    loginPolicy: undefined,
+    password: allowsLogin(fullUserData.value?.loginPolicy, 'password')
+      ? profileForm.value.password
+      : '',
     adminLoginRedirect: profileForm.value.adminLoginRedirect,
   })
     .then(() => {

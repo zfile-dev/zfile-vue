@@ -4,7 +4,7 @@
       <RootPathVariableDialog v-if="allowVariables" v-model="rootPath" />
       <button
         type="button"
-        class="zf-permission-root-path-button"
+        class="zf-btn-action zf-permission-root-path-button"
         aria-label="选择授予根目录"
         @click="emit('pick')"
       >

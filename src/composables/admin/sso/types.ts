@@ -1,4 +1,4 @@
-export type SsoProtocolType = 'OIDC' | 'OAUTH2' | 'WEWORK'
+export type SsoProtocolType = 'OIDC' | 'OAUTH2' | 'WEWORK' | 'DINGTALK'
 
 export type SsoUnboundPolicy = 'BIND_ONLY' | 'JIT_CREATE' | 'REJECT'
 
@@ -24,7 +24,7 @@ export interface SsoConfigItem {
   displayNameField: string
   usernameField: string
   emailField: string
-  avatarField: string
+  defaultLoginPolicy?: string
   unboundPolicy: SsoUnboundPolicy
   identityConfigConfirmed: boolean
   enabled: boolean

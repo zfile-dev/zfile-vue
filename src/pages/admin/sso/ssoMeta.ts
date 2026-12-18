@@ -1,21 +1,34 @@
 import type { SsoProtocolType, SsoUnboundPolicy } from '~/composables/admin/sso/types'
 
+export const supportsDirectorySync = (protocol: SsoProtocolType) =>
+  protocol === 'DINGTALK' || protocol === 'WEWORK'
+
 export const SSO_TEMPLATE_ORDER = [
   'github',
   'gitee',
   'gitlab',
+  'dingtalk',
   'wework',
   'logto_cloud',
   'next_terminal',
 ] as const
 
 export type SsoProviderGuide = {
+  whereLinkLabel?: string
   where: string
   callbackLabel: string
   link?: { label: string; url: string }
   manage?: { label: string; url: string }
+  hideLinkIcon?: boolean
   secretTip?: string
 }
+
+export const DINGTALK_CALLBACK_GUIDE = {
+  hideLinkIcon: true,
+  link: { label: '钉钉开放平台', url: 'https://open-dev.dingtalk.com/' },
+  where: '应用开发 → 企业内部应用(钉钉应用) → 选择你的应用 → 安全设置',
+  callbackLabel: '重定向URL',
+} as const
 
 export const SSO_PROVIDER_GUIDE: Record<string, SsoProviderGuide> = {
   github: {
@@ -41,8 +54,11 @@ export const SSO_PROVIDER_GUIDE: Record<string, SsoProviderGuide> = {
     },
     secretTip: '保存应用后页面会显示 Secret，离开后不能再查看，请先复制。',
   },
+  dingtalk: DINGTALK_CALLBACK_GUIDE,
   wework: {
-    where: '企业微信管理后台 › 应用管理 › 自建应用 › 网页授权及 JS-SDK',
+    hideLinkIcon: true,
+    whereLinkLabel: '企业微信管理后台',
+    where: '应用管理 › 自建应用 › 网页授权及 JS-SDK',
     callbackLabel: '可信域名',
     link: {
       label: '打开企业微信管理后台',
@@ -65,10 +81,16 @@ export const SSO_PROVIDER_GUIDE: Record<string, SsoProviderGuide> = {
   },
 }
 
+export const DINGTALK_PERSONAL_PERMISSIONS = {
+  read: 'Contact.User.Read',
+  mobile: 'Contact.User.mobile',
+} as const
+
 export const SSO_PROTOCOL_LABEL: Record<SsoProtocolType, string> = {
   OIDC: 'OpenID Connect',
   OAUTH2: 'OAuth2',
   WEWORK: '企业微信',
+  DINGTALK: '钉钉',
 }
 
 export type SsoChoiceOption<T extends string> = {
@@ -96,19 +118,18 @@ export const SSO_POLICY_OPTIONS: SsoChoiceOption<SsoUnboundPolicy>[] = [
   {
     value: 'BIND_ONLY',
     label: '绑定已有账号',
-    description: '让用户先登录已有的 ZFile 账号完成绑定，之后可直接用这种方式登录。',
+    description: '首次使用时，用户需先登录已有的 ZFile 账号完成绑定。',
     recommended: true,
   },
   {
     value: 'JIT_CREATE',
     label: '自动创建新账号',
-    description:
-      '直接创建 ZFile 用户，使用「注册与账号来源」里的新用户默认权限。只用于可信的企业身份服务。',
+    description: '推荐用于可信的企业身份服务。',
   },
   {
     value: 'REJECT',
     label: '拒绝登录',
-    description: '只允许管理员事先在用户管理里绑定过的账号登录。',
+    description: '',
   },
 ]
 
@@ -116,17 +137,11 @@ export const SSO_POLICY_LABEL = Object.fromEntries(
   SSO_POLICY_OPTIONS.map((option) => [option.value, option.label])
 ) as Record<SsoUnboundPolicy, string>
 
-export type SsoMappingKey =
-  | 'subjectField'
-  | 'displayNameField'
-  | 'usernameField'
-  | 'emailField'
-  | 'avatarField'
+export type SsoMappingKey = 'subjectField' | 'displayNameField' | 'usernameField' | 'emailField'
 
 export type SsoMappingField = {
   key: SsoMappingKey
   label: string
-  optional?: boolean
 }
 
 const MAPPING_FIELDS: SsoMappingField[] = [
@@ -134,7 +149,6 @@ const MAPPING_FIELDS: SsoMappingField[] = [
   { key: 'displayNameField', label: '昵称' },
   { key: 'usernameField', label: '登录用户名' },
   { key: 'emailField', label: '邮箱' },
-  { key: 'avatarField', label: '头像', optional: true },
 ]
 
 export const ssoMappingFields = (protocol: SsoProtocolType) =>
@@ -142,6 +156,10 @@ export const ssoMappingFields = (protocol: SsoProtocolType) =>
 
 export const SSO_FIXED_SUBJECT: Partial<Record<SsoProtocolType, { path: string; tip: string }>> = {
   OIDC: { path: 'sub', tip: 'OIDC 固定使用标准字段 sub' },
+  DINGTALK: {
+    path: 'unionId',
+    tip: `钉钉使用 unionId 识别账号，需开通 ${DINGTALK_PERSONAL_PERMISSIONS.read}。`,
+  },
   WEWORK: { path: 'userid', tip: '企业微信固定使用成员 UserID' },
 }
 

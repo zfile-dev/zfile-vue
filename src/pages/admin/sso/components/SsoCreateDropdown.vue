@@ -19,7 +19,7 @@
           :data-testid="`sso-create-menu-${template.provider}`"
         >
           <span class="flex w-60 items-center gap-2.5">
-            <ImageSourceIcon :icon="template.icon" :click-preview="false" :size="16" />
+            <SsoProviderIcon :icon="template.icon" :size="16" />
             <span class="min-w-0 flex-1 truncate">{{ template.name }}</span>
             <span class="text-xs text-placeholder">
               {{ template.configured ? '已添加' : template.protocolLabel }}
@@ -38,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import SsoProviderIcon from './SsoProviderIcon.vue'
 import type { SsoTemplateOption } from '../types'
 import ChevronDownIcon from '~icons/heroicons/chevron-down'
 import KeyIcon from '~icons/heroicons/key'

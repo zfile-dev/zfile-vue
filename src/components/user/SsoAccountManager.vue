@@ -1,8 +1,6 @@
 <template>
   <div class="w-full">
-    <div v-if="loading" class="py-6 text-center text-sm text-secondary">
-      正在加载第三方账号绑定…
-    </div>
+    <div v-if="loading" class="py-6 text-center text-sm text-secondary">正在加载外部账号绑定…</div>
 
     <template v-else>
       <div v-if="bindings.length" class="mb-4 divide-y divide-border-light">
@@ -24,12 +22,19 @@
             </span>
           </template>
           <template #action>
-            <el-button type="danger" text size="small" @click="openUnbind(binding)">解绑</el-button>
+            <el-button
+              v-if="passwordAllowed || passkeyAvailable"
+              type="danger"
+              text
+              size="small"
+              @click="openUnbind(binding)"
+              >解绑</el-button
+            >
           </template>
         </ZSettingItem>
       </div>
 
-      <ZEmptyState v-else illustration="account-binding" label="暂未绑定第三方账号" />
+      <ZEmptyState v-else illustration="account-binding" label="暂未绑定外部账号" />
 
       <el-dropdown
         v-if="availableProviders.length"
@@ -37,7 +42,7 @@
         trigger="click"
         @command="openBind"
       >
-        <el-button type="primary" :icon="PlusIcon">绑定第三方账号</el-button>
+        <el-button type="primary" :icon="PlusIcon">绑定外部账号</el-button>
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item
@@ -64,7 +69,7 @@
       <div>
         <el-alert type="warning" :closable="false" show-icon class="mb-4">
           <template #title>
-            绑定或解绑第三方账号会改变登录凭证，请重新验证当前 ZFile 账号。
+            绑定或解绑外部账号会改变登录凭证，请重新验证当前 ZFile 账号。
           </template>
         </el-alert>
         <el-form
@@ -162,7 +167,9 @@ import {
 import LinkIcon from '~icons/heroicons/link'
 import PlusIcon from '~icons/heroicons/plus'
 
+import { allowsLogin } from '~/utils/login-policy'
 interface SsoProvider {
+  id: number
   provider: string
   name: string
   icon: string
@@ -193,6 +200,10 @@ const props = withDefaults(
 
 const toast = useToast()
 const storageConfigStore = useStorageConfigStore()
+const canUse = (method: string) => allowsLogin(storageConfigStore.loginInfo.loginPolicy, method)
+const passwordAllowed = computed(
+  () => storageConfigStore.globalConfig.passwordLoginEnable !== false && canUse('password')
+)
 const loading = ref(false)
 const submitting = ref(false)
 const passkeySubmitting = ref(false)
@@ -249,8 +260,11 @@ const stepUpRules: FormRules = {
 }
 
 const availableProviders = computed(() => {
+  if (!passwordAllowed.value && !passkeyAvailable.value) return []
   const boundProviders = new Set(bindings.value.map((item) => item.provider))
-  return providers.value.filter((item) => !boundProviders.has(item.provider))
+  return providers.value.filter(
+    (item) => canUse('sso:' + item.id) && !boundProviders.has(item.provider)
+  )
 })
 
 watch(turnstileToken, (value) => {
@@ -288,14 +302,15 @@ const loadPasskeyAvailability = async () => {
       getPasskeyEnabledReq(),
       listPasskeysReq(false),
     ])
-    passkeyAvailable.value = enabledRes.data === true && (passkeyRes.data?.length || 0) > 0
+    passkeyAvailable.value =
+      canUse('passkey') && enabledRes.data === true && (passkeyRes.data?.length || 0) > 0
   } catch {
     passkeyAvailable.value = false
   }
 }
 
 const accountLabel = (binding: SsoBinding) => {
-  return binding.displayName || binding.externalUsername || binding.maskedEmail || '第三方账号'
+  return binding.displayName || binding.externalUsername || binding.maskedEmail || '外部账号'
 }
 
 const openBind = async (provider: string) => {
@@ -306,8 +321,8 @@ const openBind = async (provider: string) => {
 const openUnbind = async (binding: SsoBinding) => {
   try {
     await MessageBox.confirm(
-      `确定要解绑 ${binding.providerName} 的第三方账号吗？解绑后当前账号的现有会话将被撤销。`,
-      '解绑第三方账号',
+      `确定要解绑 ${binding.providerName} 的外部账号吗？解绑后当前账号的现有会话将被撤销。`,
+      '解绑外部账号',
       { confirmButtonText: '继续验证', cancelButtonText: '取消', type: 'warning' }
     )
     pendingOperation.value = { type: 'unbind', bindingId: binding.id }
@@ -319,6 +334,7 @@ const openUnbind = async (binding: SsoBinding) => {
 
 const openStepUp = async () => {
   if (passkeyAvailable.value && (await tryPasskeyStepUp())) return
+  if (!passwordAllowed.value) return toast.warning('没有可用的本地验证方式，请联系管理员')
   await openPasswordStepUp()
 }
 
@@ -362,7 +378,7 @@ const retryPasskeyStepUp = async () => {
 }
 
 const completeUnbind = () => {
-  toast.success('第三方账号已解绑，请重新登录')
+  toast.success('外部账号已解绑，请重新登录')
   clearToken()
   window.location.assign('/login')
 }

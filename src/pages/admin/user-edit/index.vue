@@ -38,12 +38,12 @@
           <template v-if="loadingExistingUser || headerFacts.length" #action>
             <span
               v-if="loadingExistingUser"
-              class="inline-block h-3.5 w-64 max-w-full animate-pulse rounded-zf-sm bg-border align-middle"
+              class="inline-block h-3.5 w-48 max-w-full animate-pulse rounded-zf-sm bg-border align-middle"
             ></span>
             <dl v-else class="zf-user-edit-facts">
               <div v-for="fact in headerFacts" :key="fact.label" class="zf-user-edit-facts__item">
                 <dt>{{ fact.label }}</dt>
-                <dd :class="{ 'font-mono': fact.mono }">{{ fact.value }}</dd>
+                <dd>{{ fact.value }}</dd>
               </div>
             </dl>
           </template>
@@ -98,12 +98,7 @@
               :changed-count="accountChangedCount"
               class="scroll-mt-4"
             >
-              <AdminSettingRow
-                title="账号状态"
-                description="停用后无法登录，存储源和权限配置会保留"
-                control-width="lg"
-                v-bind="rowBinding('enable')"
-              >
+              <AdminSettingRow title="账号状态" control-width="lg" v-bind="rowBinding('enable')">
                 <div class="flex w-full">
                   <el-switch v-model="userForm.enable" aria-label="账号状态" />
                 </div>
@@ -180,6 +175,18 @@
               </AdminSettingRow>
 
               <AdminSettingRow
+                v-if="!isIdentityReadonly && (userForm.id == null || userForm.id > 0)"
+                title="允许的登录方式"
+                control-width="lg"
+                v-bind="rowBinding('loginPolicy')"
+              >
+                <LoginPolicyField v-model="userForm.loginPolicy" />
+                <template v-if="userForm.availableLoginMethods?.length === 0" #sub
+                  ><p class="text-xs text-warning">当前账号没有可用的登录方式。</p></template
+                >
+              </AdminSettingRow>
+              <AdminSettingRow
+                v-if="allowsLogin(userForm.loginPolicy, 'password')"
                 title="密码"
                 :description="credentialReadonlyTip"
                 control-width="lg"
@@ -457,7 +464,6 @@
               hue="amber"
               :icon="ShieldCheckIcon"
               title="安全凭证"
-              description="用户自己绑定的登录方式，管理员只能查看和移除，移除后立即生效"
               class="scroll-mt-4"
             >
               <UserSecuritySection :user-id="currentUserId" @summary="securitySummary = $event" />
@@ -580,6 +586,8 @@ import {
 } from '~/composables/admin/usePermissionTemplate'
 import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
 import useSettingFieldChanges from '~/composables/admin/useSettingFieldChanges'
+import LoginPolicyField from '~/components/admin/user/LoginPolicyField.vue'
+import { allowsLogin } from '~/utils/login-policy'
 import { USER_ROW_FIELDS, USER_SECTION_ROWS, provideUserEditFieldChanges } from './user-edit-fields'
 import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
 import type { PermissionGroup } from '~/types/admin/permission-group'
@@ -587,7 +595,7 @@ import type { AdminHue } from '~/types/admin/hue'
 import type { StorageSourceAdminItem } from '~/types/admin/storage'
 import { normalizeRouteValue } from '~/utils/route-value'
 import { canUseRootPathVariables, validateRootPathTemplate } from '~/utils/user-root-path-template'
-import { ADMIN_ID, ANONYMOUS_ID, NEW_USER_TEMPLATE_ID } from '~/constant/user'
+import { ANONYMOUS_ID, NEW_USER_TEMPLATE_ID } from '~/constant/user'
 import { resolveUserEditProfile } from '~/composables/admin/user/user-edit-profile'
 
 import CircleStackIcon from '~icons/heroicons/circle-stack'
@@ -662,6 +670,8 @@ interface UserEditData {
   nickname: string
   email: string | null
   password?: string
+  availableLoginMethods?: string[]
+  loginPolicy?: string
   emailVerified: boolean
   enable: boolean
   createTime: string
@@ -715,6 +725,7 @@ const userForm = ref<UserEditData>({
   nickname: '',
   email: '',
   password: '',
+  loginPolicy: 'inherit',
   emailVerified: false,
   enable: true,
   createTime: '',
@@ -770,14 +781,6 @@ const loadingExistingUser = computed(() => loadingUser.value && !!currentUserId)
 const isAnonymousUser = computed(() => userForm.value?.id === ANONYMOUS_ID)
 const userProfile = computed(() => resolveUserEditProfile(userForm.value))
 
-const roleLabel = computed(() => {
-  const id = userForm.value.id
-  if (id === NEW_USER_TEMPLATE_ID) return '新用户默认权限'
-  if (id === ADMIN_ID) return '内置管理员用户'
-  if (id === ANONYMOUS_ID) return '匿名访问权限'
-  return userProfile.value.label || '普通用户'
-})
-
 const pageTitle = computed(() => {
   if (userForm.value?.id === NEW_USER_TEMPLATE_ID) return '新用户默认权限'
   if (isAnonymousUser.value) return '匿名访问权限'
@@ -809,11 +812,10 @@ const statusBadge = computed(() => {
 
 const headerFacts = computed(() => {
   if (!currentUserId) return []
-  const facts: { label: string; value: string; mono?: boolean }[] = []
+  const facts: { label: string; value: string }[] = []
   const saved = getSaved()
   const username = saved?.username || userForm.value.username
-  if (username) facts.push({ label: '用户名', value: username, mono: true })
-  facts.push({ label: '角色', value: roleLabel.value })
+  if (username) facts.push({ label: '用户名', value: username })
   const created = userForm.value.createTime
   if (created) facts.push({ label: '创建于', value: String(created).slice(0, 10) })
   return facts
@@ -1234,8 +1236,14 @@ const submitUser = async () => {
   })
   const valid = await adminUserFormRef.value?.validate().catch(() => false)
   if (!valid) return
+  if (userForm.value.loginPolicy === '') return toast.warning('请至少选择一种登录方式')
   const payload = {
     ...userForm.value,
+    loginPolicy:
+      currentUserId && userForm.value.loginPolicy === getSaved()?.loginPolicy
+        ? undefined
+        : userForm.value.loginPolicy,
+    password: allowsLogin(userForm.value.loginPolicy, 'password') ? userForm.value.password : '',
     userStorageSourceList: userForm.value.userStorageSourceList.map(
       ({
         storageProxyLimitSpeed: _storageProxyLimitSpeed,
@@ -1407,7 +1415,7 @@ const ElTableColumn = TableColumn<UserStorageSourceRow>
 }
 
 .zf-user-edit-facts__item {
-  @apply flex items-baseline gap-1.5;
+  @apply flex items-center gap-1.5;
 
   dt {
     @apply text-secondary;

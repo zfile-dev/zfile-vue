@@ -3,7 +3,7 @@
     <ZIllustration name="account-binding" />
     <h3 class="mt-4 text-base font-semibold text-primary">还没有登录方式</h3>
     <p class="mt-1.5 max-w-xl text-sm leading-6 text-secondary">
-      选择一个服务商开始，配置并测试通过后，登录页会出现对应的登录按钮。
+      选择服务商并填写凭据。创建后，登录页会显示对应入口。
     </p>
 
     <div class="sso-empty__grid">
@@ -16,7 +16,7 @@
         @click="emit('select', template.provider)"
       >
         <span class="sso-empty__logo">
-          <ImageSourceIcon :icon="template.icon" :click-preview="false" :size="22" />
+          <SsoProviderIcon :icon="template.icon" :size="22" />
         </span>
         <span class="break-words text-sm font-medium text-primary">{{ template.name }}</span>
       </button>
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import SsoProviderIcon from './SsoProviderIcon.vue'
 import type { SsoTemplateOption } from '../types'
 import ZIllustration from '~/components/ZIllustration.vue'
 import KeyIcon from '~icons/heroicons/key'

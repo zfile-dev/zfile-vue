@@ -30,7 +30,13 @@ export const getEmailLoginConfigReq = (entry: string): Promise<ApiResponse<boole
   axios({ url: '/user/login/email/config', method: 'get', data: { entry } })
 
 export const sendLoginEmailCodeReq = (email: string, entry: string): Promise<ApiResponse<void>> =>
-  axios({ url: '/user/login/email/code', method: 'post', data: { email }, params: { entry } })
+  axios({
+    url: '/user/login/email/code',
+    method: 'post',
+    data: { email },
+    params: { entry },
+    config: { showDefaultMsg: false },
+  })
 
 export const emailLoginReq = (
   data: {

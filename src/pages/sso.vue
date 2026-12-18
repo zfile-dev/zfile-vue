@@ -35,12 +35,12 @@
         </div>
 
         <el-alert type="warning" :closable="false" show-icon class="mb-5">
-          <template #title> 此第三方账号尚未绑定，请验证并绑定已有 ZFile 账号。 </template>
+          <template #title> 该外部账号尚未绑定，请验证并绑定已有 ZFile 账号。 </template>
         </el-alert>
 
         <div class="mb-5 rounded-zf-md border border-border-light bg-zf-tile p-3 text-sm">
           <div class="font-medium text-primary">
-            {{ externalAccount?.displayName || externalAccount?.username || '第三方账号' }}
+            {{ externalAccount?.displayName || externalAccount?.username || '外部账号' }}
           </div>
           <div v-if="externalAccount?.username" class="mt-1 text-secondary">
             用户名：{{ externalAccount.username }}
@@ -61,6 +61,7 @@
         </el-alert>
 
         <el-form
+          v-if="passwordEnabled"
           ref="bindingFormRef"
           :model="bindingForm"
           :rules="bindingRules"
@@ -120,8 +121,11 @@
           </el-button>
         </el-form>
 
+        <p v-if="!passkeyAvailable && !passwordEnabled" class="text-sm text-warning">
+          没有可用的本地验证方式，请联系管理员。
+        </p>
         <template v-if="passkeyAvailable">
-          <div class="relative my-4">
+          <div v-if="passwordEnabled" class="relative my-4">
             <div class="absolute inset-0 flex items-center">
               <div class="w-full border-t border-border-light" />
             </div>
@@ -216,6 +220,7 @@ interface ExchangeData {
   loginResult?: LoginResult
   bindingToken?: string
   secondFactorToken?: string
+  passwordEnabled?: boolean
   passkeyEnabled?: boolean
   provider?: ProviderSummary
   externalAccount?: ExternalAccountSummary
@@ -236,6 +241,7 @@ const bindingToken = ref('')
 const secondFactorToken = ref('')
 const secondFactorError = ref('')
 const submitting = ref(false)
+const passwordEnabled = ref(true)
 const passkeyEnabled = ref(false)
 const passkeyLoading = ref(false)
 const bindingFormRef = ref<FormInstance>()
@@ -394,6 +400,7 @@ const handleExchangeData = (data: ExchangeData) => {
     provider.value = data.provider
     externalAccount.value = data.externalAccount
     bindingToken.value = data.bindingToken || ''
+    passwordEnabled.value = data.passwordEnabled !== false
     passkeyEnabled.value = data.passkeyEnabled === true
     status.value = 'bind_required'
     void loadLoginVerifyMode('', '').catch(() => {})
@@ -405,7 +412,7 @@ const handleExchangeData = (data: ExchangeData) => {
     return
   }
   status.value = 'success'
-  successMessage.value = '第三方账号绑定成功。'
+  successMessage.value = '外部账号绑定成功。'
 }
 
 const confirmBinding = async () => {
@@ -473,7 +480,7 @@ const verifySecondFactor = async (code: string) => {
     handleExchangeData(response.data)
   } catch (error) {
     secondFactorError.value = getErrorMessage(error, '双因素认证失败')
-    if (getErrorCode(error) === '42015') {
+    if (['42015', '42023'].includes(getErrorCode(error))) {
       errorMessage.value = secondFactorError.value
       status.value = 'error'
     }

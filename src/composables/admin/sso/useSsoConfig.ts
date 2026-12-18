@@ -18,7 +18,6 @@ const normalizeItem = (item: SsoConfigItem): SsoConfigItem => ({
   displayNameField: item.displayNameField || '',
   usernameField: item.usernameField || '',
   emailField: item.emailField || '',
-  avatarField: item.avatarField || '',
   weworkCorpId: item.weworkCorpId || '',
   weworkAgentId: item.weworkAgentId || '',
   weworkCorpSecret: item.weworkCorpSecret || '',

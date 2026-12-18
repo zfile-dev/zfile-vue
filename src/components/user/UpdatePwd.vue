@@ -4,11 +4,12 @@
     :form-data="form"
     class="zf-dialog--mobile-90 zf-update-pwd-dialog"
     size="sm"
-    title="修改密码"
+    :title="hasPassword === false ? '设置密码' : '修改密码'"
     :icon="ShieldCheckIcon"
     :loading="submitting"
     :show-footer="false"
     @opened="loadPasswordState"
+    @closed="hasPassword = undefined"
   >
     <el-form
       ref="formRef"
@@ -19,6 +20,20 @@
       class="zf-dialog-form"
       @keyup.enter="submitForm"
     >
+      <div v-if="hasPassword === false && username">
+        <div class="mb-1 text-sm text-regular">ZFile 登录名</div>
+        <div class="flex items-center gap-2">
+          <span class="select-all break-all font-mono text-sm text-primary">{{ username }}</span>
+          <ZCopyButton
+            :text="username"
+            label="登录名"
+            size="md"
+            @mousedown.prevent
+            @keyup.enter.stop
+          />
+        </div>
+        <p class="mt-1 text-xs text-secondary">设置后可用此登录名和密码登录。</p>
+      </div>
       <el-form-item v-if="hasPassword" prop="oldPassword" :required="hasPassword">
         <template #label>原密码</template>
         <el-input
@@ -68,7 +83,7 @@
       <div class="flex justify-end gap-3">
         <el-button class="min-w-24" :disabled="submitting" @click="close">取消</el-button>
         <el-button type="primary" class="min-w-24" :loading="submitting" @click="submitForm">
-          确认修改
+          {{ hasPassword === false ? '设置密码' : '确认修改' }}
         </el-button>
       </div>
     </template>
@@ -76,6 +91,8 @@
 </template>
 
 <script setup lang="ts">
+import useStorageConfigStore from '~/stores/storage-config'
+import ZCopyButton from '~/components/ZCopyButton.vue'
 import { useInputAutofocus } from '~/composables/useInputAutofocus'
 import { ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { getCurrentUserEmailReq, updatePwdReq } from '~/api/home/user'
@@ -125,7 +142,9 @@ const formRef = ref<FormInstance>()
 const oldPasswordInputRef = ref<InputInstance>()
 const newPasswordInputRef = ref<InputInstance>()
 const submitting = ref(false)
-const hasPassword = ref(false)
+const storageConfigStore = useStorageConfigStore()
+const username = computed(() => storageConfigStore.loginInfo.username)
+const hasPassword = ref<boolean>()
 let { visible, closeDialog, openDialog } = useDialogFn(formRef)
 
 const form = ref({
@@ -142,7 +161,7 @@ const focusFirstInput = useInputAutofocus(
 const loadPasswordState = async () => {
   const previousFocus = document.activeElement
   const res = await getCurrentUserEmailReq()
-  hasPassword.value = res.data?.hasPassword === true
+  hasPassword.value = res.data?.hasPassword
   if (document.activeElement === previousFocus) void focusFirstInput()
 }
 

@@ -119,7 +119,8 @@ const loadTurnstileScript = () => {
 
 export default function useTurnstile(
   containerRef: Ref<HTMLElement | null | undefined>,
-  action = DEFAULT_TURNSTILE_ACTION
+  action = DEFAULT_TURNSTILE_ACTION,
+  errorMessages?: Readonly<Record<string, string>>
 ) {
   const { isDark } = useDarks()
   const turnstileToken = ref('')
@@ -131,6 +132,7 @@ export default function useTurnstile(
   const currentSiteKey = ref('')
 
   const clearState = () => {
+    turnstileError.value = ''
     turnstileToken.value = ''
     turnstileReady.value = false
   }
@@ -185,6 +187,7 @@ export default function useTurnstile(
         size: turnstileWidgetSize.value,
         theme: isDark.value ? 'dark' : 'light',
         callback: (token: string) => {
+          turnstileError.value = ''
           turnstileToken.value = token
           turnstileReady.value = true
           settleTurnstileRender(container, turnstileWidgetSize.value, () => {
@@ -198,7 +201,8 @@ export default function useTurnstile(
         'error-callback': (errorCode?: string) => {
           turnstileToken.value = ''
           turnstileReady.value = false
-          turnstileError.value = errorCode ? `验证失败 (${errorCode})` : '验证失败'
+          const message = (errorCode && errorMessages?.[errorCode]) || '验证失败'
+          turnstileError.value = errorCode ? `${message} (${errorCode})` : message
           turnstileLoading.value = false
           return true
         },

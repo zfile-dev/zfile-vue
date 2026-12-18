@@ -1,8 +1,9 @@
-import type { FormInstance, FormItemProp, FormRules } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import type { Ref } from 'vue'
 import type { SsoConfigItem } from '~/composables/admin/sso/types'
 import { checkProviderDuplicateReq, getWellKnownEndpointReq } from '~/api/admin/admin-sso'
 import { buildOidcDiscoveryUrl, isValidOidcIssuerUrl } from '~/utils/oidc'
+import { revealSsoErrors } from './ssoFormSections'
 
 type Validator = (_rule: unknown, value: string, callback: (error?: Error) => void) => void
 
@@ -23,7 +24,7 @@ export const useSsoEditForm = (draft: Ref<SsoConfigItem>, isCustom: Ref<boolean>
   const toast = useToast()
   const formRef = ref<FormInstance>()
   const discovering = ref(false)
-  const advancedOpen = ref<string[]>([])
+  const expandedSections = ref<string[]>([])
   const lastIssuer = ref('')
   const lastDiscoveryUrl = ref('')
 
@@ -70,6 +71,7 @@ export const useSsoEditForm = (draft: Ref<SsoConfigItem>, isCustom: Ref<boolean>
 
   const rules = computed<FormRules>(() => {
     const isWework = protocol.value === 'WEWORK'
+    const fixedEndpoints = isWework || protocol.value === 'DINGTALK'
     const isOidc = protocol.value === 'OIDC'
     const isOauth2 = protocol.value === 'OAUTH2'
     return {
@@ -80,10 +82,10 @@ export const useSsoEditForm = (draft: Ref<SsoConfigItem>, isCustom: Ref<boolean>
       clientSecret: when(!isWework, '请填写 Client Secret'),
       weworkCorpId: when(isWework, '请填写企业 ID'),
       weworkAgentId: when(isWework, '请填写应用 AgentId'),
-      authUrl: when(!isWework, '请填写授权地址'),
-      tokenUrl: when(!isWework, '请填写 Token 地址'),
+      authUrl: when(!fixedEndpoints, '请填写授权地址'),
+      tokenUrl: when(!fixedEndpoints, '请填写 Token 地址'),
       userInfoUrl: when(isOauth2, '请填写用户信息地址'),
-      scope: isWework
+      scope: fixedEndpoints
         ? []
         : [required('请填写授权范围'), { validator: scopeValidator, trigger: 'blur' }],
       issuer: isOidc
@@ -100,7 +102,7 @@ export const useSsoEditForm = (draft: Ref<SsoConfigItem>, isCustom: Ref<boolean>
   const resetTracking = () => {
     lastIssuer.value = draft.value.issuer.trim()
     lastDiscoveryUrl.value = draft.value.discoveryUrl.trim()
-    advancedOpen.value = []
+    expandedSections.value = []
   }
 
   const clearEndpoints = () => {
@@ -170,20 +172,11 @@ export const useSsoEditForm = (draft: Ref<SsoConfigItem>, isCustom: Ref<boolean>
       (!item.authUrl.trim() || !item.tokenUrl.trim() || !item.jwksUrl.trim())
     if (needsDiscovery && !(await discover(true))) return false
 
-    let invalidFields: FormItemProp[] = []
-    const valid = await formRef.value
-      ?.validate((_valid, fields) => {
-        invalidFields = Object.keys(fields || {})
-      })
-      .catch(() => false)
+    const valid = await formRef.value?.validate().catch(() => false)
     if (valid) return true
     const inline = isCustom.value && protocol.value === 'OAUTH2' ? CUSTOM_OAUTH2_INLINE : []
     const advanced = ADVANCED_FIELDS.filter((field) => !inline.includes(field))
-    if (invalidFields.some((field) => advanced.includes(String(field)))) {
-      advancedOpen.value = ['advanced']
-      await nextTick()
-      formRef.value?.scrollToField(invalidFields[0])
-    }
+    await revealSsoErrors(formRef.value, protocol.value, expandedSections, advanced)
     return false
   }
 
@@ -191,7 +184,7 @@ export const useSsoEditForm = (draft: Ref<SsoConfigItem>, isCustom: Ref<boolean>
     formRef,
     rules,
     discovering,
-    advancedOpen,
+    expandedSections,
     resetTracking,
     handleIssuerChange,
     handleDiscoveryUrlChange,

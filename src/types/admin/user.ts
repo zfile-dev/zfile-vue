@@ -16,7 +16,23 @@ export type UserStorageSourceDetail = {
   permissions: string[]
 }
 
+export interface BatchUserPermissionRequest {
+  storageIds: number[]
+  userIds: number[]
+  operation: 'ADD' | 'REMOVE' | 'REPLACE'
+  enableAccess: boolean
+  permissions: string[]
+}
+
+export type UserSsoProvider = {
+  provider: string
+  name: string
+  enabled: boolean
+}
+
 export type UserDetail = {
+  loginPolicy?: string
+  availableLoginMethods?: string[]
   id: number
   username: string
   nickname: string
@@ -30,6 +46,7 @@ export type UserDetail = {
   twoFaEnabled?: boolean
   passkeyCount?: number
   ssoBindingCount?: number
+  ssoProviders?: UserSsoProvider[]
   ldapManaged?: boolean
   adminLoginRedirect?: string | null
 }
@@ -73,7 +90,6 @@ export type UserSsoBinding = {
   externalUsername?: string
   maskedEmail?: string
   displayName?: string
-  avatar?: string
   providerEnabled: boolean
   createdAt?: string
   lastLoginAt?: string

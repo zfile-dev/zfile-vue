@@ -17,7 +17,11 @@
           前往后台
         </el-dropdown-item>
         <template v-if="!ldapManaged">
-          <el-dropdown-item class="zf-menu-option" @click="emit('updatePassword')">
+          <el-dropdown-item
+            v-if="passwordEnabled !== false && allowsLogin(loginPolicy, 'password')"
+            class="zf-menu-option"
+            @click="emit('updatePassword')"
+          >
             <i-lucide-lock-keyhole class="h-4 w-4 shrink-0" aria-hidden="true" />
             修改密码
           </el-dropdown-item>
@@ -26,7 +30,7 @@
             邮箱管理
           </el-dropdown-item>
           <el-dropdown-item
-            v-if="passkeyEnabled"
+            v-if="passkeyEnabled && allowsLogin(loginPolicy, 'passkey')"
             class="zf-menu-option"
             @click="emit('managePasskey')"
           >
@@ -35,7 +39,7 @@
           </el-dropdown-item>
           <el-dropdown-item class="zf-menu-option" @click="emit('manageSso')">
             <i-lucide-link class="h-4 w-4 shrink-0" aria-hidden="true" />
-            第三方账号
+            OAuth2 / OIDC 账号
           </el-dropdown-item>
         </template>
         <el-dropdown-item
@@ -56,7 +60,10 @@
 </template>
 
 <script setup lang="ts">
+import { allowsLogin } from '~/utils/login-policy'
 const props = defineProps<{
+  passwordEnabled?: boolean
+  loginPolicy?: string
   username?: string
   nickname?: string
   isAdmin: boolean

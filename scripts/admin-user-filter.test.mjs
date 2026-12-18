@@ -1,24 +1,14 @@
+import { loadModule as load } from './test-module.mjs'
+import * as pinyin from 'pinyin-pro'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
 
-const require = createRequire(import.meta.url)
-const load = async (path) => {
-  const source = await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  vm.runInNewContext(outputText, { exports, require, console })
-  return exports
-}
 const { parseUserFilterInput, userFilterParams, formatUserFilter, userOptionLabel } = await load(
   'utils/admin-user-filter.ts'
 )
-const { createPinyinMatcher } = await load('composables/usePinyinSelectFilter.ts')
+const { createPinyinMatcher } = await load('composables/usePinyinSelectFilter.ts', {
+  'pinyin-pro': pinyin,
+})
 const plain = (value) => JSON.parse(JSON.stringify(value))
 
 test('自由输入保留纯数字用户名，显式 #ID 才按用户 ID 查询', () => {

@@ -36,8 +36,21 @@
             keyword-prop="keyword"
             keyword-placeholder="用户名、昵称或邮箱"
             :loading="loading"
+            :selected-count="selected.length"
+            @clear-selection="tableRef?.clearSelection()"
             @apply="applyFilters"
           >
+            <template #selection>
+              <el-button
+                :disabled="loading || !policyIds.length"
+                @click="policyDialog?.open(policyIds)"
+                >调整登录方式</el-button
+              >
+              <el-button type="primary" :disabled="loading || !!loadError" @click="openBatch">
+                <i-heroicons-shield-check class="mr-1 h-4 w-4" aria-hidden="true" />
+                批量设置权限
+              </el-button>
+            </template>
             <template #lead>
               <el-tooltip
                 :disabled="!isUserLimitReached"
@@ -92,6 +105,17 @@
               </el-dropdown>
             </template>
             <template #filters="{ draft }">
+              <el-form-item label="登录方式">
+                <el-tree-select
+                  v-model="draft.loginMethod"
+                  :data="loginFilters"
+                  aria-label="筛选登录方式"
+                  popper-class="zf-user-login-filter"
+                  clearable
+                  default-expand-all
+                  placeholder="全部"
+                />
+              </el-form-item>
               <el-form-item label="启用状态">
                 <el-select v-model="draft.enable" clearable placeholder="全部">
                   <el-option label="启用" :value="true" />
@@ -115,6 +139,12 @@
           </AdminTableFilterBar>
         </template>
 
+        <ListLoadError
+          v-if="loadError"
+          :message="loadError"
+          :has-data="showList"
+          @retry="loadData"
+        />
         <AdminTableSkeleton
           v-if="initialLoading"
           :columns="userTableSkeletonColumns"
@@ -124,8 +154,10 @@
         />
 
         <ElTablePlus
-          v-else
+          v-if="showList"
+          ref="tableRef"
           v-loading="loading"
+          selection-key="id"
           :card-below="cardBelow"
           :size="globalConfigStore.adminTable.size"
           :data="userListData"
@@ -133,6 +165,7 @@
             prop: searchParam.sortField,
             order: searchParam.sortAsc ? 'ascending' : 'descending',
           }"
+          @selection-change="selected = $event"
           @sort-change="sortChange"
         >
           <template #card-header>
@@ -167,7 +200,8 @@
               >
             </div>
           </template>
-          <ElTableColumnPlus sortable="custom" min-width="240" prop="username" label="用户">
+          <ElTableColumnPlus type="selection" width="42" :selectable="canGrant" />
+          <ElTableColumnPlus sortable="custom" min-width="224" prop="username" label="用户">
             <template #default="{ row }">
               <AdminUserCell :name="row.nickname || row.username" size="lg" strong>
                 <template #tags>
@@ -199,7 +233,7 @@
               />
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus min-width="260" label="存储源">
+          <ElTableColumnPlus min-width="228" label="存储源">
             <template #default="{ row }">
               <el-popover
                 v-if="row.userStorageSourceList.length"
@@ -259,7 +293,13 @@
               <span v-else class="text-placeholder">—</span>
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus min-width="170" label="账号安全">
+          <ElTableColumnPlus min-width="190" label="登录方式">
+            <template #header><span class="hidden xl:inline">允许的</span>登录方式</template>
+            <template #default="{ row }">
+              <UserLoginMethods :user="row" :app-names="appNames" />
+            </template>
+          </ElTableColumnPlus>
+          <ElTableColumnPlus min-width="196" label="账号安全">
             <template #default="{ row }">
               <div class="flex flex-wrap items-center gap-1">
                 <span v-if="row.twoFaEnabled" class="zf-user-list__sec zf-user-list__sec--ok">
@@ -277,19 +317,21 @@
                   <i-heroicons-finger-print class="h-3 w-3" aria-hidden="true" />
                   Passkey {{ row.passkeyCount }}
                 </span>
-                <span
-                  v-if="row.ssoBindingCount > 0"
-                  class="zf-user-list__sec"
-                  :title="`已绑定 ${row.ssoBindingCount} 个 OAuth2 / OIDC 账号`"
-                >
+                <UserSsoBadges
+                  v-if="row.ssoProviders?.length"
+                  :providers="row.ssoProviders"
+                  :icons="providerIcons"
+                />
+                <span v-else-if="row.ssoBindingCount > 0" class="zf-user-list__sec">
                   <i-heroicons-link class="h-3 w-3" aria-hidden="true" />
-                  OAuth2 {{ row.ssoBindingCount }}
+                  单点登录 {{ row.ssoBindingCount }}
                 </span>
                 <span
                   v-if="
                     !hasExtraSecurityBadge(row) &&
                     !row.twoFaEnabled &&
                     !(row.passkeyCount > 0) &&
+                    !row.ssoProviders?.length &&
                     !(row.ssoBindingCount > 0)
                   "
                   class="text-placeholder"
@@ -352,6 +394,7 @@
                     </button>
                   </template>
                 </el-popconfirm>
+                <span v-else aria-hidden="true" class="w-7 shrink-0" />
               </div>
             </template>
           </ElTableColumnPlus>
@@ -359,7 +402,9 @@
             <ZEmptyState v-if="hasFilters" illustration="filter" compact label="没有符合条件的用户">
               <el-button
                 size="small"
-                @click="applyFilters({ keyword: '', enable: null, dateFrom: '', dateTo: '' })"
+                @click="
+                  applyFilters({ keyword: '', loginMethod: '', enable: null, searchDate: [] })
+                "
               >
                 重置筛选
               </el-button>
@@ -382,17 +427,25 @@
         </ElTablePlus>
       </AdminTablePageLayout>
 
+      <BatchLoginPolicyDialog ref="policyDialog" @saved="afterBatch" />
+      <UserBatchPermissionDialog
+        ref="batchDialog"
+        :submit="batchUserPermissionsReq"
+        @saved="afterBatch"
+      />
       <UserCopyDialog @close="handleCopyClosed" />
     </AdminSettingLayout>
   </div>
 </template>
 
 <script setup lang="ts">
+import ListLoadError from '~/components/common/ListLoadError.vue'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
 import { dateValueFormat, defaultTime, formatPathForDisplay, shortcuts } from '~/utils'
 
 import useUserListExtension from '~/composables/admin/user/useUserListExtension'
 import {
+  batchUserPermissionsReq,
   getUserListReq,
   getUserOptionsReq,
   deleteUserReq,
@@ -400,6 +453,14 @@ import {
 } from '~/api/admin/admin-user'
 import AdminTableSkeleton from '~/components/admin/shared/AdminTableSkeleton.vue'
 import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
+import { loadSsoLoginListReq } from '~/api/home/login'
+import type { UserDetail } from '~/types/admin/user'
+import BatchLoginPolicyDialog from '~/components/admin/user/BatchLoginPolicyDialog.vue'
+import { loginOptionsReq as listApps } from '~/api/admin/admin-sso'
+import UserLoginMethods from './components/UserLoginMethods.vue'
+import { localLoginMethods } from '~/utils/login-policy'
+import UserBatchPermissionDialog from '~/components/admin/user/UserBatchPermissionDialog.vue'
+import UserSsoBadges from '~/components/admin/user/UserSsoBadges.vue'
 import UserCopyDialog from '~/components/admin/user/UserCopyDialog.vue'
 import ZInfoCard from '~/components/ZInfoCard.vue'
 import ZStatusBadge from '~/components/ZStatusBadge.vue'
@@ -423,10 +484,12 @@ const toast = useToast()
 const globalConfigStore = useGlobalConfigStore()
 
 const userTableSkeletonColumns: AdminTableSkeletonColumn[] = [
-  { minWidth: 240, type: 'avatar', lines: 2 },
+  { width: 42, type: 'checkbox' },
+  { minWidth: 224, type: 'avatar', lines: 2 },
   { width: 96, type: 'switch' },
-  { minWidth: 260 },
-  { minWidth: 170, type: 'badge' },
+  { minWidth: 228 },
+  { minWidth: 190, type: 'badge' },
+  { minWidth: 196, type: 'badge' },
   { width: 120 },
   { width: 145, type: 'actions', actionCount: 3, align: 'right' },
 ]
@@ -459,7 +522,18 @@ const {
 } = useUserListExtension()
 hiddenUserIds.forEach((id) => systemPermissionUserIds.add(id))
 
+const appNames = ref(new Map<string, string>())
+const loginFilters = computed(() => {
+  const apps = Array.from(appNames.value, ([value, label]) => ({ value, label }))
+  return [
+    { value: 'inherit', label: '跟随系统设置' },
+    ...localLoginMethods,
+    ...(apps.length ? [{ value: 'sso', label: '单点登录', children: apps }] : []),
+    { value: 'none', label: '暂无可用登录方式' },
+  ]
+})
 type UserListSearchParam = {
+  loginMethod?: string
   keyword: string
   enable: boolean | null
   dateFrom: string
@@ -478,6 +552,7 @@ interface UserListRow {
 
 const searchParam = reactive<UserListSearchParam>({
   keyword: '',
+  loginMethod: '',
   enable: null,
   dateFrom: '',
   dateTo: '',
@@ -487,6 +562,14 @@ const searchParam = reactive<UserListSearchParam>({
 })
 
 const filterFields: AdminTableFilterField[] = [
+  {
+    prop: 'loginMethod',
+    label: '登录方式',
+    format: (value) =>
+      appNames.value.get(String(value)) ??
+      loginFilters.value.find((i) => i.value === value)?.label ??
+      String(value),
+  },
   {
     prop: 'enable',
     label: '启用状态',
@@ -536,20 +619,61 @@ const {
   loading,
   initialLoading,
   pageData: userListData,
-  loadData,
+  showList,
+  loadError,
+  reload: loadData,
 } = useAdminPagedList(() => {
   const filteredQuery = hasFilters.value
-  return getUserListReq(searchParam).then((res) => {
-    const visibleUsers = res.data.filter((user) => !systemPermissionUserIds.has(user.id))
+  const { loginMethod, ...query } = searchParam
+  return getUserListReq(query).then((res) => {
+    const visibleUsers = res.data.filter((user) => {
+      if (systemPermissionUserIds.has(user.id)) return false
+      if (!loginMethod) return true
+      if (user.ldapManaged) return false
+      if (loginMethod === 'inherit') return user.loginPolicy === 'inherit'
+      if (loginMethod === 'none') return user.availableLoginMethods?.length === 0
+      return user.availableLoginMethods?.includes(loginMethod)
+    })
     if (!filteredQuery) {
       totalBusinessUserCount.value = visibleUsers.length
     }
     return {
       data: visibleUsers,
+      dataCount: visibleUsers.length,
     }
   })
 })
 
+const tableRef = useTemplateRef('tableRef')
+const batchDialog = useTemplateRef('batchDialog')
+const selected = ref<UserDetail[]>([])
+const policyDialog = useTemplateRef('policyDialog')
+const policyIds = computed(() =>
+  selected.value.filter((user) => user.id > 2 && !user.ldapManaged).map((user) => user.id)
+)
+const canGrant = (row: UserDetail) => row.id > guestId
+function openBatch() {
+  batchDialog.value?.open(
+    selected.value.map((u) => ({ userId: u.id, name: u.nickname, username: u.username }))
+  )
+}
+function afterBatch() {
+  tableRef.value?.clearSelection()
+  void loadData()
+}
+
+const providerIcons = shallowRef(new Map<string, string>())
+watch(userListData, (users) => {
+  if (providerIcons.value.size || !users.some((u) => u.ssoProviders?.length)) return
+  // 图标只读一次。即使登录入口不可用，用户列表仍可按绑定摘要显示名称。
+  loadSsoLoginListReq()
+    .then(({ data }) => {
+      providerIcons.value = new Map(data.map((p) => [p.provider, p.icon]))
+    })
+    .catch(() => {
+      providerIcons.value = new Map()
+    })
+})
 const applyFilters = (patch: Partial<UserListSearchParam>) => {
   Object.assign(searchParam, patch)
   loadData()
@@ -564,6 +688,9 @@ const sortChange = (sort: { prop: string; order: string | null }) => {
 onMounted(() => {
   loadData()
   loadUserListExtension()
+  void listApps().then(({ data }) => {
+    appNames.value = new Map(data.map((app) => ['sso:' + app.id, app.name]))
+  })
 })
 
 const addUserAction = () => {
@@ -622,6 +749,19 @@ meta:
 </route>
 
 <style scoped>
+:global(.zf-user-login-filter .el-select-dropdown__wrap) {
+  max-height: min(30rem, 50dvh);
+}
+
+:global(.zf-user-login-filter .el-tree) {
+  --el-tree-node-content-height: 2.25rem;
+  @apply px-1.5;
+}
+
+:global(.zf-user-login-filter .el-tree-node__content) {
+  @apply rounded-zf-md;
+}
+
 .zf-user-list__storages {
   @apply flex min-w-0 max-w-full cursor-default items-center gap-1;
 }

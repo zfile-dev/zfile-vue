@@ -51,17 +51,14 @@ const createEmptyDraft = (): SsoCreateFormModel => ({
   displayNameField: 'name',
   usernameField: 'preferred_username',
   emailField: 'email',
-  avatarField: 'picture',
+  defaultLoginPolicy: 'inherit',
   unboundPolicy: 'BIND_ONLY',
   identityConfigConfirmed: true,
   enabled: true,
   serviceAddress: '',
 })
 
-export const useSsoCreateForm = (
-  serverAddress: Readonly<Ref<string>>,
-  create: (draft: SsoConfigDraft) => void
-) => {
+export const useSsoCreateForm = (serverAddress: Readonly<Ref<string>>) => {
   const toast = useToast()
   const formRef = ref<FormInstance>()
   const selectedProvider = ref<string | null>(null)
@@ -133,10 +130,16 @@ export const useSsoCreateForm = (
     serviceAddress: requiresServiceAddress.value
       ? [requiredRule(`请填写${serviceAddressLabel.value}`)]
       : [],
-    authUrl: formData.protocolType === 'WEWORK' ? [] : [requiredRule('请填写授权地址')],
-    tokenUrl: formData.protocolType === 'WEWORK' ? [] : [requiredRule('请填写 Token 地址')],
+    authUrl: ['WEWORK', 'DINGTALK'].includes(formData.protocolType)
+      ? []
+      : [requiredRule('请填写授权地址')],
+    tokenUrl: ['WEWORK', 'DINGTALK'].includes(formData.protocolType)
+      ? []
+      : [requiredRule('请填写 Token 地址')],
     userInfoUrl: formData.protocolType === 'OAUTH2' ? [requiredRule('请填写用户信息地址')] : [],
-    scope: formData.protocolType === 'WEWORK' ? [] : [requiredRule('请填写授权范围')],
+    scope: ['WEWORK', 'DINGTALK'].includes(formData.protocolType)
+      ? []
+      : [requiredRule('请填写授权范围')],
     weworkCorpId: formData.protocolType === 'WEWORK' ? [requiredRule('请填写企业 ID')] : [],
     weworkAgentId: formData.protocolType === 'WEWORK' ? [requiredRule('请填写应用 AgentId')] : [],
     weworkCorpSecret: formData.protocolType === 'WEWORK' ? [requiredRule('请填写应用 Secret')] : [],
@@ -148,6 +151,9 @@ export const useSsoCreateForm = (
           ]
         : [],
     jwksUrl: formData.protocolType === 'OIDC' ? [requiredRule('请填写 JWKS 地址')] : [],
+    displayNameField: [requiredRule('请填写昵称字段')],
+    usernameField: [requiredRule('请填写登录用户名字段')],
+    emailField: [requiredRule('请填写邮箱字段')],
     subjectField:
       formData.protocolType === 'OAUTH2' ? [requiredRule('请填写账号唯一 ID 字段')] : [],
   }))
@@ -267,11 +273,13 @@ export const useSsoCreateForm = (
     const nextProtocol = protocol as SsoProtocolType
     if (formData.protocolType === nextProtocol) return
     formData.protocolType = nextProtocol
+    if (nextProtocol === 'OAUTH2' && !expandedSections.value.includes('mapping')) {
+      expandedSections.value.push('mapping')
+    }
     if (nextProtocol === 'OIDC') {
       formData.scope = 'openid profile email'
       formData.subjectField = ''
       formData.usernameField = 'preferred_username'
-      formData.avatarField = 'picture'
     } else {
       formData.scope = ''
       formData.issuer = ''
@@ -282,7 +290,6 @@ export const useSsoCreateForm = (
       if (nextProtocol === 'WEWORK') {
         formData.usernameField = 'userid'
         formData.emailField = 'biz_mail'
-        formData.avatarField = 'avatar'
       }
     }
     nextTick(() => formRef.value?.clearValidate())
@@ -302,7 +309,7 @@ export const useSsoCreateForm = (
     return true
   }
 
-  const submit = async () => {
+  const submit = async (): Promise<SsoConfigDraft | undefined> => {
     if (!formData.icon.trim()) formData.icon = SSO_DEFAULT_ICON
     const coreFields = [
       'name',
@@ -342,7 +349,7 @@ export const useSsoCreateForm = (
     if (!valid || !(await checkDuplicateProvider())) return
 
     const { serviceAddress: _serviceAddress, ...draft } = formData
-    create({ ...draft, id: null })
+    return { ...draft, id: null }
   }
 
   return {

@@ -3,6 +3,7 @@ import type { AdminUserOption } from '~/types/admin/user-filter'
 import { requestWithEncryptedPasswords } from '~/utils/password-transfer-crypto'
 import type {
   AdminUserPasskeyItem,
+  BatchUserPermissionRequest,
   UserSsoBinding,
   CheckUsernameDuplicateQuery,
   CopyUserPayload,
@@ -22,6 +23,21 @@ export const getUserListReq = (data?: UserListQuery): Promise<ApiResponse<UserDe
     data,
   })
 }
+
+export const batchLoginPolicyReq = (userIds: number[], loginPolicy: string) =>
+  axios<void>({
+    url: '/api/admin/user/login-policy/batch',
+    method: 'post',
+    data: { userIds, loginPolicy },
+  })
+
+export const batchUserPermissionsReq = (change: BatchUserPermissionRequest) =>
+  axios<void>({
+    url: '/api/admin/user/permissions/batch',
+    method: 'post',
+    data: { ...change },
+    config: { showDefaultMsg: false },
+  })
 
 export const updateUserEnableReq = (id: UserId, enable: boolean): Promise<ApiResponse<number>> => {
   return axios({

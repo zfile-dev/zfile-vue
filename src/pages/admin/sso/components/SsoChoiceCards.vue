@@ -10,7 +10,7 @@
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template #badge="{ option }">
-      <ZStatusBadge v-if="option.recommended" type="primary" size="sm">推荐</ZStatusBadge>
+      <ZStatusBadge v-if="option.recommended" type="primary">推荐</ZStatusBadge>
     </template>
   </AdminRadioCardGroup>
 </template>
