@@ -137,6 +137,7 @@ export default function useHeaderController(dialogActions: HeaderDialogActions) 
         username: '',
         nickname: '',
         adminLoginRedirect: '',
+        loginPolicy: undefined,
         ldapManaged: false,
       })
       clearToken()

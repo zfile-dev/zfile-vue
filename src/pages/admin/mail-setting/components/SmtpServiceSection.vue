@@ -7,78 +7,80 @@
     title="SMTP 发信服务"
     :changed-count="changes.sectionChanged('mail-smtp')"
   >
-    <template v-if="showUnconfigured" #action>
-      <ZStatusBadge type="warning" dot data-testid="admin-mail-status">未配置</ZStatusBadge>
+    <template #badge>
+      <ZStatusBadge
+        v-if="showUnconfigured"
+        size="sm"
+        type="warning"
+        dot
+        data-testid="admin-mail-status"
+        >未配置</ZStatusBadge
+      >
+    </template>
+    <template #action>
+      <el-dropdown trigger="click" placement="bottom-end" @command="applyPreset">
+        <el-button size="small" data-testid="admin-mail-provider-presets">
+          快速填入
+          <i-heroicons-chevron-down class="ml-1 h-3.5 w-3.5 text-placeholder" aria-hidden="true" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item
+              v-for="preset in PROVIDER_PRESETS"
+              :key="preset.label"
+              :command="preset"
+              :data-testid="`admin-mail-provider-${preset.key}`"
+            >
+              <img :src="preset.icon" alt="" class="mr-2 h-4 w-4 object-contain" />
+              <span class="min-w-[5.5rem]">{{ preset.label }}</span>
+              <i-heroicons-check
+                v-if="isCurrentPreset(preset)"
+                class="ml-3 h-3.5 w-3.5 text-zp"
+                role="img"
+                aria-label="当前"
+              />
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </template>
     <div class="zf-admin-setting-pad">
       <AdminSettingFieldRow>
-        <AdminSettingField
-          label="SMTP 服务器"
-          :label-for="config.host?.trim() && !config.port ? `${formId}-port` : `${formId}-host`"
-          required
-          v-bind="changes.rowBinding('smtpServer')"
-        >
-          <template #action>
-            <el-dropdown trigger="click" placement="bottom-end" @command="applyPreset">
-              <el-button size="small" data-testid="admin-mail-provider-presets">
-                快速填入
-                <i-heroicons-chevron-down
-                  class="ml-1 h-3.5 w-3.5 text-placeholder"
-                  aria-hidden="true"
-                />
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item
-                    v-for="preset in PROVIDER_PRESETS"
-                    :key="preset.label"
-                    :command="preset"
-                    :data-testid="`admin-mail-provider-${preset.key}`"
-                  >
-                    <img :src="preset.icon" alt="" class="mr-2 h-4 w-4 object-contain" />
-                    <span class="min-w-[5.5rem]">{{ preset.label }}</span>
-                    <i-heroicons-check
-                      v-if="isCurrentPreset(preset)"
-                      class="ml-3 h-3.5 w-3.5 text-zp"
-                      role="img"
-                      aria-label="当前"
-                    />
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </template>
-          <div class="grid w-full grid-cols-[minmax(0,1fr)_7rem] gap-2">
-            <div
-              class="min-w-0"
-              :class="{ 'zf-admin-setting-row__field--invalid': smtpInvalid === 'host' }"
-            >
-              <el-input
-                :id="`${formId}-host`"
-                v-model.trim="config.host"
-                placeholder="smtp.example.com"
-                aria-label="SMTP 主机"
-                clearable
-              />
-            </div>
-            <div
-              class="min-w-0"
-              :class="{ 'zf-admin-setting-row__field--invalid': smtpInvalid === 'port' }"
-            >
-              <el-input-number
-                :id="`${formId}-port`"
-                v-model="config.port"
-                :min="1"
-                :max="65535"
-                :controls="false"
-                placeholder="端口"
-                align="left"
-                class="!w-full"
-                aria-label="SMTP 端口"
-              />
-            </div>
-          </div>
-        </AdminSettingField>
+        <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_7rem] gap-3">
+          <AdminSettingField
+            label="主机"
+            :label-for="`${formId}-host`"
+            required
+            data-admin-search-keywords="SMTP 服务器"
+            v-bind="changes.rowBinding('host')"
+          >
+            <el-input
+              :id="`${formId}-host`"
+              v-model.trim="config.host"
+              placeholder="smtp.example.com"
+              aria-label="SMTP 主机"
+              clearable
+            />
+          </AdminSettingField>
+          <AdminSettingField
+            label="端口"
+            :label-for="`${formId}-port`"
+            required
+            v-bind="changes.rowBinding('port')"
+          >
+            <el-input-number
+              :id="`${formId}-port`"
+              v-model="config.port"
+              :min="1"
+              :max="65535"
+              :controls="false"
+              placeholder="端口"
+              align="left"
+              class="!w-full"
+              aria-label="SMTP 端口"
+            />
+          </AdminSettingField>
+        </div>
 
         <AdminSettingField
           label="加密方式"
@@ -300,10 +302,6 @@ const securityOptions: ZFilterSegmentOption[] = (
 
 const config = defineModel<MailConfigVO>('config', { required: true })
 const changes = useMailFieldChanges()
-const smtpInvalid = computed(() => {
-  if (!changes.errorOf('smtpServer')) return null
-  return config.value.host?.trim() ? 'port' : 'host'
-})
 const formId = useId()
 
 defineProps<{

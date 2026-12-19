@@ -7,7 +7,6 @@ export type SiteConfigVO = {
   icp: string
   icpLink: string
   loginShowIcp?: boolean
-  authCode?: string | null
   siteHomeName: string
   siteHomeLogo: string
   siteHomeLogoLink: string
@@ -21,7 +20,7 @@ export type SiteConfigVO = {
   favoriteEnabled?: boolean
 }
 
-export type SiteConfigUpdate = Partial<SiteConfigVO>
+export type SiteConfigUpdate = Partial<Omit<SiteConfigVO, 'favoriteEnabled'>>
 
 export type ViewConfigVO = {
   favoriteEnabled?: boolean
@@ -52,6 +51,7 @@ export type ViewConfigVO = {
   actionMode: string
   mobileActionMode: string
   onlyOfficeUrl: string
+  onlyOfficeCallbackBaseUrl: string
   onlyOfficeSecret: string
   kkFileViewUrl: string
   kkFileViewOpenMode: string
@@ -99,6 +99,7 @@ export type SecurityConfigVO = {
   loginTurnstileSecretKey?: string
   clearLoginTurnstileSecretKey?: boolean
   loginTurnstileToken?: string
+  passwordLoginEnable: boolean
   passkeyEnable: boolean
   passkeyAutoLogin: boolean
   twoFactorEnable: boolean
@@ -109,7 +110,7 @@ export type SecurityConfigVO = {
   passwordChangeLogoutSessions: boolean
 }
 
-export type SecurityConfigUpdate = Partial<SecurityConfigVO>
+export type SecurityConfigUpdate = Partial<Omit<SecurityConfigVO, 'loginTurnstileSecretConfigured'>>
 
 export type GuestConfigVO = {
   guestHomepageMode: string
@@ -126,8 +127,6 @@ export type SessionConfigVO = {
   sessionExpireOptions: number[]
   sessionExpireDefault: number
 }
-
-export type SessionConfigUpdate = Partial<SessionConfigVO>
 
 export type ShareConfigVO = {
   shareExpireOptions: number[]
@@ -171,7 +170,7 @@ export type LinkConfigVO = {
   recordFrontendDownloadLog: boolean
   recordPreviewLog: boolean
   allowActiveContentPreview: boolean
-  refererType: string
+  refererType: 'off' | 'white_list' | 'black_list'
   refererAllowEmpty: boolean
   refererValue: string
   directLinkPrefix: string
@@ -182,9 +181,8 @@ export type LinkConfigVO = {
   linkExpireTimes: LinkExpireTime[]
 }
 
-export type LinkConfigUpdate = Partial<
-  Omit<LinkConfigVO, 'downloadTrendHideEmpty' | 'downloadTrendSmooth'>
->
+export type LinkSettingFields = Omit<LinkConfigVO, 'downloadTrendHideEmpty' | 'downloadTrendSmooth'>
+export type LinkConfigUpdate = Partial<LinkSettingFields>
 
 export type UploadConfigVO = {
   tusStoragePath: string
@@ -216,12 +214,6 @@ export type WebDAVConfigVO = {
 }
 
 export type WebDAVConfigUpdate = Partial<WebDAVConfigVO>
-
-export type SecuritySettingPageVO = SecurityConfigVO &
-  GuestConfigVO &
-  SessionConfigVO &
-  ShareConfigVO &
-  AccessConfigVO
 
 export type SecurityPageConfig = SecurityConfigVO & SessionConfigVO
 

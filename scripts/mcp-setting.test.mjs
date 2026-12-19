@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import ts from 'typescript'
+import { transpile } from './test-module.mjs'
 import * as vue from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
 
@@ -10,9 +10,7 @@ function load(path, dependencies = {}, globals = {}) {
   const script = path.endsWith('.vue')
     ? compileScript(parse(source).descriptor, { id: 'mcp-test' }).content
     : source
-  const { outputText } = ts.transpileModule(script, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
+  const outputText = transpile(script)
   const exports = {}
   const vars = {
     ref: vue.ref,

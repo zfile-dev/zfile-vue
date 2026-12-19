@@ -1,6 +1,6 @@
 <template>
   <ElFocusTrap :trapped="visible" :focus-trap-el="dialogRef" loop @focus-after-trapped.prevent>
-    <Transition name="zf-message-box-anim">
+    <Transition :name="compact ? 'zf-message-box-fade' : 'zf-message-box-anim'">
       <div
         v-if="visible"
         ref="dialogRef"
@@ -11,32 +11,48 @@
         aria-modal="true"
         :aria-label="title"
       >
-        <div class="zf-scrim fixed inset-0" aria-hidden="true" />
+        <div
+          class="fixed inset-0"
+          :class="compact ? 'bg-black/35 backdrop-blur-[1px] dark:bg-black/60' : 'zf-scrim'"
+          aria-hidden="true"
+        />
 
         <div
           class="zf-message-box__positioner fixed inset-0 z-10 overflow-y-auto"
           :class="`zf-${variant}-dialog__positioner`"
         >
           <div
-            class="flex min-h-full items-end justify-center sm:items-center sm:p-4"
+            class="flex min-h-full justify-center"
+            :class="compact ? 'items-center p-3' : 'items-end sm:items-center sm:p-4'"
             @click.self="emit('action', 'clickModal')"
           >
             <div
-              class="relative w-full max-w-md rounded-t-zf-xl bg-surface px-6 pt-6 shadow-xl ring-1 ring-border/60 sm:rounded-zf-xl sm:pt-8 sm:shadow-lg"
-              :class="`zf-${variant}-dialog__panel`"
-              :style="{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }"
+              class="relative w-full bg-surface"
+              :class="[
+                `zf-${variant}-dialog__panel`,
+                compact
+                  ? 'zf-message-box__compact max-w-[26.5rem] rounded-zf-xl p-4 text-left shadow-zf-modal sm:p-6'
+                  : 'max-w-md rounded-t-zf-xl px-6 pt-6 shadow-xl ring-1 ring-border/60 sm:rounded-zf-xl sm:pt-8 sm:shadow-lg',
+              ]"
+              :style="
+                compact ? undefined : { paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }
+              "
             >
               <button
                 v-show="showCloseButton"
+                :disabled="pending"
                 type="button"
-                class="zf-icon-btn zf-icon-btn--md absolute right-3 top-3 text-placeholder"
+                class="zf-icon-btn zf-icon-btn--md absolute"
+                :class="
+                  compact ? 'right-2 top-2 sm:right-3 sm:top-3' : 'right-3 top-3 text-placeholder'
+                "
                 aria-label="关闭"
                 @click="emit('action', 'close')"
               >
                 <i-heroicons-x-mark class="h-5 w-5" aria-hidden="true" />
               </button>
               <div
-                v-if="meta"
+                v-if="!compact && meta"
                 class="mx-auto flex h-14 w-14 items-center justify-center rounded-full"
                 :class="meta.softBgClass"
               >
@@ -47,22 +63,42 @@
                   aria-hidden="true"
                 />
               </div>
-              <h3 class="mt-4 text-center text-lg font-semibold leading-7 text-primary">
-                {{ title }}
+              <h3
+                class="font-semibold text-primary"
+                :class="[
+                  compact
+                    ? 'zf-message-box__heading flex gap-2'
+                    : 'mt-4 text-center text-lg leading-7',
+                  compact && showCloseButton && 'pr-8',
+                ]"
+              >
+                <span v-if="compact && meta" class="zf-message-box__icon" aria-hidden="true">
+                  <component
+                    :is="meta.compactIcon"
+                    class="h-5 w-5"
+                    :class="danger ? 'text-danger' : type === 'info' ? 'text-zp' : meta.colorClass"
+                  />
+                </span>
+                <span class="min-w-0">{{ title }}</span>
               </h3>
               <p
                 v-if="dangerouslyUseHTMLString"
-                class="mt-1.5 text-center text-sm leading-6 text-secondary"
+                :class="messageClass"
                 v-html="sanitizedMessage"
               ></p>
-              <p v-else class="mt-1.5 text-center text-sm leading-6 text-secondary">
+              <p v-else :class="messageClass">
                 {{ message }}
               </p>
               <slot />
-              <div class="mt-6 flex flex-col gap-2.5">
+              <div
+                class="zf-btn-row mt-6 flex"
+                :class="compact ? 'flex-wrap justify-end gap-2 sm:gap-2.5' : 'flex-col gap-2.5'"
+              >
                 <el-button
                   ref="confirmButtonRef"
+                  :loading="pending"
                   :type="danger ? 'danger' : 'primary'"
+                  :class="{ 'order-1': compact }"
                   class="zf-message-box__button"
                   @click="emit('action', 'confirm')"
                 >
@@ -70,7 +106,8 @@
                 </el-button>
                 <el-button
                   v-if="secondaryButtonText"
-                  type="danger"
+                  :type="compact ? 'default' : 'danger'"
+                  :class="{ 'zf-message-box__secondary': compact }"
                   text
                   class="zf-message-box__button"
                   @click="emit('action', 'secondary')"
@@ -80,7 +117,8 @@
                 <el-button
                   v-show="showCancelButton"
                   ref="cancelButtonRef"
-                  text
+                  :disabled="pending"
+                  :text="!compact"
                   class="zf-message-box__button"
                   @click="emit('action', 'cancel')"
                 >
@@ -100,6 +138,7 @@ import DOMPurify from 'dompurify'
 import type { ButtonInstance } from 'element-plus'
 import { ElFocusTrap } from 'element-plus/es/components/focus-trap/index'
 import type { MessageType } from './confirm/types'
+import { router } from '~/modules/router'
 import { MESSAGE_BOX_STATUS_META } from './statusMeta'
 
 export type MessageBoxShellAction =
@@ -123,6 +162,7 @@ const props = withDefaults(
     cancelButtonText: string
     secondaryButtonText?: string
     showCancelButton?: boolean
+    pending?: boolean
     showCloseButton?: boolean
   }>(),
   {
@@ -137,6 +177,12 @@ const props = withDefaults(
 
 const emit = defineEmits<{ action: [type: MessageBoxShellAction] }>()
 
+// 命令式弹窗独立挂载，离开确认按打开时的布局显示。
+const compact = router.currentRoute.value.meta.layout === 'admin'
+const messageClass = [
+  'mt-1.5 text-sm text-secondary',
+  compact ? 'leading-[1.375rem]' : 'text-center leading-6',
+]
 const sanitizedMessage = computed(() => DOMPurify.sanitize(props.message))
 const meta = computed(() => (props.type ? MESSAGE_BOX_STATUS_META[props.type] : null))
 
@@ -154,6 +200,82 @@ defineExpose({ confirmBtnRef, cancelBtnRef })
   width: 100%;
   height: 44px;
   margin-left: 0;
+}
+
+.zf-message-box__compact {
+  overflow-wrap: anywhere;
+}
+
+.zf-message-box__heading {
+  --zf-heading-line: 1.625rem;
+  font-size: 1.0625rem;
+  line-height: var(--zf-heading-line);
+}
+
+.zf-message-box__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--zf-heading-line);
+}
+
+.zf-message-box__compact .zf-message-box__button {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+.zf-message-box__compact .zf-message-box__secondary {
+  margin-right: auto;
+  padding-inline: 4px;
+  color: var(--el-text-color-regular);
+}
+
+.zf-message-box__compact .zf-message-box__secondary:enabled:hover {
+  color: rgb(var(--zf-text-danger-rgb));
+  background: var(--el-color-danger-light-9);
+}
+
+@media (max-width: 440px) {
+  .zf-message-box__compact .zf-message-box__button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 365px) {
+  .zf-message-box__compact .zf-message-box__secondary {
+    order: 2;
+    margin-right: 0;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .zf-message-box__compact .zf-message-box__button {
+    min-height: 44px;
+  }
+
+  .zf-message-box__compact .zf-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zf-message-box-fade-enter-active,
+  .zf-message-box-fade-leave-active {
+    transition: opacity 0.15s ease;
+  }
+
+  .zf-message-box-fade-enter-from,
+  .zf-message-box-fade-leave-to {
+    opacity: 0;
+  }
 }
 
 .zf-message-box {

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <AdminSettingSkeleton
-      v-if="loadingConfig && !hasSaved"
+      v-if="loadingConfig"
       :groups="
         activeTab === 'template'
           ? [{ icon: false, rows: ['block', 'block', 'block'] }]
@@ -18,12 +18,18 @@
       />
     </AdminSettingSkeleton>
 
+    <AdminConfigLoadError
+      v-else-if="!hasSaved || refreshFailed"
+      :title="PAGE_TITLE"
+      :refresh="refreshFailed"
+      @retry="refreshFailed ? reloadService() : loadAllData()"
+    />
     <AdminSettingLayout
-      v-show="!loadingConfig || hasSaved"
+      v-else
       :show-save-button="hasSaved"
       show-reset-button
       :save-loading="saving"
-      :save-disabled="loadingTemplate"
+      :save-disabled="saveDisabled"
       :save-dirty="dirty"
       :save-error-count="validation.errorCount.value"
       :locate-error="locateError"
@@ -128,7 +134,8 @@ import EnvelopeIcon from '~icons/heroicons/envelope'
 import CodeBracketIcon from '~icons/heroicons/code-bracket'
 import useAdminRouteTab from '~/composables/admin/useAdminRouteTab'
 import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import useSnapshotDirty, { changedFields } from '~/composables/admin/useSnapshotDirty'
 import useSettingFieldChanges from '~/composables/admin/useSettingFieldChanges'
 import useSaveValidation, { focusFirstSettingError } from '~/composables/admin/useSaveValidation'
 import { getErrorMessage } from '~/utils/http-error'
@@ -173,7 +180,8 @@ const tabOptions = computed<ZFilterSegmentOption[]>(() => [
     ...tabDot('template'),
   },
 ])
-const loadingConfig = ref(false)
+const loadingConfig = ref(true)
+const refreshFailed = ref(false)
 const saving = ref(false)
 const loadingTemplate = ref(false)
 const testingConnection = ref(false)
@@ -250,8 +258,8 @@ const validation = useSaveValidation<MailRowName>(() => {
   const errors: Partial<Record<MailRowName, string>> = {}
   const changed = serviceChanges.changed.value
   if (MAIL_SECTION_ROWS['mail-smtp'].some((row) => changed[row])) {
-    if (!mailConfig.host?.trim()) errors.smtpServer = '请输入 SMTP 主机。'
-    else if (!mailConfig.port) errors.smtpServer = '请输入端口。'
+    if (!mailConfig.host?.trim()) errors.host = '请输入 SMTP 主机。'
+    if (!mailConfig.port) errors.port = '请输入端口。'
     if (!mailConfig.fromAddress?.trim()) errors.fromAddress = '请输入发信邮箱。'
   }
   if (tabChanged('template') && !templateData.htmlContent?.includes('{{code}}')) {
@@ -352,7 +360,12 @@ const changeTemplateType = async (type: MailTemplateType) => {
       await MessageBox.confirm(
         `「${templateTypeLabel.value}」模板有未保存的修改，切换后这些修改会丢失。`,
         '切换邮件模板',
-        { type: 'warning', confirmButtonText: '放弃修改并切换', cancelButtonText: '继续编辑' }
+        {
+          type: 'warning',
+          danger: true,
+          confirmButtonText: '放弃修改并切换',
+          cancelButtonText: '继续编辑',
+        }
       )
     } catch {
       return
@@ -389,8 +402,27 @@ const mailPayload = () => ({
   clearPassword: !mailConfig.username || undefined,
 })
 
+const reloadService = async () => {
+  const saved = getSaved()
+  if (!saved || loadingConfig.value) return false
+  if (refreshFailed.value) loadingConfig.value = true
+  try {
+    const { data } = await loadMailConfigReq()
+    Object.assign(mailConfig, data, { password: '' })
+    markSaved({ service: readServiceDraft(), template: saved.template })
+    refreshFailed.value = false
+    return true
+  } catch {
+    refreshFailed.value = true
+    return false
+  } finally {
+    loadingConfig.value = false
+  }
+}
+
+const saveDisabled = computed(() => loadingTemplate.value || refreshFailed.value || !hasSaved.value)
 const handleSave = async () => {
-  if (saving.value || loadingTemplate.value) return
+  if (saving.value || saveDisabled.value) return
   if (!validation.validate()) {
     switchToErrorTab()
     return
@@ -402,17 +434,12 @@ const handleSave = async () => {
     if (!saved || !dirty.value) return
     if (tabChanged('service')) {
       const draft = readServiceDraft()
-      const changedKeys = (Object.keys(draft) as (keyof typeof draft)[]).filter(
-        (key) => draft[key] !== saved.service[key]
-      )
-      const payload: Partial<MailConfigVO> = Object.fromEntries(
-        changedKeys.map((key) => [key, draft[key]])
-      )
-      if (changedKeys.includes('username') && !draft.username) payload.clearPassword = true
+      const payload: Partial<MailConfigVO> = changedFields(draft, saved.service)
+      if ('username' in payload && !draft.username) payload.clearPassword = true
       await updateMailConfigReq(payload)
-      const { data } = await loadMailConfigReq()
-      Object.assign(mailConfig, data, { password: '' })
+      mailConfig.password = ''
       markSaved({ service: readServiceDraft(), template: saved.template })
+      if (!(await reloadService())) return
     }
     if (tabChanged('template')) {
       await updateMailTemplateReq(selectedTemplateType.value, { ...templateData })
@@ -465,7 +492,12 @@ const sendTest = async (recipient: string) => {
   console.log('[AdminMail] 发送测试邮件成功')
 }
 
-useUnsavedChangesGuard(dirty, { saving: saving, loading: loadingConfig, save: () => handleSave() })
+useUnsavedChangesGuard(dirty, {
+  saving: saving,
+  loading: loadingConfig,
+  saveDisabled,
+  save: handleSave,
+})
 
 onMounted(() => {
   loadAllData()

@@ -17,7 +17,7 @@
   >
     <button
       type="button"
-      class="zf-header-action-button"
+      class="zf-btn-action zf-header-action-button"
       :class="{
         'zf-header-action-button--text': action.presentation === 'button',
         'zf-header-action-button--active': action.active,
@@ -55,7 +55,7 @@ defineProps<{ action: HeaderAction; measuring?: boolean }>()
   @apply relative inline-flex h-10 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-zf-md border border-transparent bg-transparent p-0 text-sm font-medium text-secondary transition-colors hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zp md:h-8;
 }
 .zf-header-action-button--text {
-  @apply w-auto px-3 text-primary;
+  @apply w-auto px-3 font-normal;
   font-size: 13px;
 }
 .zf-header-action-button--active {

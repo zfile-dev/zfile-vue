@@ -7,12 +7,17 @@
     >
       <AdminPageHeader :title="PAGE_TITLE" />
     </AdminSettingSkeleton>
-
+    <AdminConfigLoadError
+      v-else-if="loadError"
+      :title="PAGE_TITLE"
+      :refresh="loadError === 'refresh'"
+      @retry="retryLoad"
+    />
     <AdminSettingLayout
-      v-else-if="siteSetting"
+      v-else
       show-save-button
       show-reset-button
-      :save-loading="saveLoading"
+      :save-loading="saving"
       :save-dirty="dirty"
       :save-error-count="validation.errorCount.value"
       :locate-error="locateError"
@@ -61,16 +66,16 @@ import { loadStorageListReq } from '~/api/admin/admin-storage'
 import { getUserListReq } from '~/api/admin/admin-user'
 import useGlobalConfigStore from '~/stores/global-config'
 import MessageBox from '~/components/messageBox/messageBox'
-import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import useAdminSettingsForm from '~/composables/admin/useAdminSettingsForm'
 import useSaveValidation, { focusFirstSettingError } from '~/composables/admin/useSaveValidation'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import { changedFields } from '~/composables/admin/useSnapshotDirty'
 import { getScrollBehavior } from '~/utils/motion'
 import type { SiteConfigVO } from '~/types/admin-setting'
 import type { SiteAppearanceField, SiteAppearanceScene } from './site-setting/site-fields'
 
 const PAGE_TITLE = '基础设置'
 
-const toast = useToast()
 const router = useRouter()
 const route = useRoute()
 const globalConfigStore = useGlobalConfigStore()
@@ -98,9 +103,6 @@ useEventBus(adminSearchSelection).on(({ path, focus }) => {
   }
 })
 
-const siteSettingLoading = ref(true)
-const saveLoading = ref(false)
-
 const siteSetting = ref<SiteConfigVO>({
   siteName: '',
   siteHomeName: '',
@@ -118,17 +120,45 @@ const siteSetting = ref<SiteConfigVO>({
   frontDomain: '',
   siteAdminLogoTargetMode: '_blank',
   siteAdminVersionOpenChangeLog: true,
-  authCode: null,
 })
 
-const { dirty, markSaved, getSaved, hasSaved } = useSnapshotDirty(() => siteSetting.value, {
-  paused: siteSettingLoading,
+const {
+  loading: siteSettingLoading,
+  saving,
+  dirty,
+  getSaved,
+  loadError,
+  retryLoad,
+  resetToSaved,
+  handleSave,
+  hasSaved,
+} = useAdminSettingsForm({
+  draft: () => siteSetting.value,
+  successMessage: '基础设置已保存',
+  load: async () => {
+    const { data } = await loadSiteConfigReq()
+    siteSetting.value = {
+      ...data,
+      siteAdminLogoTargetMode: data.siteAdminLogoTargetMode || '_blank',
+      siteHomeLogoTargetMode: data.siteHomeLogoTargetMode || '_blank',
+      siteAdminVersionOpenChangeLog: data.siteAdminVersionOpenChangeLog ?? true,
+      loginShowIcp: data.loginShowIcp ?? true,
+    }
+  },
+  validate: () => {
+    if (validation.validate()) return true
+    if (scene.value === 'admin') scene.value = 'home'
+    return false
+  },
+  afterReset: () => validation.reset(),
+  save: (saved, reload) => updateSiteSettingReq(changedFields(siteSetting.value, saved), reload),
 })
 
 const validation = useSaveValidation<SiteAppearanceField>(() => {
   const errors: Partial<Record<SiteAppearanceField, string>> = {}
-  if (!siteSetting.value.siteName) errors.siteName = '请输入站点名称'
-  const favicon = siteSetting.value.faviconUrl
+  const changed = changedFields(siteSetting.value, getSaved() ?? siteSetting.value)
+  if ('siteName' in changed && !changed.siteName?.trim()) errors.siteName = '请输入站点名称'
+  const favicon = changed.faviconUrl
   if (favicon && !/^(https?:\/\/|data:image\/|\/)/.test(favicon.trim())) {
     errors.faviconUrl = '请输入 HTTP(S) 图片地址、站内路径或 Base64 图片，也可上传文件。'
   }
@@ -184,70 +214,9 @@ const loadNetworkInfo = async () => {
   }
 }
 
-const loadData = async () => {
-  siteSettingLoading.value = true
-  try {
-    const res = await loadSiteConfigReq()
-    const data = (res.data || {}) as SiteConfigVO
-
-    // 授权码由独立接口管理；置 null 避免覆盖
-    data.authCode = null
-
-    data.siteAdminLogoTargetMode ||= '_blank'
-    data.siteHomeLogoTargetMode ||= '_blank'
-    if (data.siteAdminVersionOpenChangeLog == null) {
-      data.siteAdminVersionOpenChangeLog = true
-    }
-    if (data.loginShowIcp == null) {
-      data.loginShowIcp = true
-    }
-
-    siteSetting.value = { ...siteSetting.value, ...data }
-    markSaved()
-
-    console.log('[AdminSiteSetting] 站点基础配置加载成功')
-  } catch (err) {
-    console.error('[AdminSiteSetting] 加载基础配置失败:', err)
-    toast.error('加载站点基础配置失败，请刷新重试')
-  } finally {
-    siteSettingLoading.value = false
-  }
-}
-
-const resetToSaved = () => {
-  const saved = getSaved()
-  if (!saved) return
-  siteSetting.value = saved
-  validation.reset()
-  toast.info('已恢复为保存前状态')
-  console.log('[AdminSiteSetting] 回滚至保存前状态快照')
-}
-
 const locateError = () => {
   if (scene.value === 'admin') scene.value = 'home'
   focusFirstSettingError()
-}
-
-const handleSave = async () => {
-  if (saveLoading.value) return
-  if (!validation.validate()) {
-    if (scene.value === 'admin') scene.value = 'home'
-    return
-  }
-
-  saveLoading.value = true
-  try {
-    siteSetting.value.authCode = null
-
-    await updateSiteSettingReq(siteSetting.value)
-    await loadData()
-    toast.success('基础设置保存成功')
-    console.log('[AdminSiteSetting] 基础设置保存成功')
-  } catch (err) {
-    console.error('[AdminSiteSetting] 保存基础配置失败:', err)
-  } finally {
-    saveLoading.value = false
-  }
 }
 
 const checkAdminStoragePermission = async () => {
@@ -282,14 +251,7 @@ const checkAdminStoragePermission = async () => {
   }
 }
 
-useUnsavedChangesGuard(dirty, {
-  saving: saveLoading,
-  loading: siteSettingLoading,
-  save: () => handleSave(),
-})
-
 onMounted(() => {
-  loadData()
   loadNetworkInfo()
   checkAdminStoragePermission()
 })

@@ -8,9 +8,12 @@ import type {
 type ProxyId = string | number
 
 // 健康状态和延迟由单独的连通性检测提供。
-export const loadProxyListReq = (): Promise<ApiResponse<NetworkProxyItem[]>> => {
+export const loadProxyListReq = (config?: {
+  showDefaultMsg?: boolean
+}): Promise<ApiResponse<NetworkProxyItem[]>> => {
   return axios({
     url: '/api/admin/proxy/list',
+    config,
     method: 'get',
   })
 }
@@ -42,6 +45,7 @@ export const checkProxyReq = (data: RequestData): Promise<ApiResponse<ProxyCheck
 export const loadProxyTestConfigReq = (): Promise<ApiResponse<NetworkProxyTestConfig>> => {
   return axios({
     url: '/api/admin/proxy/test-config',
+    config: { showDefaultMsg: false },
     method: 'get',
   })
 }

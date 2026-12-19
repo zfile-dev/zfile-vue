@@ -24,6 +24,17 @@
       </button>
     </el-tooltip>
 
+    <AdminLocateHint v-if="hint" v-bind="hint" @close="clearLocation">
+      <button
+        type="button"
+        class="zf-btn-action inline-flex items-center gap-1.5 rounded-zf-md px-1 py-1 text-sm font-medium text-primary hover:bg-zf-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
+        @click="returnToSearch"
+      >
+        <ArrowUturnLeftIcon class="h-4 w-4 text-warning" aria-hidden="true" />
+        返回搜索
+      </button>
+    </AdminLocateHint>
+
     <Teleport to="body">
       <Transition name="admin-search-overlay">
         <div
@@ -78,7 +89,7 @@
                   'flex w-full items-center gap-3 rounded-zf-md px-3 py-2.5 text-left transition-colors duration-150',
                   index === activeIndex ? 'bg-zp/10' : 'hover:bg-zf-hover',
                 ]"
-                @mouseenter="activeIndex = index"
+                @mousemove="activeIndex = index"
                 @click="selectTarget(target)"
               >
                 <span class="zf-icon-tile zf-icon-tile--sm">
@@ -188,12 +199,20 @@
 </template>
 
 <script setup lang="ts">
+import type { Ref } from 'vue'
+import { useEventBus } from '@vueuse/core'
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
+import ArrowUturnLeftIcon from '~icons/heroicons/arrow-uturn-left'
+import AdminLocateHint from '~/components/admin/shared/AdminLocateHint.vue'
+import useAdminLocate from '~/composables/admin/useAdminLocate'
+import { createSearchTargetResolver } from '~/composables/admin/layout/admin-search-target'
 import { isMobile } from '~/utils/models/window'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
 import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
 import type { AdminSearchPinyin, AdminSearchTarget } from '~/composables/admin/layout/admin-search'
 import {
+  adminSearchSelection,
   buildAdminSearchTargets,
   loadAdminSearchPinyin,
   prepareAdminSearchTargets,
@@ -210,9 +229,12 @@ const props = defineProps<{
   menuGroups: AdminMenuGroup[]
 }>()
 
-const emit = defineEmits<{
-  select: [target: AdminSearchTarget]
-}>()
+const router = useRouter()
+const route = useRoute()
+const scrollContainer = inject<Ref<HTMLElement | null>>('adminScrollContainerRef', ref(null))
+const { locate, hint, clear: clearLocation } = useAdminLocate(scrollContainer)
+const { emit: emitSearchSelection } = useEventBus(adminSearchSelection)
+watch(() => route.fullPath, clearLocation)
 
 const visible = ref(false)
 const keyword = ref('')
@@ -260,7 +282,12 @@ const searchResult = computed(() =>
 const filteredTargets = computed(() => searchResult.value.items)
 const hiddenResultCount = computed(() => searchResult.value.total - filteredTargets.value.length)
 
+let selectedId = ''
+let resultScrollTop = 0
+
 const open = () => {
+  selectedId = ''
+  clearLocation()
   visible.value = true
   keyword.value = ''
   activeIndex.value = 0
@@ -278,10 +305,33 @@ useDialogBackClose({
   close,
 })
 
-const selectTarget = (target: AdminSearchTarget) => {
+const selectTarget = async (target: AdminSearchTarget) => {
+  selectedId = target.id
+  resultScrollTop = resultsRef.value?.scrollTop ?? 0
   addHistory(keyword.value)
-  emit('select', target)
   close()
+
+  const query = target.tab ? { tab: target.tab } : {}
+  const failure = await router.push({ path: target.path, query })
+  if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+  if (visible.value || selectedId !== target.id || route.path !== target.path) return
+
+  if (target.type !== 'page') emitSearchSelection(target)
+  const root = scrollContainer.value
+  if (root) locate(createSearchTargetResolver(root, target))
+}
+
+const returnToSearch = async () => {
+  clearLocation()
+  visible.value = true
+  activeIndex.value = Math.max(
+    0,
+    filteredTargets.value.findIndex((item) => item.id === selectedId)
+  )
+  await nextTick()
+  inputRef.value?.focus({ preventScroll: true })
+  if (resultsRef.value) resultsRef.value.scrollTop = resultScrollTop
+  scrollToActiveResult()
 }
 
 const useHistoryItem = (item: string) => {
@@ -298,11 +348,13 @@ const moveSelection = (offset: number) => {
   const length = filteredTargets.value.length
   if (!length) return
   activeIndex.value = (activeIndex.value + offset + length) % length
-  nextTick(() => {
-    resultsRef.value
-      ?.querySelector<HTMLElement>(`[data-result-index="${activeIndex.value}"]`)
-      ?.scrollIntoView({ block: 'nearest' })
-  })
+  nextTick(scrollToActiveResult)
+}
+
+const scrollToActiveResult = () => {
+  resultsRef.value
+    ?.querySelector<HTMLElement>(`[data-result-index="${activeIndex.value}"]`)
+    ?.scrollIntoView({ block: 'nearest' })
 }
 
 const handleShortcut = (event: KeyboardEvent) => {

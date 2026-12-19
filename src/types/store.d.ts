@@ -80,6 +80,7 @@ interface GlobalConfig {
   mobileLayout: string
   showAnnouncement: boolean
   searchEnable: boolean
+  passwordLoginEnable?: boolean
   showLogin: boolean
   siteHomeName: string
   siteHomeLogo: string
@@ -135,6 +136,7 @@ interface GlobalConfig {
 }
 
 interface LoginInfo {
+  loginPolicy?: string
   isLogin: boolean | null
   isAdmin: boolean | null
   username: string

@@ -9,19 +9,27 @@ import type {
 } from '~/types/home'
 
 type StorageKey = string | number
-export const loadStorageConfigReq = (data?: RequestData): Promise<ApiResponse<FolderConfig>> => {
+export const loadStorageConfigReq = (
+  data?: RequestData,
+  signal?: AbortSignal
+): Promise<ApiResponse<FolderConfig>> => {
   return axios({
     url: '/api/site/config/storage',
     method: 'post',
     data,
+    config: { signal, showDefaultMsg: false },
   })
 }
 
-export const loadUserRootPathReq = (storageKey: StorageKey): Promise<ApiResponse<string>> => {
+export const loadUserRootPathReq = (
+  storageKey: StorageKey,
+  signal?: AbortSignal
+): Promise<ApiResponse<string>> => {
   return axios({
     url: `/api/site/config/userRootPath/${storageKey}`,
     method: 'get',
     config: {
+      signal,
       showDefaultMsg: false,
     },
   })
@@ -35,12 +43,16 @@ export const getSourceListReq = (data?: RequestData): Promise<ApiResponse<Storag
   })
 }
 
-export const loadFileListReq = (data?: RequestData): Promise<ApiResponse<FileInfoResult>> => {
+export const loadFileListReq = (
+  data?: RequestData,
+  signal?: AbortSignal
+): Promise<ApiResponse<FileInfoResult>> => {
   return axios({
     url: '/api/storage/files',
     method: 'post',
     data,
     config: {
+      signal,
       showDefaultMsg: false,
     },
   })

@@ -8,17 +8,14 @@ import {
   isNavigationFailure,
   NavigationFailureType,
 } from 'vue-router'
-import ts from 'typescript'
+import { transpile } from './test-module.mjs'
 
 const source = await readFile(
   new URL('../src/components/admin/proxy/NetworkProxyManageDialog.vue', import.meta.url),
   'utf8'
 )
 const { descriptor } = parse(source)
-const { outputText } = ts.transpileModule(
-  descriptor.scriptSetup.content.replace(/^import .*$/gm, ''),
-  { compilerOptions: { target: ts.ScriptTarget.ES2022 } }
-)
+const outputText = transpile(descriptor.scriptSetup.content.replace(/^import .*$/gm, ''), true)
 const setup = new Function(
   'defineProps',
   'defineEmits',

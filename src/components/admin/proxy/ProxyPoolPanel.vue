@@ -10,6 +10,7 @@
         <el-button
           :size="toolbarControlSize"
           :icon="ArrowPathIcon"
+          :disabled="!testConfigReady || !showList || !!loadError"
           :loading="checkingAll"
           @click="checkAll"
         >
@@ -18,6 +19,7 @@
       </div>
       <div class="shrink-0">
         <ProxyTestTargetControl
+          v-if="testConfigReady"
           v-model="testTargetUrl"
           v-model:connect-timeout-second="testConnectTimeoutSecond"
           v-model:read-timeout-second="testReadTimeoutSecond"
@@ -27,6 +29,19 @@
         />
       </div>
     </div>
+    <AdminNoticeBanner
+      v-if="testConfigError"
+      class="mb-4"
+      title="代理测试设置加载失败"
+      role="alert"
+    >
+      {{ testConfigError }} 暂时无法检测代理连通性。
+      <template #actions>
+        <el-button size="small" :loading="testConfigLoading" @click="loadTestConfig"
+          >重试</el-button
+        >
+      </template>
+    </AdminNoticeBanner>
     <div class="toolbar">
       <div class="toolbar__segment">
         <ZFilterSegment v-model="typeFilter" :options="typeFilterOptions" aria-label="协议筛选" />
@@ -43,6 +58,13 @@
     </div>
 
     <AdminTablePageLayout :show-search="false" :show-tools="false" :show-pagination="false">
+      <ListLoadError
+        v-if="loadError"
+        :message="loadError"
+        :has-data="showList"
+        :retrying="loading"
+        @retry="reloadProxies"
+      />
       <AdminTableSkeleton
         v-if="initialLoading"
         :columns="tableSkeletonColumns"
@@ -51,7 +73,7 @@
       />
 
       <ElTablePlus
-        v-else
+        v-if="showList"
         v-loading="loading"
         :card-below="cardBelow"
         :size="tableSize"
@@ -97,7 +119,9 @@
 
         <ElTableColumnPlus label="状态 · 延迟" width="150" align="center">
           <template #default="{ row }">
+            <span v-if="!testConfigReady" class="text-secondary">未检测</span>
             <el-popover
+              v-else
               placement="top"
               :width="240"
               :trigger="statusPopoverTrigger"
@@ -264,6 +288,7 @@
                   :icon="BeakerIcon"
                   class="min-h-8 min-w-8"
                   aria-label="立即检测"
+                  :disabled="!testConfigReady"
                   @click="checkOne(row)"
                 />
               </el-tooltip>
@@ -306,12 +331,17 @@
       :test-target-url="normalizedTestTargetUrl"
       :test-connect-timeout-second="testConnectTimeoutSecond"
       :test-read-timeout-second="testReadTimeoutSecond"
-      @saved="onSaved"
+      :test-disabled="!testConfigReady"
+      @saved="reloadProxies"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import ListLoadError from '~/components/common/ListLoadError.vue'
+import AdminNoticeBanner from '~/components/admin/shared/AdminNoticeBanner.vue'
+import { useAdminPagedList } from '~/composables/admin/useAdminPagedList'
+import { getErrorMessage } from '~/utils/http-error'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
 import {
   loadProxyListReq,
@@ -363,10 +393,6 @@ const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
 
 type HealthState = 'idle' | 'checking' | 'ok' | 'fail'
 
-interface ProxyListResponse {
-  data?: NetworkProxyItem[]
-}
-
 interface ProxyCheckResponse {
   data?: ProxyCheckResult
 }
@@ -381,9 +407,20 @@ const globalConfigStore = useGlobalConfigStore()
 const tableSize = computed(() => globalConfigStore.adminTable.size)
 const toolbarControlSize = computed(() => (isMobile.value ? 'large' : tableSize.value))
 
-const loading = ref(true)
-const initialLoading = ref(true)
-const proxyList = ref<NetworkProxyItem[]>([])
+const {
+  loading,
+  initialLoading,
+  loadError,
+  showList,
+  pageData: proxyList,
+  reload: reloadProxies,
+} = useAdminPagedList<NetworkProxyItem>(async () => {
+  const { data } = await loadProxyListReq({ showDefaultMsg: false })
+  return { data, dataCount: data.length }
+})
+const testConfigReady = ref(false)
+const testConfigLoading = ref(false)
+const testConfigError = ref('')
 const searchKey = ref('')
 const typeFilter = ref<'all' | 'HTTP' | 'SOCKS'>('all')
 const testTargetUrl = ref(DEFAULT_PROXY_TEST_TARGET_URL)
@@ -612,13 +649,9 @@ const deleteProxy = (proxy: NetworkProxyItem) => {
   deleteProxyReq(proxy.id)
     .then(() => {
       toast.success('删除成功')
-      init()
+      reloadProxies()
     })
     .catch(() => {})
-}
-
-const onSaved = () => {
-  init()
 }
 
 const applyTestConfig = (config: NetworkProxyTestConfig) => {
@@ -633,30 +666,32 @@ const applyTestConfig = (config: NetworkProxyTestConfig) => {
   }
 }
 
-const init = () => {
-  loading.value = true
-  Promise.all([loadProxyListReq(), loadProxyTestConfigReq()])
-    .then(([listResponse, configResponse]) => {
-      const proxyListResponse = listResponse as ProxyListResponse
-      const proxyTestConfigResponse = configResponse as ProxyTestConfigResponse
-      applyTestConfig(
-        proxyTestConfigResponse.data || {
-          targetUrl: DEFAULT_PROXY_TEST_TARGET_URL,
-          connectTimeoutSecond: DEFAULT_PROXY_TEST_CONNECT_TIMEOUT_SECOND,
-          readTimeoutSecond: DEFAULT_PROXY_TEST_READ_TIMEOUT_SECOND,
-        }
-      )
-      proxyList.value = proxyListResponse.data || []
-      checkVisible()
-    })
-    .finally(() => {
-      loading.value = false
-      initialLoading.value = false
-    })
+const loadTestConfig = async () => {
+  if (testConfigLoading.value) return
+  testConfigLoading.value = true
+  try {
+    const { data } = await loadProxyTestConfigReq()
+    applyTestConfig(data)
+    testConfigReady.value = true
+    testConfigError.value = ''
+  } catch (error) {
+    testConfigError.value = getErrorMessage(error, '无法读取测试参数。')
+  } finally {
+    testConfigLoading.value = false
+  }
 }
 
+watch(
+  [proxyList, testConfigReady],
+  () => {
+    if (testConfigReady.value && !loadError.value) checkVisible()
+  },
+  { flush: 'post' }
+)
+
 onMounted(() => {
-  init()
+  void reloadProxies()
+  void loadTestConfig()
 })
 </script>
 

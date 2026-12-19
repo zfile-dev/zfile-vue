@@ -12,7 +12,8 @@ export const GUEST_ROW_FIELDS = {
 } as const satisfies Record<string, readonly (keyof GuestConfigModel)[]>
 
 export const ACCESS_ROW_FIELDS = {
-  forwardRules: ['customClientIpHeaders', 'trustedProxyCidrs'],
+  clientHeaders: ['customClientIpHeaders'],
+  trustedProxies: ['trustedProxyCidrs'],
   ipBlocklist: ['accessIpBlocklist'],
   uaBlocklist: ['accessUaBlocklist'],
 } as const
@@ -28,7 +29,7 @@ export const ACCESS_SECTION_ROWS: Record<string, readonly AccessRowName[]> = {
     'guestLoginButton',
     'guestHtml',
   ],
-  'access-setting-client-ip': ['forwardRules'],
+  'access-setting-client-ip': ['clientHeaders', 'trustedProxies'],
   'access-setting-blocklist': ['ipBlocklist', 'uaBlocklist'],
 }
 

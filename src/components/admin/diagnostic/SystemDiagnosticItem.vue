@@ -43,13 +43,17 @@
         </template>
       </dl>
       <div class="zf-admin-diagnostic-item__actions">
-        <button type="button" class="zf-admin-diagnostic-item__action" @click="$emit('copy', item)">
+        <button
+          type="button"
+          class="zf-btn-action zf-admin-diagnostic-item__action"
+          @click="$emit('copy', item)"
+        >
           <i-heroicons-document-duplicate aria-hidden="true" />复制此项
         </button>
         <button
           v-if="retryable"
           type="button"
-          class="zf-admin-diagnostic-item__action"
+          class="zf-btn-action zf-admin-diagnostic-item__action"
           :disabled="retryDisabled"
           @click="$emit('retry', item)"
         >
@@ -58,7 +62,7 @@
         <button
           v-if="diagnosticAction"
           type="button"
-          class="zf-admin-diagnostic-item__action"
+          class="zf-btn-action zf-admin-diagnostic-item__action"
           @click="$emit('navigate', diagnosticAction)"
         >
           <i-heroicons-arrow-up-right aria-hidden="true" />{{ diagnosticAction.label }}

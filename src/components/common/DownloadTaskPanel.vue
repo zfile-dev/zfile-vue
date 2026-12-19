@@ -179,7 +179,7 @@
         <button
           v-if="isFinished"
           type="button"
-          class="zf-download-task__accent rounded-zf-sm p-0.5 hover:bg-zf-hover"
+          class="zf-btn-action zf-download-task__accent rounded-zf-sm p-0.5 hover:bg-zf-hover"
           aria-label="关闭下载任务面板"
           @click="closePanel"
         >
@@ -242,7 +242,7 @@
               <span v-else />
               <button
                 type="button"
-                class="text-zp hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
+                class="zf-btn-action text-zp hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
                 @click="cancelTask"
               >
                 取消

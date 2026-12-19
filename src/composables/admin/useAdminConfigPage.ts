@@ -3,13 +3,15 @@ import type { Ref } from 'vue'
 import { toRaw } from 'vue'
 import { useAdminConfigStore } from '~/stores/admin-config'
 import type { FormRefLike } from '~/types/form'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import { ConfigRefreshError, refreshAdminConfig } from '~/api/admin/config-state'
+import useSnapshotDirty, { changedFields } from '~/composables/admin/useSnapshotDirty'
 
 type LoadReq<T> = () => Promise<{ data: T }>
 type SaveReq<T> = (_data: T | Record<string, unknown>) => Promise<unknown>
 
 interface UseAdminConfigPageOptions<T> {
   cacheKey?: string
+  partialForm?: boolean
   successMessage?: string | false
   afterLoad?: (_data: T) => T
   /** ready 从 false 变为 true 时，vue-request 会自动发起请求。 */
@@ -27,6 +29,7 @@ export default function useAdminConfigPage<T extends Record<string, unknown>>(
 
   const configData = ref<T | null>(null)
   const configStore = useAdminConfigStore()
+  const refreshFailed = ref(false)
   const { dirty, markSaved, getSaved } = useSnapshotDirty(() => configData.value)
 
   const resetToSaved = () => {
@@ -54,7 +57,7 @@ export default function useAdminConfigPage<T extends Record<string, unknown>>(
   const {
     loading: configLoading,
     error: configError,
-    refresh: retryLoad,
+    refresh: refreshConfig,
     refreshAsync,
   } = useRequest(loadReq, {
     ready,
@@ -68,54 +71,58 @@ export default function useAdminConfigPage<T extends Record<string, unknown>>(
     if (result) applyConfig(result.data, true)
   }
 
-  const { loading: saveLoading, runAsync: saveConfig } = useRequest(
-    async (payload: T | Record<string, unknown>) => {
-      if (!saveReq) {
-        return Promise.resolve()
-      }
-      return saveReq(payload)
-    },
-    {
-      manual: true,
-      onSuccess() {
-        if (successMessage !== false) {
-          toast.success(successMessage)
-        }
-      },
+  const retryLoad = async () => {
+    if (!refreshFailed.value) return refreshConfig()
+    try {
+      await refreshAdminConfig([reloadConfig])
+      refreshFailed.value = false
+    } catch {
+      // 刷新失败由 refreshAdminConfig 提示，保留重试入口。
     }
-  )
+  }
 
+  const saveLoading = ref(false)
   const saveData = async (payload?: T | Record<string, unknown>): Promise<boolean> => {
-    if (saveLoading.value) {
-      return false
-    }
+    if (saveLoading.value || !saveReq || !configData.value || refreshFailed.value) return false
+    const baseline = getSaved()
+    const finalPayload =
+      payload ??
+      (options.partialForm && baseline
+        ? changedFields(configData.value, baseline)
+        : configData.value)
+    if (options.partialForm && !Object.keys(finalPayload).length) return false
+    saveLoading.value = true
+    try {
+      if (formRef?.value) {
+        const valid = await new Promise<boolean>((resolve) => {
+          formRef.value?.validate((checked) => resolve(checked))
+        })
+        if (!valid) return false
+      }
 
-    const finalPayload = payload ?? configData.value
-    if (!finalPayload) {
-      return false
-    }
-
-    if (formRef?.value) {
-      const valid = await new Promise<boolean>((resolve) => {
-        formRef.value?.validate((checked) => resolve(checked))
-      })
-
-      if (!valid) {
+      await saveReq(finalPayload)
+      if (cacheKey && configStore.configs[cacheKey]) {
+        applyConfig(configStore.configs[cacheKey] as T, true)
+      } else {
+        await reloadConfig()
+      }
+      if (successMessage !== false) toast.success(successMessage)
+      return true
+    } catch (error) {
+      if (options.partialForm && error instanceof ConfigRefreshError) {
+        refreshFailed.value = true
+        markSaved()
         return false
       }
+      throw error
+    } finally {
+      saveLoading.value = false
     }
-
-    await saveConfig(finalPayload)
-    if (cacheKey && configStore.configs[cacheKey]) {
-      applyConfig(configStore.configs[cacheKey] as T, true)
-    } else {
-      await reloadConfig()
-    }
-    return true
   }
 
   return {
     configData,
+    refreshFailed,
     configLoading,
     configError,
     retryLoad,

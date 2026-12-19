@@ -85,7 +85,7 @@ const iconClass = computed(() => (props.size === 'sm' ? 'h-6 w-6' : 'h-5 w-5'))
 
 const triggerClass = computed(() => {
   if (props.plain) {
-    return 'flex cursor-pointer items-center justify-center bg-transparent border-0 p-0 text-secondary transition-colors hover:text-zp'
+    return 'zf-btn-action flex cursor-pointer items-center justify-center bg-transparent border-0 p-0 text-secondary transition-colors hover:text-zp'
   }
   return [
     'zf-icon-btn zf-icon-btn--lg',

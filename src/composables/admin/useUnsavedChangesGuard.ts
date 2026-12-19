@@ -23,11 +23,11 @@ const settled = (flag: Ref<boolean>) =>
 const confirmLeave = async (canSave: boolean) => {
   try {
     if (canSave) {
-      await MessageBox.confirm('离开前要保存这些更改吗？', '有未保存的更改', {
-        type: 'warning',
+      await MessageBox.confirm('如果不保存，本次更改将丢失。', '离开前要保存更改吗？', {
+        type: '',
         confirmButtonText: '保存并离开',
-        secondaryButtonText: '不保存，直接离开',
-        cancelButtonText: '留在此页',
+        secondaryButtonText: '不保存并离开',
+        cancelButtonText: '继续编辑',
         distinguishCancelAndClose: true,
       })
       return 'save'

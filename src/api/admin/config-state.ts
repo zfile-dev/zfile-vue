@@ -27,6 +27,9 @@ export const readAdminConfig = <T extends { data: any }>(
 
   const pending = request()
     .then((response) => {
+      if (!response?.data || typeof response.data !== 'object' || Array.isArray(response.data)) {
+        throw new Error('设置响应格式不正确')
+      }
       if (scope === readScope(key)) {
         useAdminConfigStore(pinia).updateConfig(key, response.data)
       }
@@ -44,9 +47,14 @@ export const saveAdminConfig = async <T>(
   reloads: Array<() => Promise<unknown>>
 ): Promise<T> => {
   const response = await request
+  await refreshAdminConfig(reloads)
+  return response
+}
+
+export const refreshAdminConfig = async (reloads: Array<() => Promise<unknown>>) => {
   await Promise.allSettled(inFlightReads.values())
   const results = await Promise.allSettled([
-    ...reloads.map((reload) => reload()),
+    ...reloads.map((reload) => Promise.resolve().then(reload)),
     loadGlobalSiteConfigReq().then((result) => {
       useStorageConfigStore(pinia).updateGlobalConfig(result.data)
     }),
@@ -59,5 +67,4 @@ export const saveAdminConfig = async <T>(
     useToast().error(error.message)
     throw error
   }
-  return response
 }

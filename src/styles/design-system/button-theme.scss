@@ -70,6 +70,13 @@ $zf-button-theme-map: (
   --el-button-active-text-color: rgb(var(--zf-text-zp-rgb));
   --el-button-active-bg-color: var(--el-fill-color);
   --el-button-active-border-color: rgb(var(--zf-text-zp-rgb));
+
+  html.dark & {
+    --el-button-hover-text-color: var(--el-text-color-primary);
+    --el-button-active-text-color: var(--el-text-color-primary);
+    --el-button-hover-bg-color: var(--el-fill-color-dark);
+    --el-button-active-bg-color: var(--el-fill-color-darker);
+  }
 }
 
 .el-button:focus-visible:not(.is-disabled) {
@@ -105,6 +112,47 @@ html:not(.dark) .el-button--warning.is-link {
   @if map.get($config, text-bg) {
     .el-button--#{$name}.is-text.is-has-bg {
       @include zf-button-text-bg($name);
+    }
+  }
+}
+
+// 原生 button 也用于遮罩、拖拽手柄和选项，只给独立操作按钮启用位移。
+:is(.el-button, .zf-btn-action, .zf-icon-btn, .zf-btn-mini, .zf-state__btn, button.link) {
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:disabled, .is-disabled, .is-loading, [aria-disabled='true'], [aria-busy='true']) {
+      transition:
+        color 120ms ease,
+        background-color 120ms ease,
+        border-color 120ms ease,
+        box-shadow 150ms ease,
+        transform 120ms ease-out;
+
+      // 连体控件共用边框，保持原位，沿用各自的颜色反馈。
+      &:not(.el-button-group *, .el-input-group__prepend *, .el-input-group__append *) {
+        &:active {
+          transform: translateY(1px);
+          transition-duration: 60ms;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+          &:is(
+              .el-button--primary,
+              .el-button--success,
+              .el-button--warning,
+              .el-button--danger,
+              .el-button--info,
+              .zf-btn-action--solid,
+              .zf-state__btn--primary
+            ):not(.is-text, .is-link, .is-plain, .is-dashed, .is-circle, :active):hover {
+            transform: translateY(-1px);
+            box-shadow: var(--zf-shadow-card-hover);
+          }
+        }
+      }
     }
   }
 }

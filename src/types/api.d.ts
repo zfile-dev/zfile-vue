@@ -8,8 +8,6 @@ interface ApiResponse<T = unknown> {
 
 type RequestData = object | string | number | boolean | null
 
-interface PaginatedData<T> {
-  records: T[]
-  totalCount: number
-  totalPage: number
+interface PageResponse<T> extends ApiResponse<T[]> {
+  dataCount: number
 }

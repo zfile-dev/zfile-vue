@@ -5,7 +5,7 @@
     <div class="flex items-center px-4 sm:px-6 lg:hidden">
       <button
         type="button"
-        class="-m-2.5 p-2.5 text-secondary hover:text-primary"
+        class="zf-btn-action -m-2.5 p-2.5 text-secondary hover:text-primary"
         @click="$emit('open-sidebar')"
       >
         <span class="sr-only">打开侧边栏</span>
@@ -41,13 +41,13 @@
     </div>
 
     <div class="ml-auto flex items-center gap-1 pr-4 sm:pr-6 lg:pr-8">
-      <AdminCommandSearch :menu-groups="menuGroups" @select="$emit('search-select', $event)" />
+      <AdminCommandSearch :menu-groups="menuGroups" />
 
       <div class="hidden lg:block">
         <button
           v-if="diagnosticPill"
           type="button"
-          class="mr-1 inline-flex h-8 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200"
+          class="zf-btn-action mr-1 inline-flex h-8 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors duration-200"
           :class="diagnosticPill.tone"
           :aria-label="`系统诊断：${diagnosticPill.label}`"
           data-testid="admin-system-diagnostic-trigger"
@@ -95,7 +95,6 @@ import AdminAccountDropdown from '~/components/admin/layout/AdminAccountDropdown
 import AdminCommandSearch from '~/components/admin/layout/AdminCommandSearch.vue'
 import SystemDiagnosticDialog from '~/components/admin/layout/SystemDiagnosticDialog.vue'
 import type { DiagnosticStatus } from '~/api/admin/admin-diagnostic'
-import type { AdminSearchTarget } from '~/composables/admin/layout/admin-search'
 import { loadSiteConfigReq } from '~/api/admin/admin-setting'
 import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
 import useSystemLogDownload from '~/composables/admin/useSystemLogDownload'
@@ -116,7 +115,6 @@ defineEmits<{
   'open-sidebar': []
   'toggle-collapse': []
   logout: []
-  'search-select': [target: AdminSearchTarget]
 }>()
 
 const logoBasic = computed(() => zfileBasicLogo)

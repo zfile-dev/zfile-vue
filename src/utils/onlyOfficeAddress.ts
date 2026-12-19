@@ -82,3 +82,18 @@ export function assessOnlyOfficeAddress(raw: string, required = false) {
   }
   return { ...feedback, hasSubpath: !!path && path !== '/' }
 }
+
+export function assessOnlyOfficeCallback(raw = '') {
+  const address = assessOnlyOfficeAddress(raw || '')
+  const { normalized, level, message } = address
+  if (level === 'empty') return { normalized, error: '' }
+  if (level === 'error') return { normalized, error: message }
+  if (level === 'warning' || /^https?:\/\/[^/]*@/i.test(normalized)) {
+    return { normalized, error: '安全回调地址不能包含凭据、查询参数或锚点。' }
+  }
+  const port = normalized.match(/^https?:\/\/(?:\[[^\]]+\]|[^/:]+):(\d*)(?:\/|$)/i)
+  if (port && (Number(port[1]) < 1 || Number(port[1]) > 65535)) {
+    return { normalized, error: '端口应为 1 到 65535 之间的整数。' }
+  }
+  return { normalized, error: '' }
+}

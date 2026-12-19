@@ -27,6 +27,8 @@ export interface PromptOptions {
   checkboxLabel?: string
   readonly defaultChecked?: boolean
   inputValidator?: (value: string) => boolean | string | Promise<boolean | string>
+  beforeConfirm?: (value: string) => Promise<string | void>
+  selectBasenameOnError?: boolean
   inputErrorMessage?: string
   initialInputErrorMessage?: string
   dangerouslyUseHTMLString?: boolean

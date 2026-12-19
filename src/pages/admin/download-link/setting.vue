@@ -13,14 +13,19 @@
       <AdminPageHeader :title="PAGE_TITLE" />
       <AdminSettingAnchorNav :items="anchorNavItems" />
     </AdminSettingSkeleton>
-
+    <AdminConfigLoadError
+      v-else-if="loadError"
+      :title="PAGE_TITLE"
+      :refresh="loadError === 'refresh'"
+      @retry="retryLoad"
+    />
     <AdminSettingLayout
-      v-show="!loadingConfig"
-      :show-save-button="!loadingConfig"
+      v-else
+      show-save-button
       show-reset-button
       :save-loading="saving"
       :save-dirty="dirty"
-      :save-error-count="directLinkSectionRef?.errorCount ?? 0"
+      :save-error-count="(directLinkSectionRef?.errorCount ?? 0) + validation.errorCount.value"
       save-button-text="保存直/短链设置"
       @reset="resetToSaved"
       @save="handleSave"
@@ -33,6 +38,7 @@
         <DirectLinkSection
           ref="directLinkSectionRef"
           v-model:config="siteSetting"
+          :saved="saved"
           :server-address="serverAddress"
           class="scroll-mt-16"
         />
@@ -131,8 +137,9 @@ import CodeBracketIcon from '~icons/heroicons/code-bracket'
 import ClipboardDocumentListIcon from '~icons/heroicons/clipboard-document-list'
 import AdminSettingLayout from '~/components/admin/shared/AdminSettingLayout.vue'
 import ZEmptyState from '~/components/ZEmptyState.vue'
-import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import useAdminSettingsForm from '~/composables/admin/useAdminSettingsForm'
+import { changedFields } from '~/composables/admin/useSnapshotDirty'
 import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
 import AdminPageHeader from '~/components/admin/shared/AdminPageHeader.vue'
 import DirectLinkSection from './setting/components/DirectLinkSection.vue'
@@ -158,41 +165,20 @@ import {
 } from '~/api/admin/admin-setting'
 import useGlobalConfigStore from '~/stores/global-config'
 import useClientInfo from '~/composables/admin/useClientInfo'
-import type { LinkLimitInfo } from '~/types/admin-setting'
-import type { DirectLinkConfigModel } from './setting/components/DirectLinkSection.vue'
-import type { ShortLinkConfigModel } from './setting/components/ShortLinkSection.vue'
-import type { RefererConfigModel } from './setting/components/RefererDefenseSection.vue'
-import type { RateLimiterConfigModel } from './setting/components/RateLimiterSection.vue'
-import type { ActiveContentPreviewConfigModel } from './setting/components/ActiveContentPreviewSection.vue'
-
-interface LinkSettingPageConfig
-  extends
-    DirectLinkConfigModel,
-    ShortLinkConfigModel,
-    RefererConfigModel,
-    RateLimiterConfigModel,
-    ActiveContentPreviewConfigModel {
-  recordDownloadLog: boolean
-  recordShortLinkLog: boolean
-  recordDirectLinkLog: boolean
-  recordBatchDownloadLog: boolean
-  recordPreviewLog: boolean
-  [key: string]: any
-}
+import type { LinkLimitInfo, LinkSettingFields } from '~/types/admin-setting'
+import { inIntegerRange } from '~/composables/admin/settingValidation'
+import useSaveValidation from '~/composables/admin/useSaveValidation'
 
 const globalConfigStore = useGlobalConfigStore()
 const PAGE_TITLE = '直/短链设置'
 
-const toast = useToast()
 const { clientIp } = useClientInfo()
 
-const loadingConfig = ref(false)
-const saving = ref(false)
 const directLinkSectionRef = ref<InstanceType<typeof DirectLinkSection>>()
 const showLinkLimitInfo = ref(false)
 const linkLimitInfoList = ref<LinkLimitInfo[]>([])
 
-const siteSetting = reactive<LinkSettingPageConfig>({
+const siteSetting = reactive<LinkSettingFields>({
   showPathLink: true,
   directLinkPrefix: 'directlink',
   showShortLink: true,
@@ -206,10 +192,10 @@ const siteSetting = reactive<LinkSettingPageConfig>({
   refererValue: '',
   linkLimitSecond: 0,
   linkDownloadLimit: 0,
-  recordDownloadLog: true,
-  recordShortLinkLog: true,
-  recordDirectLinkLog: true,
-  recordBatchDownloadLog: true,
+  recordDirectLinkDownloadLog: true,
+  recordShortLinkDownloadLog: true,
+  recordProxyDownloadLog: true,
+  recordFrontendDownloadLog: true,
   recordPreviewLog: true,
   allowActiveContentPreview: false,
 })
@@ -223,18 +209,60 @@ const anchorItems = [
   { id: 'link-setting-download-log', label: '下载日志', icon: ClipboardDocumentListIcon },
 ]
 
-const siteBaseConfig = ref<Record<string, any>>({})
-const { dirty, markSaved, getSaved } = useSnapshotDirty(() => siteSetting, {
-  paused: loadingConfig,
+const siteBaseConfig = ref<{ forceBackendAddress?: string }>({})
+const {
+  loading: loadingConfig,
+  saving,
+  dirty,
+  getSaved,
+  loadError,
+  retryLoad,
+  resetToSaved,
+  handleSave,
+  saved,
+} = useAdminSettingsForm({
+  draft: () => siteSetting,
+  successMessage: '直/短链设置已保存',
+  load: async () => {
+    const [link, site] = await Promise.all([loadLinkConfigReq(), loadSiteConfigReq()])
+    Object.assign(siteSetting, link.data)
+    siteBaseConfig.value = site.data
+  },
+  validate: async () =>
+    validation.validate() && (await directLinkSectionRef.value?.validate()) === true,
+  afterReset: () => validation.reset(),
+  save: (saved, reload) => updateLinkSettingReq(changedFields(siteSetting, saved), reload),
 })
 
 const activeLimit = computed(() => {
-  const saved = getSaved()
-  return saved?.linkLimitSecond && saved.linkDownloadLimit ? saved : null
+  const { linkLimitSecond, linkDownloadLimit } = saved.value ?? {}
+  return linkLimitSecond && linkDownloadLimit ? { linkLimitSecond, linkDownloadLimit } : null
 })
 
 const fieldChanges = useSettingFieldChanges(siteSetting, getSaved, LINK_ROW_FIELDS)
+const validation = useSaveValidation<'rateLimit' | 'linkExpireTimes'>(() => {
+  const errors: Partial<Record<'rateLimit' | 'linkExpireTimes', string>> = {}
+  const update = changedFields(siteSetting, saved.value ?? siteSetting)
+  for (const key of ['linkLimitSecond', 'linkDownloadLimit'] as const) {
+    const value = update[key]
+    if (key in update && !inIntegerRange(value, 0, 2147483647)) {
+      errors.rateLimit = '统计时长和请求次数必须为 0 到 2147483647 之间的整数。'
+    }
+  }
+  if (
+    update.linkExpireTimes?.some(
+      (item) =>
+        !Number.isInteger(item?.seconds) || (item.seconds !== -1 && !(Number(item.seconds) > 0))
+    )
+  ) {
+    errors.linkExpireTimes = '短链有效期必须为正整数秒或永久。'
+  }
+  return errors
+})
+
 const { sectionChanged } = provideLinkFieldChanges({
+  rowError: (name) =>
+    name === 'rateLimit' || name === 'linkExpireTimes' ? validation.errorOf(name) : '',
   rowState: fieldChanges.rowBinding,
   sections: LINK_SECTION_ROWS,
   rowVisible: (name) =>
@@ -264,54 +292,6 @@ const openLinkLimitInfo = () => {
   loadLinkLimitInfo()
   showLinkLimitInfo.value = true
 }
-
-const loadAllData = async () => {
-  loadingConfig.value = true
-  try {
-    const [linkRes, siteRes] = await Promise.all([loadLinkConfigReq(), loadSiteConfigReq()])
-    Object.assign(siteSetting, linkRes.data || {})
-    siteBaseConfig.value = siteRes.data || {}
-    markSaved()
-    console.log('[AdminLinkSetting] 直/短链配置加载完成')
-  } catch (err) {
-    console.error('[AdminLinkSetting] 加载配置失败:', err)
-  } finally {
-    loadingConfig.value = false
-  }
-}
-
-const resetToSaved = () => {
-  const saved = getSaved()
-  if (!saved) return
-  Object.assign(siteSetting, saved)
-  toast.info('已恢复为保存前状态')
-  console.log('[AdminLinkSetting] 已回滚配置至快照')
-}
-
-const handleSave = async () => {
-  if (saving.value) return
-  saving.value = true
-  if ((await directLinkSectionRef.value?.validate()) === false) {
-    saving.value = false
-    return
-  }
-  try {
-    await updateLinkSettingReq(siteSetting)
-    await loadAllData()
-    toast.success('直/短链设置已保存')
-    console.log('[AdminLinkSetting] 直/短链设置保存成功')
-  } catch (err) {
-    console.error('[AdminLinkSetting] 保存设置失败:', err)
-  } finally {
-    saving.value = false
-  }
-}
-
-useUnsavedChangesGuard(dirty, { saving: saving, loading: loadingConfig, save: () => handleSave() })
-
-onMounted(() => {
-  loadAllData()
-})
 </script>
 
 <route lang="yaml">

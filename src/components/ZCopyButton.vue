@@ -3,7 +3,7 @@
     <button
       v-bind="$attrs"
       type="button"
-      class="zf-copy-button"
+      class="zf-btn-action zf-copy-button"
       :class="[
         `zf-copy-button--${size}`,
         { 'zf-copy-button--bordered': bordered, 'is-copied': copied },

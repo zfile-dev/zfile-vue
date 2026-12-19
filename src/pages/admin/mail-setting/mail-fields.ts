@@ -2,7 +2,8 @@ import { defineSettingFieldContext } from '~/composables/admin/settingFieldConte
 import type { AdminHue } from '~/types/admin/hue'
 
 export const MAIL_SERVICE_ROW_FIELDS = {
-  smtpServer: ['host', 'port'],
+  host: ['host'],
+  port: ['port'],
   securityMode: ['securityMode'],
   username: ['username'],
   password: ['password'],
@@ -26,7 +27,8 @@ export type MailRowName =
 
 export const MAIL_SECTION_ROWS = {
   'mail-smtp': [
-    'smtpServer',
+    'host',
+    'port',
     'securityMode',
     'username',
     'password',

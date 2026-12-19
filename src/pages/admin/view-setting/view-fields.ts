@@ -33,6 +33,7 @@ export const VIEW_ROW_FIELDS = {
     'previewerPriority',
   ],
   onlyOfficeUrl: ['onlyOfficeUrl'],
+  onlyOfficeCallbackBaseUrl: ['onlyOfficeCallbackBaseUrl'],
   onlyOfficeSecret: ['onlyOfficeSecret'],
   kkFileViewUrl: ['kkFileViewUrl'],
   kkFileViewAccessKey: ['kkFileViewAccessKey'],
@@ -78,7 +79,12 @@ export const VIEW_SECTION_ROWS: Record<string, readonly ViewRowName[]> = {
     'downloadConfirm',
   ],
   'view-setting-previewer': ['previewers'],
-  'view-setting-onlyoffice': ['onlyOfficeUrl', 'onlyOfficeSecret', 'onlyOfficeHistory'],
+  'view-setting-onlyoffice': [
+    'onlyOfficeUrl',
+    'onlyOfficeSecret',
+    'onlyOfficeCallbackBaseUrl',
+    'onlyOfficeHistory',
+  ],
   'view-setting-kkfileview': [
     'kkFileViewUrl',
     'kkFileViewAccessKey',

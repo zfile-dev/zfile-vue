@@ -278,7 +278,7 @@ const markItem = (index: number, event: DragEvent) => {
   @apply pointer-events-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap;
 }
 .zf-header-customize-zone__command--button {
-  @apply h-8 rounded-zf-md px-2 text-primary;
+  @apply h-8 rounded-zf-md px-2 font-normal;
   font-size: 13px;
 }
 .zf-header-customize-zone__item-icon {

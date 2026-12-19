@@ -128,7 +128,6 @@ export interface DashboardSecurityKpi {
 }
 
 export interface UserEditProfile {
-  label?: string
   title?: string
   notice?: string
   identityReadonly?: boolean
@@ -168,6 +167,7 @@ export interface ExtensionProviders {
   fileHeaderSearch: (context: FileHeaderSearchContext) => FileHeaderSearch
   fileBatchDownload: () => FileBatchDownloadHandlers
   shareBatchDownload: (context: ShareBatchDownloadContext) => ShareBatchDownloadHandlers
+  ldapLoginEnabled: (entry: string) => Promise<boolean>
   loginMethod: (context: LoginMethodContext) => LoginMethod
   officeHistory: (context: OfficeHistoryContext) => OfficeHistory
   userList: () => UserListExtension
@@ -194,6 +194,7 @@ export type ExtensionSlotName =
   | 'admin.dashboard.actions'
   | 'admin.dashboard.dialogs'
   | 'admin.dashboard.kpi-cards'
+  | 'admin.sso.directory'
   | 'admin.storage-edit.search'
   | 'admin.storage-list.card-action'
   | 'admin.storage-list.card-icon-badge'

@@ -18,7 +18,8 @@
         <el-input-number
           v-model="config.linkLimitSecond"
           :min="0"
-          :max="86400"
+          :max="2147483647"
+          :precision="0"
           :controls="false"
           align="left"
           class="!w-28"
@@ -30,7 +31,8 @@
         <el-input-number
           v-model="config.linkDownloadLimit"
           :min="0"
-          :max="9999999"
+          :max="2147483647"
+          :precision="0"
           :controls="false"
           align="left"
           class="!w-32"
@@ -65,12 +67,9 @@ import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
 import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import { LINK_SECTION_HUES, useLinkFieldChanges } from '../link-fields'
 
-export interface RateLimiterConfigModel {
-  linkLimitSecond: number
-  linkDownloadLimit: number
-}
+import type { LinkSettingFields } from '~/types/admin-setting'
 
-const config = defineModel<RateLimiterConfigModel>('config', { required: true })
+const config = defineModel<LinkSettingFields>('config', { required: true })
 const changes = useLinkFieldChanges()
 
 defineProps<{

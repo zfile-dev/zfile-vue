@@ -79,6 +79,31 @@
               <span class="text-warning">未填写时只能预览，不能在线编辑。</span>
             </template>
           </AdminSettingField>
+          <AdminSettingField
+            label="安全回调地址（可选）"
+            label-for="onlyoffice-callback-base-url"
+            data-admin-search-keywords="OnlyOffice 回调地址 反向访问"
+            span
+            v-bind="changes.rowBinding('onlyOfficeCallbackBaseUrl')"
+          >
+            <el-input
+              id="onlyoffice-callback-base-url"
+              v-model="config.onlyOfficeCallbackBaseUrl"
+              placeholder="https://pan.example.com"
+              clearable
+            />
+            <template #hint>
+              填写 OnlyOffice 访问 ZFile
+              的基础地址，用于下载文档和回传状态。留空优先使用强制后端地址。
+              <p
+                v-if="automaticAddress && config.onlyOfficeUrl?.trim()"
+                class="text-warning"
+                role="status"
+              >
+                当前根据请求自动识别地址，可能受客户端请求头影响。公网部署建议填写固定地址。
+              </p>
+            </template>
+          </AdminSettingField>
           <div
             class="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1.5"
             data-testid="admin-onlyoffice-test"
@@ -247,6 +272,7 @@ const props = defineProps<{
   siteAddress: string
   siteHostname: string
   siteLoopback: boolean
+  automaticAddress: boolean
 }>()
 
 const config = defineModel<ViewConfigVO>('config', { required: true })

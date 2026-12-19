@@ -18,15 +18,13 @@
       </div>
     </AdminSettingSkeleton>
 
-    <div v-else-if="!siteSetting && configError" class="space-y-6">
+    <div v-else-if="refreshFailed || (!siteSetting && configError)" class="space-y-6">
       <AdminPageHeader :title="PAGE_TITLE" />
-      <ZEmptyState illustration="error" label="显示配置加载失败">
-        <el-button type="primary" @click="retryLoad">重新加载</el-button>
-      </ZEmptyState>
+      <AdminConfigLoadError title="显示配置" :refresh="refreshFailed" @retry="retryLoad" />
     </div>
 
     <AdminSettingLayout
-      v-if="siteSetting"
+      v-else-if="siteSetting"
       show-save-button
       show-reset-button
       :save-loading="saveLoading"
@@ -103,15 +101,16 @@
           <div v-else-if="activeTab === 'service'" key="service" class="space-y-8">
             <OnlyOfficeSection
               v-model:config="siteSetting"
-              :site-address="siteAddress"
-              :site-hostname="siteHostname"
-              :site-loopback="siteLoopback"
+              :site-address="officeSite.address"
+              :site-hostname="officeSite.hostname"
+              :site-loopback="officeSite.loopback"
+              :automatic-address="!forcedAddress && !siteSetting.onlyOfficeCallbackBaseUrl?.trim()"
             />
             <KkFileViewSection
               v-model:config="siteSetting"
-              :site-address="siteAddress"
-              :site-hostname="siteHostname"
-              :site-loopback="siteLoopback"
+              :site-address="site.address"
+              :site-hostname="site.hostname"
+              :site-loopback="site.loopback"
             />
           </div>
 
@@ -141,14 +140,16 @@ import ServerStackIcon from '~icons/heroicons/server-stack'
 import MegaphoneIcon from '~icons/heroicons/megaphone'
 import CodeBracketIcon from '~icons/heroicons/code-bracket'
 import MessageBox from '~/components/messageBox/messageBox'
-import ZEmptyState from '~/components/ZEmptyState.vue'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import { changedFields } from '~/composables/admin/useSnapshotDirty'
 import ZFilterSegment, { type ZFilterSegmentOption } from '~/components/ZFilterSegment.vue'
 import AdminSettingSkeleton from '~/components/admin/shared/AdminSettingSkeleton.vue'
 import AdminPageHeader from '~/components/admin/shared/AdminPageHeader.vue'
 import AdminSettingLayout from '~/components/admin/shared/AdminSettingLayout.vue'
 import { loadViewConfigReq, updateViewSettingReq } from '~/api/admin/admin-setting'
 import type { ViewConfigVO } from '~/types/admin-setting'
-import { assessOnlyOfficeAddress } from '~/utils/onlyOfficeAddress'
+import useStorageConfigStore from '~/stores/storage-config'
+import { assessOnlyOfficeAddress, assessOnlyOfficeCallback } from '~/utils/onlyOfficeAddress'
 import { isKkFileViewUrlInvalid, KK_FILE_VIEW_URL_ERROR } from './view-setting/service-guide'
 import useAdminRouteTab from '~/composables/admin/useAdminRouteTab'
 import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
@@ -202,6 +203,7 @@ const FIELD_TABS: Partial<Record<ViewField, ViewTabName>> = {
   maxShowSize: 'layout',
   loadMoreSize: 'layout',
   onlyOfficeUrl: 'service',
+  onlyOfficeCallbackBaseUrl: 'service',
   kkFileViewUrl: 'service',
 }
 
@@ -209,6 +211,7 @@ const {
   configData: siteSetting,
   configLoading: siteSettingLoading,
   configError,
+  refreshFailed,
   retryLoad,
   saveData: saveViewConfig,
   saveLoading,
@@ -217,6 +220,7 @@ const {
   resetToSaved,
 } = useAdminConfigPage(loadViewConfigReq, updateViewSettingReq, undefined, {
   cacheKey: 'admin-config-view',
+  partialForm: true,
   afterLoad: (data) => {
     data.enableNormalDownloadConfirm ??= true
     data.enableBatchDownloadConfirm ??= true
@@ -242,14 +246,21 @@ watch(siteSetting, (value) => {
 
 const collectErrors = () => {
   const errors: Partial<Record<ViewField, string>> = {}
-  const config = siteSetting.value
-  if (!config) return errors
-  const atLeastOne = (value: number | null | undefined) => value != null && value >= 1
-  if (!atLeastOne(config.maxShowSize)) errors.maxShowSize = '首次显示至少为 1 条。'
-  if (!atLeastOne(config.loadMoreSize)) errors.loadMoreSize = '每次追加至少为 1 条。'
+  const saved = getSaved()
+  if (!siteSetting.value || !saved) return errors
+  const config = changedFields(siteSetting.value, saved)
+  const atLeastOne = (value: number | null | undefined) =>
+    value != null && Number.isInteger(value) && value >= 1 && value <= 2147483647
+  if ('maxShowSize' in config && !atLeastOne(config.maxShowSize))
+    errors.maxShowSize = '首次显示至少为 1 条。'
+  if ('loadMoreSize' in config && !atLeastOne(config.loadMoreSize))
+    errors.loadMoreSize = '每次追加至少为 1 条。'
   const address = assessOnlyOfficeAddress(config.onlyOfficeUrl || '')
   if (address.level === 'error') errors.onlyOfficeUrl = address.message
-  if (isKkFileViewUrlInvalid(config.kkFileViewUrl)) errors.kkFileViewUrl = KK_FILE_VIEW_URL_ERROR
+  const callback = assessOnlyOfficeCallback(config.onlyOfficeCallbackBaseUrl)
+  if (callback.error) errors.onlyOfficeCallbackBaseUrl = callback.error
+  if ('kkFileViewUrl' in config && isKkFileViewUrlInvalid(config.kkFileViewUrl ?? ''))
+    errors.kkFileViewUrl = KK_FILE_VIEW_URL_ERROR
   return errors
 }
 
@@ -314,24 +325,29 @@ const switchTab = (value: string | number) => {
 
 provide('viewSettingActiveTab', computed({ get: () => activeTab.value, set: switchTab }))
 
-const siteAddress = computed(() => globalConfigStore.serverAddress || window.location.origin)
+const storageConfigStore = useStorageConfigStore()
+const forcedAddress = computed(() => storageConfigStore.globalConfig.forceBackendAddress?.trim())
 
-const siteHostname = computed(() => {
+function describeSite(address: string) {
+  let hostname = window.location.hostname
   try {
-    return new URL(siteAddress.value).hostname
+    hostname = new URL(address).hostname.toLowerCase()
   } catch {
-    return window.location.hostname
+    // 后端使用相对地址时沿用当前主机。
   }
-})
-
-const siteLoopback = computed(() => {
-  const hostname = siteHostname.value.toLowerCase()
-  return (
+  const loopback =
     hostname === 'localhost' ||
     hostname === '::1' ||
     hostname === '[::1]' ||
     hostname.startsWith('127.')
-  )
+  return { address, hostname, loopback }
+}
+
+const site = computed(() => describeSite(globalConfigStore.serverAddress || window.location.origin))
+const officeSite = computed(() => {
+  const callback = assessOnlyOfficeCallback(siteSetting.value?.onlyOfficeCallbackBaseUrl)
+  const base = callback.error ? '' : callback.normalized
+  return describeSite(base || forcedAddress.value || site.value.address)
 })
 
 const homeFolderSection = useTemplateRef('homeFolderSection')
@@ -362,14 +378,17 @@ const locateError = () => {
 
 const saveData = async () => {
   if (!siteSetting.value || !validateBeforeSave()) return false
-  const address = assessOnlyOfficeAddress(siteSetting.value.onlyOfficeUrl || '')
-  const { favoriteEnabled, ...settings } = siteSetting.value
-  return saveViewConfig({
-    ...settings,
-    ...(favoriteEnabled !== getSaved()?.favoriteEnabled && { favoriteEnabled }),
-    onlyOfficeUrl: address.normalized,
-    kkFileViewUrl: (siteSetting.value.kkFileViewUrl || '').trim(),
-  })
+  const saved = getSaved()
+  if (!saved) return false
+  const update = changedFields(siteSetting.value, saved)
+  if ('onlyOfficeUrl' in update)
+    update.onlyOfficeUrl = assessOnlyOfficeAddress(update.onlyOfficeUrl || '').normalized
+  if ('onlyOfficeCallbackBaseUrl' in update)
+    update.onlyOfficeCallbackBaseUrl = assessOnlyOfficeCallback(
+      update.onlyOfficeCallbackBaseUrl
+    ).normalized
+  if ('kkFileViewUrl' in update) update.kkFileViewUrl = (update.kkFileViewUrl || '').trim()
+  return saveViewConfig(update)
 }
 
 const handleSave = async () => {

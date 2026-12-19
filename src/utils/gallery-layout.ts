@@ -5,7 +5,8 @@ export const layoutGalleryRows = (
   width: number,
   targetHeight: number,
   gap: number,
-  cardPadding = 16
+  cardPadding = 16,
+  onRow?: (length: number, height: number) => void
 ): Map<string, GalleryRowSize> => {
   const sizes = new Map<string, GalleryRowSize>()
   if (width <= cardPadding) return sizes
@@ -15,6 +16,7 @@ export const layoutGalleryRows = (
     if (row.length === 0) return
     const available = width - (row.length - 1) * gap - row.length * cardPadding
     const height = last ? Math.min(targetHeight, available / ratioTotal) : available / ratioTotal
+    onRow?.(row.length, height)
     row.forEach((item) => {
       const itemWidth = Math.floor((height * item.ratio + cardPadding) * 100) / 100
       sizes.set(item.key, { width: itemWidth, height: (itemWidth - cardPadding) / item.ratio })

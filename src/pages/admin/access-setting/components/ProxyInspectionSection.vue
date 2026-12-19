@@ -173,31 +173,23 @@
       </template>
     </AdminSettingRow>
 
-    <AdminSettingRow
-      title="转发规则"
-      description="只采用可信代理转发的请求头，按顺序取第一个有效 IP。CF-Connecting-IP 等仅在 CDN 直连 ZFile 时使用。"
-      block
-      v-bind="changes.rowBinding('forwardRules')"
-    >
-      <div class="grid gap-4 md:grid-cols-2">
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <div class="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-            <label :for="`${formId}-headers`" class="text-sm font-medium text-primary">
-              读取的请求头
-            </label>
-            <span :id="`${formId}-headers-help`" class="text-xs text-secondary">
-              一行一个，按顺序取第一个
-            </span>
-            <RulePresetDropdown
+    <div class="zf-admin-setting-pad">
+      <AdminSettingFieldRow>
+        <AdminSettingField
+          label="读取的请求头"
+          :label-for="`${formId}-headers`"
+          data-admin-search-keywords="转发规则"
+          v-bind="changes.rowBinding('clientHeaders')"
+        >
+          <template #action
+            ><RulePresetDropdown
               :presets="headerPresets"
               :current="config.customClientIpHeaders"
               mode="replace"
               text="快速填入"
-              class="ml-auto"
               test-id="admin-client-ip-header-presets"
               @apply="fillHeaders"
-            />
-          </div>
+          /></template>
           <el-input
             :id="`${formId}-headers`"
             v-model="config.customClientIpHeaders"
@@ -207,24 +199,26 @@
             placeholder="X-Forwarded-For&#10;X-Real-IP"
             :aria-describedby="`${formId}-headers-help`"
           />
-        </div>
-
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <div class="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-            <label :for="`${formId}-trusted`" class="text-sm font-medium text-primary">
-              信任的代理来源
-            </label>
-            <span :id="`${formId}-trusted-help`" class="text-xs text-secondary">
-              IP 或 CIDR 网段，一行一个
-            </span>
-            <RulePresetDropdown
+          <template #hint
+            ><span :id="`${formId}-headers-help`"
+              >每行一个，按顺序取第一个有效 IP。CF-Connecting-IP 等仅在 CDN 直连 ZFile
+              时使用。</span
+            ></template
+          >
+        </AdminSettingField>
+        <AdminSettingField
+          label="信任的代理来源"
+          :label-for="`${formId}-trusted`"
+          data-admin-search-keywords="转发规则"
+          v-bind="changes.rowBinding('trustedProxies')"
+        >
+          <template #action
+            ><RulePresetDropdown
               :presets="trustedPresets"
               :current="config.trustedProxyCidrs"
-              class="ml-auto"
               test-id="admin-client-ip-trusted-presets"
               @apply="appendTrustedProxyRules"
-            />
-          </div>
+          /></template>
           <el-input
             :id="`${formId}-trusted`"
             v-model="config.trustedProxyCidrs"
@@ -234,9 +228,14 @@
             placeholder="127.0.0.1/32&#10;10.0.0.0/8&#10;192.168.1.0/24"
             :aria-describedby="`${formId}-trusted-help`"
           />
-        </div>
-      </div>
-    </AdminSettingRow>
+          <template #hint
+            ><span :id="`${formId}-trusted-help`"
+              >每行一个 IP 或 CIDR 网段。只采用可信代理转发的请求头。</span
+            ></template
+          >
+        </AdminSettingField>
+      </AdminSettingFieldRow>
+    </div>
 
     <ClientIpSetupDialog
       v-model:visible="setupVisible"
@@ -253,6 +252,8 @@ import ArrowRightIcon from '~icons/heroicons/arrow-right'
 import CheckIcon from '~icons/heroicons/check'
 import GlobeAltIcon from '~icons/heroicons/globe-alt'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
+import AdminSettingField from '~/components/admin/shared/AdminSettingField.vue'
+import AdminSettingFieldRow from '~/components/admin/shared/AdminSettingFieldRow.vue'
 import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import { ACCESS_SECTION_HUES, useAccessFieldChanges } from '../access-fields'
 import { IP_SCOPE_LABEL, TRUST_ALL_PROXY_RULES, ipScope, splitLines } from '../client-ip'

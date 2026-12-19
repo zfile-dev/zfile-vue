@@ -12,6 +12,7 @@
             keyword-placeholder="搜索文件名或短链 Key"
             :selected-count="selectedRows.length"
             :loading="loading"
+            @keyword-pending="keywordPending = $event"
             @apply="applyFilters"
             @clear-selection="tableRef?.clearSelection()"
           >
@@ -57,10 +58,8 @@
               <el-form-item label="创建时间">
                 <ElDatePickerPlus
                   v-model="draft.searchDate"
-                  :shortcuts="shortcuts"
                   type="daterange"
-                  :value-format="dateValueFormat"
-                  :default-time="defaultTime"
+                  v-bind="tableDatePicker"
                   range-separator="至"
                   start-placeholder="开始时间"
                   end-placeholder="结束时间"
@@ -68,7 +67,12 @@
               </el-form-item>
             </template>
             <template #tools>
-              <el-button :icon="DocumentArrowDownIcon" @click="batchExportLink">导出短链</el-button>
+              <AdminListExportButton
+                :keyword-pending="keywordPending"
+                :disabled="loading || !!loadError"
+                @export="batchExportLink"
+                >导出短链</AdminListExportButton
+              >
               <el-button :icon="ClockIcon" @click="deleteExpireLink">删除过期短链</el-button>
             </template>
             <template #selection>
@@ -111,6 +115,12 @@
               </template>
             </el-popconfirm></div
         ></DefineRecordActions>
+        <ListLoadError
+          v-if="loadError"
+          :message="loadError"
+          :has-data="showList"
+          @retry="loadData"
+        />
         <AdminTableSkeleton
           v-if="initialLoading"
           :columns="tableSkeletonColumns"
@@ -120,9 +130,10 @@
         />
 
         <ElTablePlus
-          v-else
+          v-if="showList"
           ref="tableRef"
           v-loading="loading"
+          selection-key="id"
           :card-below="cardBelow"
           :data="pageData"
           :size="globalConfigStore.adminTable.size"
@@ -158,7 +169,9 @@
             >
           </ElTableColumnPlus>
           <ElTableColumnPlus label="创建时间" :width="createdWidth">
-            <template #default="{ row }"><AdminTimeCell :value="row.createDate" /></template>
+            <template #default="{ row }"
+              ><AdminTimeCell :value="serverTimeToLocal(row.createDate)"
+            /></template>
           </ElTableColumnPlus>
           <ElTableColumnPlus label="过期时间" width="160">
             <template #default="{ row }"
@@ -183,7 +196,9 @@
                     {{ resolveCreatorDisplayName(pageData[index]) }}
                   </dd>
                   <dt>创建时间</dt>
-                  <dd class="tabular-nums text-regular">{{ pageData[index].createDate || '—' }}</dd>
+                  <dd class="tabular-nums text-regular">
+                    {{ serverTimeToLocal(pageData[index].createDate) || '—' }}
+                  </dd>
                   <dt>过期时间</dt>
                   <dd>
                     <AdminExpiryCell
@@ -219,7 +234,7 @@
             </ZEmptyState>
           </template>
         </ElTablePlus>
-        <template #pagination>
+        <template v-if="showList" #pagination>
           <AdminPagination
             v-model:page="searchParam.page"
             v-model:limit="searchParam.limit"
@@ -233,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import ListLoadError from '~/components/common/ListLoadError.vue'
 import { createReusableTemplate, useElementSize } from '@vueuse/core'
 const cardBelow = 710
 const { width: linkWidth } = useElementSize(useTemplateRef('linkPage'))
@@ -247,14 +263,14 @@ import AdminUserFilter from '~/components/admin/shared/AdminUserFilter.vue'
 import type { AdminUserFilterValue } from '~/types/admin/user-filter'
 import { userFilterParams, formatUserFilter } from '~/utils/admin-user-filter'
 import AdminStorageTypeIcon from '~/components/admin/shared/AdminStorageTypeIcon.vue'
-import { dateValueFormat, defaultTime, shortcuts, formatLocalDateTime } from '~/utils'
+import { formatLocalDateTime } from '~/utils'
 import ZPinyinSelect from '~/components/ZPinyinSelect.vue'
 import {
   confirmAdminDelete,
   useAdminBatchDeleteFlow,
 } from '~/composables/admin/useAdminBatchDelete'
 import { useAdminPagedList } from '~/composables/admin/useAdminPagedList'
-import { countActiveFilters } from '~/composables/admin/useAdminTableFilter'
+import { countActiveFilters, tableDatePicker } from '~/composables/admin/useAdminTableFilter'
 import type { AdminTableFilterField } from '~/types/admin/table-filter'
 import type { ShortLinkItem } from '~/types/short-link'
 import { useTemplateRef } from 'vue'
@@ -275,12 +291,13 @@ import type { AdminTableSkeletonColumn } from '~/types/admin/table-skeleton'
 import AdminTableFilterBar from '~/components/admin/shared/AdminTableFilterBar.vue'
 import AdminFileCell from '~/components/admin/shared/AdminFileCell.vue'
 import AdminUserCell from '~/components/admin/shared/AdminUserCell.vue'
+import { serverTimeToLocal } from '~/utils/server-time'
 import AdminTimeCell from '~/components/admin/shared/AdminTimeCell.vue'
 import AdminExpiryCell from '~/components/admin/shared/AdminExpiryCell.vue'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import useGlobalConfigStore from '~/stores/global-config'
 import TrashIcon from '~icons/heroicons/trash'
-import DocumentArrowDownIcon from '~icons/heroicons/document-arrow-down'
+import AdminListExportButton from '~/components/admin/shared/AdminListExportButton.vue'
 import ClockIcon from '~icons/heroicons/clock'
 import ShortLinkCell from '~/components/short-link/ShortLinkCell.vue'
 
@@ -345,9 +362,15 @@ const buildQueryParams = () => {
   return { ...params, ...userFilterParams(userFilter) }
 }
 
-const { loading, initialLoading, pageData, total, loadData } = useAdminPagedList(() =>
-  getShortLinkListReq(buildQueryParams())
-)
+const {
+  loading,
+  initialLoading,
+  pageData,
+  total,
+  showList,
+  loadError,
+  reload: loadData,
+} = useAdminPagedList(() => getShortLinkListReq(buildQueryParams()), searchParam.value)
 
 const hasFilters = computed(
   () => countActiveFilters(searchParam.value, [...filterFields, { prop: 'keyword', label: '' }]) > 0
@@ -371,6 +394,7 @@ const deleteLink = (id: number) => {
 }
 
 const tableRef = useTemplateRef('tableRef')
+const keywordPending = ref(false)
 const selectedRows = ref<ShortLinkItem[]>([])
 const { batchDelete: batchDeleteLink } = useAdminBatchDeleteFlow<ShortLinkItem>({
   entityName: '短链',

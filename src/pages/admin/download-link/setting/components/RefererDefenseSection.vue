@@ -86,13 +86,9 @@ import RefererTestPopover from './RefererTestPopover.vue'
 import { LINK_SECTION_HUES, useLinkFieldChanges } from '../link-fields'
 import useInlineHint from '~/composables/admin/useInlineHint'
 
-export interface RefererConfigModel {
-  refererType: 'off' | 'white_list' | 'black_list'
-  refererAllowEmpty: boolean
-  refererValue: string
-}
+import type { LinkSettingFields } from '~/types/admin-setting'
 
-const config = defineModel<RefererConfigModel>('config', { required: true })
+const config = defineModel<LinkSettingFields>('config', { required: true })
 const changes = useLinkFieldChanges()
 
 const props = defineProps<{

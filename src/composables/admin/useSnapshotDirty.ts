@@ -28,3 +28,12 @@ export default function useSnapshotDirty<T>(
 
   return { dirty, hasSaved, markSaved, getSaved }
 }
+
+/** 以表单快照为基准，保留显式的 false、0、空串和空数组。 */
+export const changedFields = <T extends object>(draft: T, saved: T): Partial<T> => {
+  const result: Partial<T> = {}
+  for (const key of Object.keys(draft) as (keyof T)[]) {
+    if (JSON.stringify(draft[key]) !== JSON.stringify(saved[key])) result[key] = draft[key]
+  }
+  return result
+}

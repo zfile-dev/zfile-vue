@@ -25,6 +25,7 @@ export type DirectoryCacheInfo = {
 }
 
 export type FileInfoResult = {
+  deferredUrls?: boolean
   files: FileItemResult[]
   passwordPattern?: string
   cache?: DirectoryCacheInfo | null

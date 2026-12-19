@@ -322,7 +322,7 @@
   }
 
   :where(a).zf-state__btn {
-    @apply inline-flex min-h-10 cursor-pointer select-none items-center gap-1.5 rounded-zf-md border border-border-light bg-surface px-4 py-2 text-sm font-medium text-regular shadow-sm transition-[color,background-color,border-color,transform];
+    @apply inline-flex min-h-10 cursor-pointer select-none items-center gap-1.5 rounded-zf-md border border-border-light bg-surface px-4 py-2 text-sm font-medium text-regular shadow-sm;
   }
 
   .zf-state__btn.el-button {
@@ -331,10 +331,10 @@
 
   :where(a).zf-state__btn:hover {
     @apply border-zp/40 bg-zf-hover text-zp;
-  }
 
-  :where(a).zf-state__btn:active {
-    @apply scale-98;
+    &:not(.zf-state__btn--primary) {
+      @apply dark:text-primary;
+    }
   }
 
   :where(a).zf-state__btn:focus-visible {
@@ -420,11 +420,11 @@
   }
 
   .zf-btn-mini:hover {
-    @apply border-zp/40 text-zp;
+    @apply border-zp/40 text-zp dark:text-primary;
   }
 
   .zf-btn-hero {
-    @apply h-12 w-full rounded-zf-md text-base font-semibold tracking-wide transition-[color,background-color,border-color,box-shadow];
+    @apply h-12 w-full rounded-zf-md text-base font-semibold tracking-wide;
 
     &:active:not(:disabled, .is-disabled, .is-loading) {
       box-shadow: inset 0 0 0 1px rgb(var(--zf-text-zp-rgb) / 0.65);

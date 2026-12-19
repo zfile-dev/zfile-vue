@@ -13,14 +13,15 @@ import type {
   ShareConfigUpdate,
   ShareConfigVO,
   SiteConfigVO,
+  SiteConfigUpdate,
   TestRuleMatcherRequest,
   SecurityConfigUpdate,
-  SessionConfigUpdate,
   GuestConfigUpdate,
   AccessConfigUpdate,
   LinkConfigUpdate,
   TusStorageStatusVO,
   UploadConfigVO,
+  UploadConfigUpdate,
   ViewConfigVO,
 } from '~/types/admin-setting'
 
@@ -33,14 +34,17 @@ export const loadSiteConfigReq = (): Promise<ApiResponse<SiteConfigVO>> => {
   )
 }
 
-export const updateSiteSettingReq = (data?: RequestData): Promise<ApiResponse<void>> => {
+export const updateSiteSettingReq = (
+  data: SiteConfigUpdate,
+  reload: () => Promise<unknown> = loadSiteConfigReq
+): Promise<ApiResponse<void>> => {
   return saveAdminConfig(
     axios({
       url: '/api/admin/config/site',
       method: 'put',
       data,
     }),
-    [loadSiteConfigReq]
+    [reload]
   )
 }
 
@@ -203,14 +207,17 @@ export const loadUploadConfigReq = (): Promise<ApiResponse<UploadConfigVO>> => {
   )
 }
 
-export const updateUploadSettingReq = (data?: RequestData): Promise<ApiResponse<void>> => {
+export const updateUploadSettingReq = (
+  data: UploadConfigUpdate,
+  reload: () => Promise<unknown> = loadUploadConfigReq
+): Promise<ApiResponse<void>> => {
   return saveAdminConfig(
     axios({
       url: '/api/admin/config/upload',
       method: 'put',
       data,
     }),
-    [loadUploadConfigReq]
+    [reload]
   )
 }
 
@@ -294,14 +301,17 @@ export const getLinkLimitInfoReq = (data?: RequestData): Promise<ApiResponse<Lin
   })
 }
 
-export const updateLinkSettingReq = (data: LinkConfigUpdate): Promise<ApiResponse<void>> => {
+export const updateLinkSettingReq = (
+  data: LinkConfigUpdate,
+  reload: () => Promise<unknown> = loadLinkConfigReq
+): Promise<ApiResponse<void>> => {
   return saveAdminConfig(
     axios({
       url: '/api/admin/config/link',
       method: 'put',
       data,
     }),
-    [loadLinkConfigReq]
+    [reload]
   )
 }
 
@@ -314,34 +324,37 @@ export const loadSecurityConfigReq = (): Promise<ApiResponse<SecurityConfigVO>> 
   )
 }
 
-export const updateSecuritySettingReq = (data?: RequestData): Promise<ApiResponse<void>> => {
+export const updateSecuritySettingReq = (
+  data: SecurityConfigUpdate,
+  reload: () => Promise<unknown> = loadSecurityConfigReq
+): Promise<ApiResponse<void>> => {
   return saveAdminConfig(
     axios({
       url: '/api/admin/config/security',
       method: 'put',
       data,
     }),
-    [loadSecurityConfigReq]
+    [reload]
   )
 }
 
-export const updateSecurityPageReq = (data: {
-  security: SecurityConfigUpdate
-  session: SessionConfigUpdate
-}): Promise<ApiResponse<void>> =>
-  saveAdminConfig(axios({ url: '/api/admin/config/security-page', method: 'put', data }), [
-    loadSecurityConfigReq,
-    loadSessionConfigReq,
-  ])
+export const updateSecurityPageReq = (
+  data: {
+    security: SecurityConfigUpdate
+    session: SessionConfigVO
+  },
+  reload: () => Promise<void>
+): Promise<ApiResponse<void>> =>
+  saveAdminConfig(axios({ url: '/api/admin/config/security-page', method: 'put', data }), [reload])
 
-export const updateAccessPageReq = (data: {
-  guest: GuestConfigUpdate
-  access: AccessConfigUpdate
-}): Promise<ApiResponse<void>> =>
-  saveAdminConfig(axios({ url: '/api/admin/config/access-page', method: 'put', data }), [
-    loadGuestConfigReq,
-    loadAccessConfigReq,
-  ])
+export const updateAccessPageReq = (
+  data: {
+    guest: GuestConfigUpdate
+    access: AccessConfigUpdate
+  },
+  reload: () => Promise<void>
+): Promise<ApiResponse<void>> =>
+  saveAdminConfig(axios({ url: '/api/admin/config/access-page', method: 'put', data }), [reload])
 
 export const loadGuestConfigReq = (): Promise<ApiResponse<GuestConfigVO>> => {
   return readAdminConfig('admin-config-guest', () =>

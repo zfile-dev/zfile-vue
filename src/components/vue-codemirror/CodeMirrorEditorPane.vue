@@ -21,7 +21,7 @@
     </div>
     <div class="divider"></div>
     <div class="footer zf-editor__footer">
-      <div class="buttons">
+      <div v-if="!hideSave" class="buttons">
         <el-tooltip :content="readonlyReason || '保存'" placement="top">
           <span class="inline-flex">
             <el-button
@@ -70,6 +70,7 @@ const darkSyntax = [
 ]
 
 const props = defineProps({
+  hideSave: Boolean,
   readonlyReason: {
     type: String,
     default: '',
@@ -204,6 +205,7 @@ const buildUploadFile = async (text: string) => {
 }
 
 const saveFile = async () => {
+  if (props.hideSave) return
   if (props.readonlyReason) {
     toast.warning(props.readonlyReason)
     return

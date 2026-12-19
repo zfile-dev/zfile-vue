@@ -12,7 +12,7 @@
     :preview-title="device ? device.title + '交互预览' : '下载流程预览'"
   >
     <template #preview>
-      <div class="mx-auto space-y-2" :class="device ? 'max-w-2xl' : 'max-w-lg'">
+      <div class="mx-auto space-y-2" :class="device ? 'max-w-3xl' : 'max-w-lg'">
         <div
           v-if="device"
           class="zf-interaction-controls rounded-zf-md border border-zf-edge bg-surface"
@@ -22,11 +22,12 @@
             title="文件打开方式"
             data-admin-search-keywords="电脑 手机 单击 双击 轻点"
             class="!px-3 !py-2"
-            control-width="auto"
+            block
           >
             <ZFilterSegment
               v-model="config[device.fileKey]"
               :options="device.clickOptions"
+              block
               :responsive="false"
               :aria-label="device.title + '文件打开方式'"
             />
@@ -35,11 +36,12 @@
             title="文件夹打开方式"
             data-admin-search-keywords="电脑 手机 单击 双击 轻点"
             class="!px-3 !py-2"
-            control-width="auto"
+            block
           >
             <ZFilterSegment
               v-model="config[device.folderKey]"
               :options="device.clickOptions"
+              block
               :responsive="false"
               :aria-label="device.title + '文件夹打开方式'"
             />
@@ -47,12 +49,13 @@
           <AdminSettingRow
             title="操作菜单"
             data-admin-search-keywords="电脑 手机 右键 长按 操作条 混合模式"
-            class="!px-3 !py-2"
-            control-width="auto"
+            class="zf-interaction-controls__menu !px-3 !py-2"
+            block
           >
             <ZFilterSegment
               v-model="config[device.menuKey]"
               :options="device.menuOptions"
+              block
               :responsive="false"
               :aria-label="device.title + '操作菜单'"
             />
@@ -189,12 +192,43 @@ const sceneOptions = computed(() => [
 
 <style scoped>
 .zf-interaction-controls {
-  @apply grid divide-y divide-border-light;
+  @apply grid divide-border-light;
 }
-@media (min-width: 1280px) {
+html.dark .zf-interaction-controls .zf-filter-segment {
+  --zf-hover-bg: var(--el-fill-color-lighter);
+  --zf-segment-thumb-bg: var(--el-fill-color-dark);
+  --zf-segment-thumb-shadow: inset 0 0 0 1px var(--el-border-color-light);
+}
+/* 分栏时，选中背景从旧宽度过渡，避免它暂时撑大滚动区域并留下渐隐。 */
+.zf-interaction-controls :deep(.el-segmented__group) {
+  overflow: clip;
+  overflow-clip-margin: 0.125rem;
+}
+@container scene-preview (width < 26rem) {
   .zf-interaction-controls {
-    grid-template-columns: 1fr 1fr 1.35fr;
-    @apply divide-x divide-y-0;
+    @apply divide-y;
+  }
+}
+@container scene-preview (26rem <= width < 44rem) {
+  .zf-interaction-controls {
+    @apply grid-cols-2;
+  }
+  .zf-interaction-controls > :first-child {
+    @apply border-r border-border-light;
+  }
+  .zf-interaction-controls > .zf-interaction-controls__menu {
+    @apply col-span-2 border-t;
+  }
+}
+@container scene-preview (min-width: 44rem) {
+  .zf-interaction-controls {
+    grid-template-columns: 1fr 1fr 1.45fr;
+    @apply divide-x;
+  }
+}
+@container (width < 16rem) {
+  .zf-interaction-controls__menu .zf-filter-segment :deep(.el-segmented__item) {
+    @apply px-2;
   }
 }
 </style>

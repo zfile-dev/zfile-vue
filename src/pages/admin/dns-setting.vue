@@ -18,7 +18,8 @@
       save-bar
     />
 
-    <div v-show="!dnsLoading" class="space-y-8">
+    <AdminConfigLoadError v-else-if="!hasSaved" title="DNS 设置" @retry="loadDnsPageData" />
+    <div v-else class="space-y-8">
       <AdminStatusCard
         title="DNS 解析"
         :status-text="statusText"
@@ -182,6 +183,7 @@ import type { DnsCheckResult, DnsResolveResult } from '~/api/admin/admin-setting
 import useDnsHealthStore from '~/stores/dns-health'
 import { normalizeDnsStatus } from '~/utils/models/dns'
 import { formatLocalDateTime } from '~/utils'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
 import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
 import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
 
@@ -209,7 +211,7 @@ type DnsStatus = ReturnType<typeof normalizeDnsStatus>
 const dnsStatus = ref<DnsStatus | null>(null)
 const systemDnsServers = ref<string[]>([])
 const dnsTestResult = ref<DnsCheckResult | null>(null)
-const dnsLoading = ref(false)
+const dnsLoading = ref(true)
 const dnsSaving = ref(false)
 const dnsTesting = ref(false)
 const dnsNotifySaving = ref(false)

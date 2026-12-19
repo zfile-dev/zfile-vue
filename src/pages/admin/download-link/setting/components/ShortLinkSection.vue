@@ -32,7 +32,7 @@
       v-bind="changes.rowBinding('linkExpireTimes')"
     >
       <ExpireOptionEditor
-        v-model="expireOptions"
+        v-model="config.linkExpireTimes"
         value-mode="seconds"
         align="end"
         aria-label="短链有效期选项"
@@ -48,67 +48,13 @@ import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import LinkFormatPreview from './LinkFormatPreview.vue'
 import ExpireOptionEditor from '~/components/ExpireOptionEditor.vue'
 import { LINK_SECTION_HUES, useLinkFieldChanges } from '../link-fields'
-import type { LinkExpireTime } from '~/types/admin-setting'
 
-export interface ShortLinkConfigModel {
-  showShortLink: boolean
-  linkExpireTimes: LinkExpireTime[]
-}
+import type { LinkSettingFields } from '~/types/admin-setting'
 
-const config = defineModel<ShortLinkConfigModel>('config', { required: true })
+const config = defineModel<LinkSettingFields>('config', { required: true })
 const changes = useLinkFieldChanges()
 
 defineProps<{
   serverAddress: string
 }>()
-
-const expireOptions = computed<any[]>({
-  get(): LinkExpireTime[] {
-    const raw = config.value.linkExpireTimes as unknown
-    if (Array.isArray(raw)) {
-      return raw.map((item: any) => {
-        if (typeof item === 'object' && item !== null && 'seconds' in item) {
-          return item as LinkExpireTime
-        }
-        const sec = Number(item)
-        if (sec === -1) {
-          return { value: 1, unit: 'forever', seconds: -1 }
-        }
-        if (sec % 86400 === 0) {
-          return { value: sec / 86400, unit: 'd', seconds: sec }
-        }
-        if (sec % 3600 === 0) {
-          return { value: sec / 3600, unit: 'h', seconds: sec }
-        }
-        if (sec % 60 === 0) {
-          return { value: sec / 60, unit: 'm', seconds: sec }
-        }
-        return { value: sec, unit: 's', seconds: sec }
-      })
-    }
-    if (typeof raw === 'string' && (raw as string).trim()) {
-      try {
-        const parsed = JSON.parse(raw as string)
-        if (Array.isArray(parsed)) return parsed
-      } catch {
-        return (raw as string).split(',').map((s) => {
-          const sec = Number(s.trim())
-          if (sec === -1) return { value: 1, unit: 'forever', seconds: -1 }
-          if (sec % 86400 === 0) return { value: sec / 86400, unit: 'd', seconds: sec }
-          if (sec % 3600 === 0) return { value: sec / 3600, unit: 'h', seconds: sec }
-          if (sec % 60 === 0) return { value: sec / 60, unit: 'm', seconds: sec }
-          return { value: sec, unit: 's', seconds: sec }
-        })
-      }
-    }
-    return [
-      { value: 1, unit: 'd', seconds: 86400 },
-      { value: 7, unit: 'd', seconds: 604800 },
-      { value: 1, unit: 'forever', seconds: -1 },
-    ]
-  },
-  set(val: LinkExpireTime[]) {
-    config.value.linkExpireTimes = Array.isArray(val) ? val : []
-  },
-})
 </script>

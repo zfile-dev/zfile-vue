@@ -96,7 +96,6 @@
         :menu-groups="menuGroups"
         @open-sidebar="sidebarOpen = true"
         @toggle-collapse="isCollapsed = !isCollapsed"
-        @search-select="handleSearchSelect"
         @logout="handleLogout"
       />
 
@@ -126,20 +125,6 @@
     </div>
   </div>
 
-  <el-tour
-    v-model="searchTourVisible"
-    :close-on-press-escape="false"
-    :scroll-into-view-options="{ behavior: 'instant', block: 'nearest' }"
-    :content-style="{ width: 'min(360px, calc(100vw - 32px))' }"
-  >
-    <el-tour-step
-      :target="searchTourTarget"
-      :title="searchTourTitle"
-      :next-button-props="{ children: '知道了' }"
-    />
-    <template #indicators><span /></template>
-  </el-tour>
-
   <AdminUpdateDialog
     v-model="updateDialogVisible"
     :loading="updateLoading"
@@ -159,17 +144,12 @@
 
 <script setup lang="ts">
 import { provide } from 'vue'
-import { useEventBus } from '@vueuse/core'
 import { openPage } from '~/utils'
 import useAdminLayout from '~/composables/admin/layout/admin-layout'
 import {
   buildAdminMenuGroups,
   markAdminMenuByProAuthorization,
 } from '~/composables/admin/layout/admin-menu'
-import {
-  adminSearchSelection,
-  type AdminSearchTarget,
-} from '~/composables/admin/layout/admin-search'
 import { getExtensionContributions } from '~/extensions/registry'
 
 import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
@@ -180,10 +160,7 @@ import {
   loadViewConfigReq,
 } from '~/api/admin/admin-setting'
 import { registerUserPreference } from '~/composables/user-preference/useUserPreferenceSync'
-import {
-  ELEMENT_PLUS_FORM_ITEM_LABEL_SELECTOR,
-  getElementPlusFormItem,
-} from '~/utils/element-plus-form'
+
 const { configData: siteConfig } = useAdminConfigPage(loadSiteConfigReq, undefined, undefined, {
   cacheKey: 'admin-config-site',
 })
@@ -220,7 +197,6 @@ import useDnsHealthStore from '~/stores/dns-health'
 import useRuntimeEnvStore from '~/stores/runtime-env'
 import AdminStorageRuleSource from '~/components/admin/storage-rule/AdminStorageRuleSource.vue'
 import AdminTopBar from '~/components/admin/layout/AdminTopBar.vue'
-import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
 import AdminUpdateDialog from '~/components/admin/layout/AdminUpdateDialog.vue'
 import AdminUpdateNotice from '~/components/admin/layout/AdminUpdateNotice.vue'
 import { checkUpdateReq, type UpdateCheckResult } from '~/api/admin/admin-update'
@@ -383,170 +359,6 @@ const menuGroups = computed(() => {
   return markAdminMenuByProAuthorization(groups)
 })
 
-const searchTourVisible = ref(false)
-const searchTourTarget = shallowRef<HTMLElement | undefined>()
-const searchTourTitle = ref('')
-
-const closeSearchTour = () => {
-  searchTourVisible.value = false
-}
-
-useModalLayerRegistration(searchTourVisible, {
-  source: 'admin-search-tour',
-  onEscape: closeSearchTour,
-})
-useDialogBackClose({ visible: () => searchTourVisible.value, close: closeSearchTour })
-
-const SEARCH_HEADING_SELECTOR = 'h2, h3'
-const SEARCH_LABEL_SELECTOR = `[data-admin-search-field], [data-setting-item-title], h2, h3, h4, label, ${ELEMENT_PLUS_FORM_ITEM_LABEL_SELECTOR}`
-const SEARCH_SECTION_SELECTOR = '[data-admin-search-section], section'
-
-const normalizeSearchTargetText = (value: string) =>
-  value.replace(/\s+/g, '').replace(/^\*/, '').toLocaleLowerCase()
-
-const findSearchLabel = (
-  root: Element,
-  label: string,
-  selector: string
-): HTMLElement | undefined => {
-  const normalizedLabel = normalizeSearchTargetText(label)
-  const candidates = Array.from(root.querySelectorAll(selector)).filter(
-    (candidate): candidate is HTMLElement =>
-      candidate instanceof HTMLElement && candidate.getClientRects().length > 0
-  )
-  const getText = (candidate: HTMLElement) => normalizeSearchTargetText(candidate.textContent || '')
-  return (
-    candidates.find(
-      (candidate) =>
-        candidate.dataset.adminSearchField === label || getText(candidate) === normalizedLabel
-    ) || candidates.find((candidate) => getText(candidate).startsWith(normalizedLabel))
-  )
-}
-
-const resolveSearchContainer = (element: HTMLElement): Element =>
-  element.closest('[data-admin-search-field]') ||
-  getElementPlusFormItem(element) ||
-  element.closest('[data-setting-item]') ||
-  (element.matches(SEARCH_HEADING_SELECTOR) ? element.closest(SEARCH_SECTION_SELECTOR) : null) ||
-  (element.matches('h4, label') ? element.parentElement : null) ||
-  element
-
-const findSearchElement = (root: Element, target: AdminSearchTarget): Element | null => {
-  const contextHeading = target.context
-    ? findSearchLabel(root, target.context, SEARCH_HEADING_SELECTOR)
-    : null
-  const scopes = [contextHeading?.closest(SEARCH_SECTION_SELECTOR), root].filter(
-    (scope): scope is Element => Boolean(scope)
-  )
-  const selectors =
-    target.type === 'section'
-      ? [SEARCH_HEADING_SELECTOR, SEARCH_LABEL_SELECTOR]
-      : [SEARCH_LABEL_SELECTOR]
-
-  for (const scope of scopes) {
-    for (const selector of selectors) {
-      const label = findSearchLabel(scope, target.focus, selector)
-      if (label) return resolveSearchContainer(label)
-    }
-  }
-  return null
-}
-
-const reducedMotion = usePreferredReducedMotion()
-const SEARCH_LOCATE_TIMEOUT_MS = 2000
-const SEARCH_ANCHOR_SETTLE_MS = 300
-const SEARCH_REVEAL_RECHECK_MS = 450
-let searchLocateRequestId = 0
-let searchLocateFrame = 0
-let searchRevealTimer: ReturnType<typeof setTimeout> | undefined
-
-const clearSearchTarget = () => {
-  searchLocateRequestId += 1
-  cancelAnimationFrame(searchLocateFrame)
-  clearTimeout(searchRevealTimer)
-  closeSearchTour()
-  searchTourTarget.value = undefined
-}
-
-watch(() => route.fullPath, clearSearchTarget)
-onBeforeUnmount(clearSearchTarget)
-
-const focusSearchTarget = (target: AdminSearchTarget) => {
-  const requestId = ++searchLocateRequestId
-  const deadline = performance.now() + SEARCH_LOCATE_TIMEOUT_MS
-  let anchorSeenAt = 0
-  const reveal = (element: HTMLElement, block: 'start' | 'center' | 'end' | 'nearest') => {
-    const showTarget = () => {
-      if (requestId !== searchLocateRequestId || !element.isConnected) return
-      element.scrollIntoView({ behavior: 'instant', block })
-      searchTourTarget.value = element
-      searchTourTitle.value = target.title
-      searchTourVisible.value = true
-    }
-    if (reducedMotion.value === 'reduce') {
-      showTarget()
-      return
-    }
-    element.scrollIntoView({ behavior: 'smooth', block })
-    searchRevealTimer = setTimeout(showTarget, SEARCH_REVEAL_RECHECK_MS)
-  }
-  const tryFocus = () => {
-    if (requestId !== searchLocateRequestId) return
-    const root = document.querySelector('.zf-admin-body')
-    if (!root) return
-    const escapedFocus = CSS.escape(target.focus)
-    const element =
-      target.focus === 'page'
-        ? root.firstElementChild
-        : target.type === 'tab'
-          ? root.querySelector(`#tab-${escapedFocus}, [data-admin-search-target="${escapedFocus}"]`)
-          : findSearchElement(root, target)
-
-    if (element instanceof HTMLElement) {
-      reveal(element, target.focus === 'page' ? 'start' : 'center')
-      return
-    }
-    const now = performance.now()
-    const anchor =
-      target.anchors
-        ?.map((focus) => findSearchElement(root, { ...target, focus }))
-        .find((candidate): candidate is HTMLElement => candidate instanceof HTMLElement) ?? null
-    if (!(anchor instanceof HTMLElement)) {
-      anchorSeenAt = 0
-    } else {
-      if (!anchorSeenAt) anchorSeenAt = now
-      if (now - anchorSeenAt >= SEARCH_ANCHOR_SETTLE_MS) {
-        reveal(anchor, 'center')
-        return
-      }
-    }
-    if (now < deadline) {
-      searchLocateFrame = requestAnimationFrame(tryFocus)
-      return
-    }
-
-    const fallback =
-      anchor ||
-      (target.tab &&
-        root.querySelector(
-          `#tab-${CSS.escape(target.tab)}, [data-admin-search-target="${CSS.escape(target.tab)}"]`
-        )) ||
-      root.firstElementChild
-    if (fallback instanceof HTMLElement) reveal(fallback, 'center')
-  }
-  tryFocus()
-}
-
-const { emit: emitSearchSelection } = useEventBus(adminSearchSelection)
-const handleSearchSelect = async (target: AdminSearchTarget) => {
-  clearSearchTarget()
-  const query = target.tab ? { tab: target.tab } : {}
-  await router.push({ path: target.path, query })
-  emitSearchSelection(target)
-  await nextTick()
-  focusSearchTarget(target)
-}
-
 onMounted(() => {
   if (storageConfigStore.globalConfig.licenseMaxUsers === undefined) {
     loadGlobalSiteConfigReq(false)
@@ -643,6 +455,61 @@ const openChangeLog = () => {
 @media (min-width: 1024px) {
   .admin-layout-root {
     height: 100%;
+  }
+}
+
+.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]) {
+  @apply relative w-fit text-primary;
+}
+
+.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]::before) {
+  content: '';
+  @apply pointer-events-none absolute -inset-x-1.5 -inset-y-1;
+}
+
+.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]::before),
+.admin-main-content :deep([data-admin-located]:not(h1, h2, h3, h4)) {
+  --zf-locate-edge: inset 0 0 0 1px rgba(var(--el-color-warning-rgb), 0.7);
+  --zf-locate-fill: rgba(var(--el-color-warning-rgb), 0.22);
+  border-radius: var(--zf-radius-md);
+  background-color: var(--zf-locate-fill);
+  box-shadow: var(--zf-locate-edge);
+  animation: zf-admin-locate 3.6s ease-out both;
+}
+
+/* 设置行有左右留白，左侧标记不会压住标签和输入框。 */
+.admin-main-content :deep(.zf-admin-setting-row[data-admin-located]),
+.admin-main-content :deep(.zf-admin-status-card[data-admin-located]) {
+  --zf-locate-edge:
+    inset 4px 0 var(--el-color-warning), inset 0 0 0 1px rgba(var(--el-color-warning-rgb), 0.65);
+}
+
+.admin-main-content :deep([data-admin-located] [data-setting-item-title]),
+.admin-main-content :deep([data-admin-located] .el-form-item__label),
+.admin-main-content :deep([data-admin-located] [data-admin-search-target]) {
+  @apply font-semibold text-primary;
+}
+
+@keyframes zf-admin-locate {
+  0%,
+  30% {
+    background-color: rgba(var(--el-color-warning-rgb), 0.34);
+  }
+  48%,
+  85% {
+    background-color: var(--zf-locate-fill);
+    box-shadow: var(--zf-locate-edge);
+  }
+  to {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]::before),
+  .admin-main-content :deep([data-admin-located]:not(h1, h2, h3, h4)) {
+    animation: none;
   }
 }
 

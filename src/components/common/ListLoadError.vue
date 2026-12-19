@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AdminNoticeBanner from '~/components/admin/shared/AdminNoticeBanner.vue'
 
-defineProps<{ message: string; hasData: boolean }>()
+defineProps<{ message: string; hasData: boolean; retrying?: boolean }>()
 defineEmits<{ retry: [] }>()
 </script>
 
@@ -12,7 +12,7 @@ defineEmits<{ retry: [] }>()
   >
     {{ message }}
     <template #actions>
-      <el-button size="small" @click="$emit('retry')">重试</el-button>
+      <el-button size="small" :loading="retrying" @click="$emit('retry')">重试</el-button>
     </template>
   </AdminNoticeBanner>
 </template>

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 // 避让计算固定扣除 40px，实际页脚可隐藏或换行，因此该值与实际占用可能不同。
 const FILE_LAYOUT_FOOTER_HEIGHT = 40
@@ -34,38 +34,20 @@ const useUiLayoutStore = defineStore('uiLayout', () => {
     const safeDockHeight = Math.max(0, Math.round(height))
     if (safeDockHeight === audioDockHeight.value) return
     audioDockHeight.value = safeDockHeight
+    document.documentElement.style.setProperty('--audio-dock-height', `${safeDockHeight}px`)
   }
 
   function resetAudioDock() {
-    if (audioDockHeight.value === 0) return
-    audioDockHeight.value = 0
+    setAudioDockHeight(0)
   }
 
-  watch(
-    audioMainOffset,
-    (mainOffset) => {
-      document.documentElement.style.setProperty('--audio-main-offset', `${mainOffset}px`)
-    },
-    { immediate: true }
-  )
-
-  watch(
-    audioDockHeight,
-    (h) => {
-      document.documentElement.style.setProperty('--audio-dock-height', `${h}px`)
-    },
-    { immediate: true }
-  )
-
-  watch(
-    selectionBarMainOffset,
-    (offset) => {
-      document.documentElement.style.setProperty('--selection-bar-offset', `${offset}px`)
-    },
-    { immediate: true }
+  // 只让列表底部的占位元素订阅，避免根节点样式变化触发所有文件行重算。
+  const fileListOffset = computed(() =>
+    Math.max(audioMainOffset.value, selectionBarMainOffset.value)
   )
 
   return {
+    fileListOffset,
     audioDockHeight,
     audioMainOffset,
     setAudioDockHeight,

@@ -1,28 +1,7 @@
+import { loadModule as load } from './test-module.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
 import * as vue from 'vue'
-
-const load = async (path, dependencies, globals = {}) => {
-  const source = await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  vm.runInNewContext(outputText, {
-    ...globals,
-    exports,
-    console,
-    require: (name) => {
-      if (name === 'vue') return vue
-      assert.ok(name in dependencies, `缺少测试依赖：${name}`)
-      return dependencies[name]
-    },
-  })
-  return exports
-}
 
 const createPreviewer = async () => {
   const keys = ['video', 'audio', 'image', 'pdf', 'text', 'office', 'three3d', 'kkfileview']
@@ -150,6 +129,9 @@ test('地址改回原值后迟到的探测也只属于发起时的配置', async
   const first = probe.testConnection()
   item.value.storageSourceAllParam.address = 'B'
   item.value.storageSourceAllParam.address = 'A'
+  assert.equal(probe.testState.value, 'changed')
+  await vue.nextTick()
+  assert.equal(probe.testState.value, 'changed')
   const second = probe.testConnection()
   requests[0]({ data: { success: true } })
   await first
@@ -206,4 +188,32 @@ test('账户密码遵循站点最短长度和表单上限，未填写时保留�
   minimum = 8
   assert.ok(await validate('abcd12'))
   assert.ok(await validate('abcdefgh'))
+})
+
+test('上传设置只提交变动字段，保留其他字段的字节精度和原始规则', () => {
+  const { uploadForm, buildUploadUpdate } = load('pages/admin/upload-setting/upload-payload.ts')
+  const saved = uploadForm({
+    maxFileUploads: 5,
+    tusChunkSize: 1572864,
+    tusMaxUploadSize: 1572864,
+    onedriveChunkSize: 10485760,
+    upyunChunkSize: 5242880,
+    s3ChunkSize: 5767168,
+    uploadIgnorePatterns: 'a\n\nb',
+    tusStoragePath: '/tmp/uploads',
+    tusUploadExpiration: 60000,
+  })
+  const draft = structuredClone(saved)
+  draft.maxFileUploads = 6
+  assert.deepEqual(buildUploadUpdate(draft, saved), { maxFileUploads: 6 })
+  draft.maxFileUploads = 5
+  assert.deepEqual(buildUploadUpdate(draft, saved), {})
+  draft.tusMaxUploadSizeMB = 8
+  draft.uploadIgnoreList = []
+  draft.tusStoragePath = ''
+  assert.deepEqual(buildUploadUpdate(draft, saved), {
+    tusMaxUploadSize: 8388608,
+    uploadIgnorePatterns: '',
+    tusStoragePath: '',
+  })
 })

@@ -174,7 +174,6 @@ const emitModelValue = () => {
       result = toModelFromSeconds(seconds)
     }
   }
-  console.debug('[TimeDurationInput] emit value:', result, 'unit:', currentUnit.value)
   emit('update:modelValue', result)
   emit('change', result)
 }

@@ -9,7 +9,7 @@
     @save="save"
     @reset="reset"
   >
-    <AdminPageHeader title="MCP 服务" />
+    <AdminPageHeader v-if="!config" title="MCP 服务" />
     <AdminSettingSkeleton
       v-if="!config && !loadFailed"
       embedded
@@ -22,6 +22,7 @@
     </ZInfoCard>
     <template v-if="config">
       <AdminStatusCard
+        page-heading
         title="MCP 服务"
         :status-text="config.enabled ? '已启用' : '未启用'"
         :tone="config.enabled ? 'success' : 'neutral'"

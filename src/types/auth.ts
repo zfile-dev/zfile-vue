@@ -8,6 +8,7 @@ export type LoginResult = {
 }
 
 export type CheckLoginResult = {
+  loginPolicy: string | undefined
   isLogin: boolean | null
   isAdmin: boolean | null
   username: string
@@ -49,6 +50,7 @@ export type UserEmailResult = {
 }
 
 export type SsoLoginItem = {
+  id: number
   provider: string
   name: string
   icon: string
@@ -73,6 +75,7 @@ export type SsoExchangeResult = {
   loginResult?: LoginResult
   bindingToken?: string
   secondFactorToken?: string
+  passwordEnabled?: boolean
   passkeyEnabled?: boolean
   provider?: SsoProviderSummary
   externalAccount?: SsoExternalAccountSummary

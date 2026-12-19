@@ -8,9 +8,15 @@
       <AdminPageHeader :title="PAGE_TITLE" />
       <AdminSettingAnchorNav :items="anchorNavItems" />
     </AdminSettingSkeleton>
+    <AdminConfigLoadError
+      v-else-if="loadError"
+      :title="PAGE_TITLE"
+      :refresh="loadError === 'refresh'"
+      @retry="retryLoad"
+    />
     <AdminSettingLayout
-      v-show="!loadingConfig"
-      :show-save-button="!loadingConfig"
+      v-else
+      show-save-button
       show-reset-button
       :save-loading="saving"
       :save-disabled="saveBlocked"
@@ -93,8 +99,9 @@ import {
 } from '~/api/admin/admin-setting'
 import type { ClientIpPresetsVO } from '~/types/admin-setting'
 import useClientInfo from '~/composables/admin/useClientInfo'
-import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
-import useSnapshotDirty from '~/composables/admin/useSnapshotDirty'
+import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError.vue'
+import useAdminSettingsForm from '~/composables/admin/useAdminSettingsForm'
+import { changedFields } from '~/composables/admin/useSnapshotDirty'
 import useSettingFieldChanges from '~/composables/admin/useSettingFieldChanges'
 import useSaveValidation from '~/composables/admin/useSaveValidation'
 import {
@@ -108,11 +115,7 @@ import {
 
 const PAGE_TITLE = '访问控制'
 
-const toast = useToast()
 const { userAgent } = useClientInfo()
-
-const loadingConfig = ref(false)
-const saving = ref(false)
 
 const anchorItems = [
   { id: 'access-setting-guest', label: '访客访问', icon: EyeIcon },
@@ -144,13 +147,35 @@ const clientIpPresets = reactive<ClientIpPresetsVO>({
   cloudflareTrustedProxyCidrs: '',
 })
 
-const { dirty, markSaved, getSaved } = useSnapshotDirty(
-  () => ({
-    guest: guestConfig,
-    access: accessConfig,
-  }),
-  { paused: loadingConfig }
-)
+const {
+  loading: loadingConfig,
+  saving,
+  dirty,
+  getSaved,
+  loadError,
+  retryLoad,
+  resetToSaved,
+  handleSave,
+} = useAdminSettingsForm({
+  draft: () => ({ guest: guestConfig, access: accessConfig }),
+  successMessage: '访问控制设置已保存',
+  load: () => loadAllConfig(),
+  validate: () => validation.validate(),
+  blocked: (): boolean => saveBlocked.value,
+  restore: (saved) => {
+    Object.assign(guestConfig, saved.guest)
+    Object.assign(accessConfig, saved.access)
+  },
+  afterReset: () => validation.reset(),
+  save: (saved, reload) =>
+    updateAccessPageReq(
+      {
+        guest: changedFields(guestConfig, saved.guest),
+        access: changedFields(accessConfig, saved.access),
+      },
+      reload
+    ),
+})
 
 const guestChanges = useSettingFieldChanges(
   guestConfig,
@@ -238,54 +263,43 @@ watch(
 )
 
 const loadAllConfig = async () => {
-  loadingConfig.value = true
-  try {
-    const [guestRes, accessRes] = await Promise.all([loadGuestConfigReq(), loadAccessConfigReq()])
+  const [guestRes, accessRes] = await Promise.all([loadGuestConfigReq(), loadAccessConfigReq()])
 
-    const guestData = guestRes.data || {}
-    const accessData = accessRes.data || {}
+  const guestData = guestRes.data
+  const accessData = accessRes.data
 
-    guestConfig.guestHomepageMode =
-      guestData.guestHomepageMode || (guestData.guestIndexHtml ? 'customHtml' : 'default')
-    guestConfig.guestHomepageScope = guestData.guestHomepageScope || 'fileHome'
-    guestConfig.guestHomepageTitle = guestData.guestHomepageTitle || ''
-    guestConfig.guestHomepageMessage = guestData.guestHomepageMessage || ''
-    guestConfig.guestHomepageShowLoginButton = guestData.guestHomepageShowLoginButton ?? true
-    guestConfig.guestIndexHtml = guestData.guestIndexHtml || ''
+  guestConfig.guestHomepageMode =
+    guestData.guestHomepageMode || (guestData.guestIndexHtml ? 'customHtml' : 'default')
+  guestConfig.guestHomepageScope = guestData.guestHomepageScope || 'fileHome'
+  guestConfig.guestHomepageTitle = guestData.guestHomepageTitle || ''
+  guestConfig.guestHomepageMessage = guestData.guestHomepageMessage || ''
+  guestConfig.guestHomepageShowLoginButton = guestData.guestHomepageShowLoginButton ?? true
+  guestConfig.guestIndexHtml = guestData.guestIndexHtml || ''
 
-    accessConfig.customClientIpHeaders = accessData.customClientIpHeaders || ''
-    accessConfig.trustedProxyCidrs = accessData.trustedProxyCidrs || ''
-    accessConfig.accessIpBlocklist = accessData.accessIpBlocklist || ''
-    accessConfig.accessUaBlocklist = accessData.accessUaBlocklist || ''
-    clientIpPresets.recommendedClientIpHeaders = accessData.recommendedClientIpHeaders || ''
-    clientIpPresets.recommendedTrustedProxyCidrs = accessData.recommendedTrustedProxyCidrs || ''
-    clientIpPresets.cloudflareTrustedProxyCidrs = accessData.cloudflareTrustedProxyCidrs || ''
+  accessConfig.customClientIpHeaders = accessData.customClientIpHeaders || ''
+  accessConfig.trustedProxyCidrs = accessData.trustedProxyCidrs || ''
+  accessConfig.accessIpBlocklist = accessData.accessIpBlocklist || ''
+  accessConfig.accessUaBlocklist = accessData.accessUaBlocklist || ''
+  clientIpPresets.recommendedClientIpHeaders = accessData.recommendedClientIpHeaders || ''
+  clientIpPresets.recommendedTrustedProxyCidrs = accessData.recommendedTrustedProxyCidrs || ''
+  clientIpPresets.cloudflareTrustedProxyCidrs = accessData.cloudflareTrustedProxyCidrs || ''
 
-    markSaved()
-    console.log('[AdminAccess] 访问控制配置加载完成')
-    inspectClientIp()
-  } catch (err) {
-    console.error('[AdminAccess] 加载访问控制配置失败:', err)
-  } finally {
-    loadingConfig.value = false
-  }
-}
-
-const resetToSaved = () => {
-  const saved = getSaved()
-  if (!saved) return
-  Object.assign(guestConfig, saved.guest)
-  Object.assign(accessConfig, saved.access)
-  validation.reset()
-  toast.info('已恢复为保存前状态')
-  console.log('[AdminAccess] 已回滚配置至快照')
+  inspectClientIp()
 }
 
 const ipSectionRef = ref<InstanceType<typeof IpBlocklistSection>>()
 const uaSectionRef = ref<InstanceType<typeof UserAgentBlocklistSection>>()
 
+const checkIp = computed(
+  () =>
+    accessChanges.changed.value.ipBlocklist ||
+    accessChanges.changed.value.clientHeaders ||
+    accessChanges.changed.value.trustedProxies
+)
+const checkUa = computed(() => accessChanges.changed.value.uaBlocklist)
 const ipSaveBlocked = computed(
   () =>
+    checkIp.value &&
     Boolean(accessConfig.accessIpBlocklist.trim()) &&
     (clientIpInspectionLoading.value ||
       !clientIpInspection.value?.clientIp ||
@@ -294,6 +308,7 @@ const ipSaveBlocked = computed(
 
 const uaSaveBlocked = computed(
   () =>
+    checkUa.value &&
     Boolean(accessConfig.accessUaBlocklist.trim()) &&
     !uaSectionRef.value?.selfCheckReady &&
     !uaSectionRef.value?.selfCheckError
@@ -303,63 +318,28 @@ const saveBlocked = computed(() => ipSaveBlocked.value || uaSaveBlocked.value)
 
 const validation = useSaveValidation<AccessRowName>(() => {
   const errors: Partial<Record<AccessRowName, string>> = {}
-  if (guestConfig.guestHomepageMode === 'customText') {
+  if (
+    guestConfig.guestHomepageMode === 'customText' &&
+    (guestChanges.changed.value.guestMode ||
+      guestChanges.changed.value.guestTitle ||
+      guestChanges.changed.value.guestMessage)
+  ) {
     if (!guestConfig.guestHomepageTitle.trim()) errors.guestTitle = '请填写提示标题。'
     if (!guestConfig.guestHomepageMessage.trim()) errors.guestMessage = '请填写提示内容。'
   }
-  if (ipSectionRef.value?.isSelfBlocked) {
+  if (checkIp.value && ipSectionRef.value?.isSelfBlocked) {
     errors.ipBlocklist = '规则会拦截你当前的 IP，已阻止保存。'
   }
-  if (uaSectionRef.value?.isSelfBlocked) {
+  if (checkUa.value && uaSectionRef.value?.isSelfBlocked) {
     errors.uaBlocklist = '规则会拦截你当前的浏览器，已阻止保存。'
-  } else if (accessConfig.accessUaBlocklist.trim() && uaSectionRef.value?.selfCheckError) {
+  } else if (
+    checkUa.value &&
+    accessConfig.accessUaBlocklist.trim() &&
+    uaSectionRef.value?.selfCheckError
+  ) {
     errors.uaBlocklist = '当前浏览器检测失败，请重新检测后再保存。'
   }
   return errors
-})
-
-const handleSave = async () => {
-  if (saving.value) return
-  if (!validation.validate()) return
-
-  saving.value = true
-  try {
-    await updateAccessPageReq({
-      guest: {
-        guestHomepageMode: guestConfig.guestHomepageMode,
-        guestHomepageScope: guestConfig.guestHomepageScope,
-        guestHomepageTitle: guestConfig.guestHomepageTitle,
-        guestHomepageMessage: guestConfig.guestHomepageMessage,
-        guestHomepageShowLoginButton: guestConfig.guestHomepageShowLoginButton,
-        guestIndexHtml: guestConfig.guestIndexHtml,
-      },
-      access: {
-        customClientIpHeaders: accessConfig.customClientIpHeaders,
-        trustedProxyCidrs: accessConfig.trustedProxyCidrs,
-        accessIpBlocklist: accessConfig.accessIpBlocklist,
-        accessUaBlocklist: accessConfig.accessUaBlocklist,
-      },
-    })
-
-    await loadAllConfig()
-    toast.success('访问控制设置已保存')
-    console.log('[AdminAccess] 访问控制设置保存成功')
-  } catch (err) {
-    console.error('[AdminAccess] 保存访问控制配置失败:', err)
-  } finally {
-    saving.value = false
-  }
-}
-
-useUnsavedChangesGuard(dirty, {
-  saving,
-  loading: loadingConfig,
-  saveDisabled: saveBlocked,
-  save: () => handleSave(),
-})
-
-onMounted(() => {
-  loadAllConfig()
 })
 
 onBeforeUnmount(() => {

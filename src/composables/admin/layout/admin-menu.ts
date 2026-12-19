@@ -115,10 +115,10 @@ const buildCoreAdminMenuGroups = (options: AdminMenuOptions): AdminSidebarMenuGr
       {
         id: 'sso',
         order: 500,
-        name: '单点登录',
+        name: '单点登录（OAuth2）',
         href: '/admin/sso',
         icon: FingerPrintIcon,
-        keywords: ['SSO'],
+        keywords: ['SSO', 'OAuth2', 'OIDC', '第三方登录'],
       },
     ],
   },

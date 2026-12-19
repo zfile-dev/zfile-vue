@@ -22,7 +22,7 @@
         <button
           ref="moreRef"
           type="button"
-          class="zf-header-action-bar__icon"
+          class="zf-btn-action zf-header-action-bar__icon"
           aria-label="更多操作"
           :aria-expanded="morePopoverVisible"
           data-testid="header-action-more"
@@ -91,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import HeaderActionButton from '~/components/layout/header/HeaderActionButton.vue'
 import useHeaderActionLayout from '~/composables/header/useHeaderActionLayout'
@@ -168,10 +168,20 @@ useResizeObserver(moreMeasureRef, measure)
 watch(showMore, (value) => {
   if (!value) morePopoverVisible.value = false
 })
-watch(visibleActions, async () => {
-  await nextTick()
-  measure()
-})
+// 点击行为变更不影响宽度。仅在影响测量的内容变化后读取布局。
+watch(
+  () =>
+    JSON.stringify(
+      visibleActions.value.map(({ key, label, presentation, badge }) => [
+        key,
+        label,
+        presentation,
+        badge,
+      ])
+    ),
+  measure,
+  { flush: 'post' }
+)
 onMounted(() => {
   measure()
   document.fonts?.ready.then(measure)
