@@ -342,7 +342,7 @@ export default defineConfig({
       'beautify-qrcode',
       'katex',
       'music-metadata',
-      'md-editor-v3 > lucide-vue-next',
+      'md-editor-v3 > @lucide/vue',
     ],
   },
   plugins: [Tov()],
