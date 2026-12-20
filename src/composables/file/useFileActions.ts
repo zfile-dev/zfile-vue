@@ -83,7 +83,7 @@ export default function useFileActions(options: ActionOption = {}) {
     newFile,
     batchDelete,
   } = useFileOperator()
-  const { openGenerateLinkDialog } = useFileLink()
+  const { copyPathLinks, openGenerateLinkDialog } = useFileLink()
   const { openCreateShareDialog } = useFileShare()
   const { openUploadDialog, openUploadFolderDialog } = useFileUpload()
   const shareActions = isShareMode ? useShareActions() : null
@@ -306,6 +306,7 @@ export default function useFileActions(options: ActionOption = {}) {
     batchDownloadShare,
     packageDownloadShare,
     copyDownloadLink,
+    copyPathLinks,
     copyShareDownload,
     openGenerateLinkDialog: openGenerateLinkDialog as (type: string) => void,
     openCreateShareDialog: openCreateShareDialog as () => void,

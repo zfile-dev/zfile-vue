@@ -91,6 +91,7 @@ export interface ActionHandlers {
   batchDownloadShare: () => void
   packageDownloadShare: () => void
   copyDownloadLink: () => void
+  copyPathLinks: () => Promise<void>
   copyShareDownload: () => Promise<void>
   openGenerateLinkDialog: (type: string) => void
   openCreateShareDialog: () => void

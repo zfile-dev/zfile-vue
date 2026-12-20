@@ -50,8 +50,10 @@ const generateLinkFormData = reactive<GenerateLinkFormData>({
 const currentLinkDialogType = ref<LinkDialogType>('')
 
 const { storageKey } = useRouterData()
-const { selectFiles } = useFileSelect()
+const { selectFiles, selectStatistics } = useFileSelect()
 const storageConfigStore = useStorageConfigStore()
+
+let copyRequestId = 0
 
 const dataList = ref<LinkResultItem[]>([])
 const data = computed<LinkResultItem | null>(() => {
@@ -86,7 +88,7 @@ export default function useFileLink() {
     )
   }
 
-  const createLinkDialogContext = (): LinkDialogContext => {
+  const captureLinkSelection = (): LinkDialogContext => {
     return {
       storageKey: String(storageKey.value ?? ''),
       files: selectFiles.value.map((file) => ({
@@ -111,7 +113,7 @@ export default function useFileLink() {
       return
     }
 
-    const context = createLinkDialogContext()
+    const context = captureLinkSelection()
     if (!context.files.length) {
       toast.warning('请至少选择一个文件')
       return
@@ -164,6 +166,37 @@ export default function useFileLink() {
       pathLinkList.push(item.address || '')
     })
     return pathLinkList
+  }
+
+  const copyPathLinks = async () => {
+    const requestId = ++copyRequestId
+    const { storageKey: key, files } = captureLinkSelection()
+    if (!key || !files.length || !selectStatistics.value.isAllFile) {
+      toast.warning('请选择文件')
+      return
+    }
+
+    let links: string[]
+    try {
+      links = await batchGetFilePathLink(files, key)
+    } catch (error) {
+      // 有响应的请求错误已由 HTTP 拦截器提示。
+      if (
+        requestId === copyRequestId &&
+        error instanceof Error &&
+        !('response' in error && error.response)
+      ) {
+        toast.error('获取直链失败，请重试')
+      }
+      return
+    }
+    if (requestId !== copyRequestId || storageKey.value !== key || !hasLinkPermission('pathLink'))
+      return
+    if (links.length !== files.length || links.some((link) => !link.trim())) {
+      toast.error('未能获取全部直链，请重试')
+      return
+    }
+    await copyToClipboard(links.join('\n'), files.length === 1 ? '直链已复制' : '全部直链已复制')
   }
 
   const batchGetShortLink = async (
@@ -220,6 +253,7 @@ export default function useFileLink() {
     data,
     dataList,
     batchGetFilePathLink,
+    copyPathLinks,
     batchGetShortLink,
   }
 }

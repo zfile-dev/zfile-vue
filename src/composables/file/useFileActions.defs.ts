@@ -276,6 +276,13 @@ export function createActionDefs(env: ActionDefsEnv): ActionDef[] {
         const items: ActionSubItem[] = []
         if (ctx.permission.pathLink) {
           items.push({
+            key: 'copyPathLink',
+            label: '复制直链',
+            permissions: { keys: ['pathLink'] },
+            icon: IconContentCopy,
+            handler: ctx.handlers.copyPathLinks,
+          })
+          items.push({
             key: 'pathLink',
             label: '获取直链',
             permissions: { keys: ['pathLink'] },
