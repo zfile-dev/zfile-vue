@@ -745,7 +745,6 @@ const handleClosed = () => {
 
 <style>
 .el-dialog.zf-service-guide-dialog:not(.zf-dialog--fullscreen) {
-  --el-dialog-margin-top: max(5vh, calc((100vh - 46rem) / 2));
   max-height: min(46rem, 90vh);
 }
 </style>

@@ -20,7 +20,12 @@
         :key="`${entry.type}-${entry.name}`"
         class="zf-share-entries__item"
       >
-        <FileTypeIcon :name="iconOf(entry)" class="h-4 w-4 shrink-0" aria-hidden="true" />
+        <SiteFileIcon
+          :file-name="entry.name"
+          :name="iconOf(entry)"
+          class="h-4 w-4 shrink-0"
+          aria-hidden="true"
+        />
         <span class="truncate" :title="entry.name">{{ entry.name }}</span>
       </li>
     </ul>
@@ -66,7 +71,7 @@ import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClos
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
 import ZDrawer from '~/components/common/dialog/ZDrawer.vue'
 import { isMobile } from '~/utils/models/window'
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
 import { formatPathForDisplay, getFileIconName } from '~/utils'
 import type { ShareEntry } from '~/types/share'
 import Square2StackIcon from '~icons/heroicons/square-2-stack'

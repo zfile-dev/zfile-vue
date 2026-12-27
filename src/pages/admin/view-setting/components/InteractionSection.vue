@@ -12,16 +12,12 @@
     :preview-title="device ? device.title + '交互预览' : '下载流程预览'"
   >
     <template #preview>
-      <div class="mx-auto space-y-2" :class="device ? 'max-w-3xl' : 'max-w-lg'">
-        <div
-          v-if="device"
-          class="zf-interaction-controls rounded-zf-md border border-zf-edge bg-surface"
-          data-admin-search-anchor="电脑交互"
-        >
+      <div class="mx-auto" :class="device ? 'max-w-3xl space-y-4' : 'max-w-lg'">
+        <div v-if="device" class="zf-interaction-controls" data-admin-search-anchor="电脑交互">
           <AdminSettingRow
             title="文件打开方式"
             data-admin-search-keywords="电脑 手机 单击 双击 轻点"
-            class="!px-3 !py-2"
+            class="!p-0"
             block
           >
             <ZFilterSegment
@@ -35,7 +31,7 @@
           <AdminSettingRow
             title="文件夹打开方式"
             data-admin-search-keywords="电脑 手机 单击 双击 轻点"
-            class="!px-3 !py-2"
+            class="!p-0"
             block
           >
             <ZFilterSegment
@@ -49,7 +45,7 @@
           <AdminSettingRow
             title="操作菜单"
             data-admin-search-keywords="电脑 手机 右键 长按 操作条 混合模式"
-            class="zf-interaction-controls__menu !px-3 !py-2"
+            class="zf-interaction-controls__menu !p-0"
             block
           >
             <ZFilterSegment
@@ -61,15 +57,7 @@
             />
           </AdminSettingRow>
         </div>
-        <template v-if="device">
-          <OpenGesturePreview
-            :key="device.value"
-            :file-mode="config[device.fileKey]"
-            :folder-mode="config[device.folderKey]"
-            :mobile="device.value === 'mobile'"
-          />
-          <ActionMenuPreview :mode="config[device.menuKey]" :device="device.value" />
-        </template>
+        <ActionMenuPreview v-if="device" :mode="config[device.menuKey]" :device="device.value" />
         <DownloadFlowPreview
           v-else
           v-model="downloadKind"
@@ -107,7 +95,6 @@ import { VIEW_SECTION_HUES, useViewFieldChanges } from '../view-fields'
 import ViewSettingScenePanel from './ViewSettingScenePanel.vue'
 import DownloadFlowPreview from './DownloadFlowPreview.vue'
 import ActionMenuPreview from './ActionMenuPreview.vue'
-import OpenGesturePreview from './OpenGesturePreview.vue'
 
 const config = defineModel<ViewConfigVO>('config', { required: true })
 const changes = useViewFieldChanges()
@@ -192,7 +179,7 @@ const sceneOptions = computed(() => [
 
 <style scoped>
 .zf-interaction-controls {
-  @apply grid divide-border-light;
+  @apply grid gap-4;
 }
 html.dark .zf-interaction-controls .zf-filter-segment {
   --zf-hover-bg: var(--el-fill-color-lighter);
@@ -204,26 +191,17 @@ html.dark .zf-interaction-controls .zf-filter-segment {
   overflow: clip;
   overflow-clip-margin: 0.125rem;
 }
-@container scene-preview (width < 26rem) {
-  .zf-interaction-controls {
-    @apply divide-y;
-  }
-}
 @container scene-preview (26rem <= width < 44rem) {
   .zf-interaction-controls {
     @apply grid-cols-2;
   }
-  .zf-interaction-controls > :first-child {
-    @apply border-r border-border-light;
-  }
   .zf-interaction-controls > .zf-interaction-controls__menu {
-    @apply col-span-2 border-t;
+    @apply col-span-2;
   }
 }
 @container scene-preview (min-width: 44rem) {
   .zf-interaction-controls {
     grid-template-columns: 1fr 1fr 1.45fr;
-    @apply divide-x;
   }
 }
 @container (width < 16rem) {

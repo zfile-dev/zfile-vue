@@ -1,7 +1,10 @@
 <template>
   <div
     class="zf-audio-player"
-    :class="{ 'zf-audio-player--theme-css': !themeMotionSupported }"
+    :class="{
+      'zf-audio-player--theme-css': !themeMotionSupported,
+      'zf-audio-player--page': standalone,
+    }"
     :style="variables"
     :data-closing="closing"
     :data-expanded="expanded"
@@ -12,8 +15,8 @@
         key="full"
         ref="surfaceRef"
         class="zf-audio-player__full"
-        role="dialog"
-        aria-modal="true"
+        :role="standalone ? 'region' : 'dialog'"
+        :aria-modal="standalone ? undefined : true"
         aria-label="音乐播放器"
         tabindex="-1"
         data-testid="audio-expanded"
@@ -22,18 +25,28 @@
         <header class="zf-audio-player__header">
           <div class="zf-audio-player__breadcrumb">
             <AudioButton
-              v-if="!isMobileLayout"
+              v-if="!standalone && !isMobileLayout"
               aria-label="收起播放器"
               title="收起播放器"
               data-testid="audio-minimize"
               @click="minimize"
               ><i-mdi-chevron-down class="h-6 w-6"
             /></AudioButton>
-            <span class="zf-audio-player__brand">ZFile</span>
-            <span class="zf-audio-player__separator" />
+            <template v-if="!standalone">
+              <span class="zf-audio-player__brand">ZFile</span>
+              <span class="zf-audio-player__separator" />
+            </template>
             <div class="zf-audio-player__path">
               <span class="zf-audio-player__path-label">音乐 / </span>
-              <strong class="truncate font-medium" :title="playlistName">{{ playlistName }}</strong>
+              <strong
+                v-if="standalone"
+                class="truncate font-medium"
+                :title="store.currentTrack?.name"
+                >{{ store.currentTrack?.name }}</strong
+              >
+              <strong v-else class="truncate font-medium" :title="playlistName">{{
+                playlistName
+              }}</strong>
               <span class="zf-audio-player__track-count">
                 {{ String(store.currentIndex + 1).padStart(2, '0') }} / {{ store.trackCount }}
               </span>
@@ -236,6 +249,7 @@ import { useAudioPresentation } from '~/composables/audio/useAudioPresentation'
 
 const {
   store,
+  standalone,
   title,
   playlistName,
   recordStyle,
@@ -261,7 +275,7 @@ const scrollLocked = useScrollLock(document.body)
 watch(
   expanded,
   (value) => {
-    scrollLocked.value = value
+    scrollLocked.value = value && !standalone
   },
   { immediate: true }
 )
@@ -323,7 +337,7 @@ function focusQueueTrigger() {
 }
 function trapFocus(event: KeyboardEvent) {
   const surface = surfaceRef.value
-  if (!surface) return
+  if (standalone || !surface) return
   const targets = Array.from(
     surface.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]'

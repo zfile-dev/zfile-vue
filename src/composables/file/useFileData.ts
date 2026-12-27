@@ -19,10 +19,12 @@ import useFilePreview from '~/composables/file/useFilePreview'
 import useFileOperator from '~/composables/file/useFileOperator'
 import useFileSelect from '~/composables/file/useFileSelect'
 import useFileViewError, {
+  fileLoadErrorMode,
   type FileViewErrorMode,
   type FileViewErrorIcon,
 } from '~/composables/file/useFileViewError'
 import useGalleryViewMode from '~/composables/file/useGalleryViewMode'
+import { mountDirectory } from '~/utils/storage-mounts'
 import { shouldShowStorageRoot } from '~/utils/root-view'
 import { normalizeGalleryPolicy, type GalleryPolicyInput } from '~/utils/gallery-mode'
 
@@ -58,7 +60,7 @@ const directoryListed = createEventHook<{ source: string; path: string; files: F
 const { contextMenuTargetFile, contextMenuTargetBlank } = useFileContextMenu()
 const { routerRef, fullpath, storageKey, currentPath } = useRouterData()
 const { getPathPwd, putPathPwd, popPassword } = useFilePwd()
-const { storageList, storageListAsFileList, storageListLoaded, findStorageByKey } =
+const { storageList, storageListAsFileList, storageListLoaded, findStorageByKey, mountTree } =
   useHeaderStorageList()
 const {
   loading,
@@ -70,12 +72,21 @@ const {
 } = useFileLoading()
 const fileDataStore = useFileDataStore()
 const storageConfigStore = useStorageConfigStore()
-let activeLoad: { controller: AbortController; initial?: FileListRequestParam } | undefined
+let activeLoad:
+  | { controller: AbortController; stopMountWatch?: () => void; initial?: FileListRequestParam }
+  | undefined
 
-const configFailure = shallowRef<{ message: string; retry: () => void } | null>(null)
+const directoryConfigState = ref<'idle' | 'pending' | 'ready'>('idle')
+const configFailure = shallowRef<{
+  mode: FileViewErrorMode
+  message: string
+  retry: () => void
+} | null>(null)
 
 const cancelDirectoryLoad = () => {
+  directoryConfigState.value = 'idle'
   configFailure.value = null
+  activeLoad?.stopMountWatch?.()
   activeLoad?.controller.abort()
   activeLoad = undefined
 }
@@ -92,7 +103,7 @@ const title = useTitle(storageConfigStore.globalConfig.siteName)
 const globalConfigStore = useGlobalConfigStore()
 let fileSearch: FileSearchState | undefined
 const getFileSearch = () => (fileSearch ??= useFileSearch())
-const { openWithPreviewer } = useFilePreview()
+const { openWithPreviewer, openPreviewPage } = useFilePreview()
 const { selectRows, clearSelection } = useFileSelect()
 const { setError, clearError } = useFileViewError()
 const { applyGalleryPolicy } = useGalleryViewMode()
@@ -203,19 +214,23 @@ export default function useFileData() {
           return { data }
         })
         .catch((error: unknown) => ({ error }))
+    directoryConfigState.value = 'pending'
     const config = fetchConfig()
     const applyConfig = async (request: ReturnType<typeof fetchConfig>) => {
       const result = await request
       if (!isCurrent()) return
       if ('error' in result) {
+        directoryConfigState.value = 'idle'
         const message =
           getErrorPayload(result.error).msg ||
           (result.error instanceof Error ? result.error.message : '目录配置读取失败')
         configFailure.value = {
+          mode: fileLoadErrorMode(result.error),
           message,
           retry: () => {
             if (!isCurrent() || !configFailure.value) return
             configFailure.value = null
+            directoryConfigState.value = 'pending'
             void applyConfig(fetchConfig())
           },
         }
@@ -227,6 +242,7 @@ export default function useFileData() {
         ...normalizeGalleryPolicy(raw),
       } as typeof storageConfigStore.folderConfig
       storageConfigStore.updateFolderConfig(folderConfig)
+      directoryConfigState.value = 'ready'
       if (typeof raw.rootPath === 'string') storageConfigStore.updateUserRootPath(raw.rootPath)
       fileDataStore.updateOldStorageKey(requestStorageId)
       return folderConfig
@@ -237,33 +253,60 @@ export default function useFileData() {
         const passwordPattern = response.data.passwordPattern || ''
         putPathPwd(passwordPattern, requestParam.password, initParam?.rememberPassword)
 
-        const fileList: FileDataRow[] = [...(response.data.files || [])]
+        const files: FileListItem[] = [...(response.data.files || [])] as FileListItem[]
 
         if (response.data.deferredUrls) {
-          bindDeferredUrls(fileList, async (urlNames, signal) => {
+          bindDeferredUrls(files, async (urlNames, signal) => {
             const result = await loadFileListReq({ ...requestParam, urlNames }, signal)
             return result.data.files
           })
         }
 
-        if (loadPath !== '' && loadPath !== '/') {
-          fileList.unshift({
-            name: getPathBaseName(path.resolve(currentPath.value, '../')),
-            path: path.resolve(loadPath, '../'),
-            type: 'BACK',
-          })
+        const displayFiles = () => {
+          const tree = mountTree.value
+          const base = tree.roots.get(requestStorageId)
+          tree.rememberFolders(requestStorageId, loadPath, files)
+          const fileList = base ? [...tree.rows(mountDirectory(base, loadPath), files)] : [...files]
+          if (loadPath !== '' && loadPath !== '/') {
+            fileList.unshift({
+              name: getPathBaseName(path.resolve(currentPath.value, '../')),
+              path: path.resolve(loadPath, '../'),
+              type: 'BACK',
+            })
+          } else if (base && base !== '/') {
+            fileList.unshift(tree.back(base))
+          }
+          return fileList
         }
 
         const commitFileList = (galleryPolicy: GalleryPolicyInput) => {
           if (!isCurrent()) return
+          const fileList = displayFiles()
+          // 直达存储源时目录和授权列表并发返回，后到的挂载信息只合并到本次浏览。
+          if (!storageListLoaded.value && activeLoad) {
+            activeLoad.stopMountWatch = watch(
+              storageListLoaded,
+              () => {
+                if (
+                  isCurrent() &&
+                  !getFileSearch().showSearchResult.value &&
+                  mountTree.value.enabled &&
+                  findStorageByKey(requestStorageId)
+                ) {
+                  fileDataStore.updateFileList(displayFiles())
+                }
+              },
+              { once: true }
+            )
+          }
 
           applyGalleryPolicy({
             storageKey: requestStorageId,
             path: loadPath,
-            files: fileList as unknown as FileListItem[],
+            files: fileList,
             policy: galleryPolicy,
           })
-          fileDataStore.updateFileList(fileList as unknown as FileListItem[])
+          fileDataStore.updateFileList(fileList)
           void directoryListed.trigger({
             source: requestStorageId,
             path: loadPath,
@@ -302,6 +345,7 @@ export default function useFileData() {
       .catch((error: unknown) => {
         if (!isCurrent()) return
         controller.abort()
+        directoryConfigState.value = 'idle'
         const data = { code: getErrorCode(error) || undefined, msg: getErrorPayload(error).msg }
         const err = error as { message?: string }
         logLoadFile('失败', {
@@ -319,13 +363,25 @@ export default function useFileData() {
           loading.value = false
           if (
             (loadPath === '/' || loadPath === '') &&
-            shouldShowStorageRoot(
-              storageConfigStore.globalConfig.rootViewMode,
-              storageList.value.length
-            )
+            (mountTree.value.enabled ||
+              shouldShowStorageRoot(
+                storageConfigStore.globalConfig.rootViewMode,
+                storageList.value.length
+              ))
           ) {
-            fileDataStore.updateFileList(storageListAsFileList.value as unknown as FileListItem[])
-            routerRef.value?.push('/')
+            const tree = mountTree.value
+            const base = tree.roots.get(requestStorageId)
+            if (base === '/') {
+              setError({
+                mode: 'password-required',
+                icon: 'forbidden',
+                title: '此目录需要密码',
+                actions: [{ label: '重新输入', variant: 'primary', handler: () => loadFile() }],
+              })
+              return
+            }
+            fileDataStore.updateFileList(storageListAsFileList.value)
+            routerRef.value?.push(base ? String(tree.back(base).mountHref) : '/')
             title.value = storageConfigStore.globalConfig.siteName + ' | 首页'
           } else {
             const parentPath = path.resolve(loadPath, '../')
@@ -360,7 +416,7 @@ export default function useFileData() {
             msg,
           })
           showLoadFailureError({
-            code: data.code,
+            mode: fileLoadErrorMode(error),
             msg,
             loadPath,
             storageKey: requestStorageId,
@@ -373,31 +429,20 @@ export default function useFileData() {
   }
 
   const showLoadFailureError = (params: {
-    code?: string
+    mode: FileViewErrorMode
     msg: string
     loadPath: string
     storageKey: string | undefined
   }) => {
-    const { code, msg, loadPath, storageKey: errStorageKey } = params
+    const { mode, msg, loadPath, storageKey: errStorageKey } = params
 
-    let mode: FileViewErrorMode = 'general'
     let icon: FileViewErrorIcon = 'general'
     let title = '目录加载失败'
 
-    const lowered = msg.toLowerCase()
-    const looksMissing = /不存在|找不到|未找到|not\s*found|no\s*such/i.test(msg)
-    const looksForbidden =
-      /未授权|无权限|无权访问|拒绝|forbidden|denied/i.test(msg) ||
-      code === constant.responseCode.FORBIDDEN ||
-      code === constant.responseCode.UNAUTHORIZED ||
-      lowered.includes('unauthorized')
-
-    if (looksForbidden) {
-      mode = 'forbidden'
+    if (mode === 'forbidden') {
       icon = 'forbidden'
       title = '无权访问该目录'
-    } else if (looksMissing) {
-      mode = 'folder-missing'
+    } else if (mode === 'folder-missing') {
       icon = 'folder'
       title = '目录不存在或已被删除'
     }
@@ -477,17 +522,20 @@ export default function useFileData() {
         constant.previewFileType.includes(fileType)
       ) {
         openWithPreviewer(row, fileType)
-      } else {
+      } else if (!openPreviewPage(row)) {
         downloadSingleFile(row)
         clearSelection()
       }
     } else {
       const rowPath = (row.path as string) || ''
       if (row.type === 'ROOT') {
-        routerRef.value?.push(rowPath)
+        routerRef.value?.push('/' + rowPath)
         ;(storageConfigStore.folderConfig as { readmeText: string | null }).readmeText = ''
       } else if (row.type === 'BACK') {
-        const fullPath = concatPathAndEncodeAll('/', storageKey.value, rowPath)
+        const fullPath =
+          typeof row.mountHref === 'string'
+            ? row.mountHref
+            : concatPathAndEncodeAll('/', storageKey.value, rowPath)
         routerRef.value?.push(fullPath)
         ;(storageConfigStore.folderConfig as { readmeText: string | null }).readmeText = ''
       } else {
@@ -503,6 +551,7 @@ export default function useFileData() {
 
   return {
     configFailure,
+    directoryConfigState,
     onDirectoryListed: directoryListed.on,
     loadFile,
     openRow,

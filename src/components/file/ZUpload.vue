@@ -12,7 +12,6 @@
       :show-minimize-btn="true"
       :allow-file-upload="true"
       title="上传"
-      top="5vh"
       @minimize="handleMinimize"
     >
       <template #default="{ fullscreen }">

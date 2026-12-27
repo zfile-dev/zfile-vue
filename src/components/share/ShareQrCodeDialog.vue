@@ -2,35 +2,24 @@
   <ZDialog
     v-model="visible"
     :auto-full-screen="false"
+    :title="title"
     close-on-click-modal
     class="share-qrcode-dialog"
     size="xs"
     dialog-class="share-qrcode-dialog__body zf-dialog-max-w-95 zf-dialog-max-h-90"
-    top="6vh"
     :destroy-on-close="true"
     :show-footer="false"
     @close="handleClose"
   >
     <template #header>
-      <div class="flex items-center gap-2">
-        <i-mdi-qrcode-scan class="h-5 w-5 text-zp" aria-hidden="true" />
-        <span>{{ title }}</span>
-      </div>
+      <ZDialogHeader :title="title" :icon="QrCodeIcon">
+        <template v-if="subtitle" #subtitle>
+          <span class="block select-all truncate" :title="subtitle">{{ subtitle }}</span>
+        </template>
+      </ZDialogHeader>
     </template>
 
-    <div class="flex flex-col gap-4">
-      <div
-        v-if="subtitle"
-        class="rounded-zf-lg border border-border-light bg-surface p-3 shadow-sm"
-      >
-        <div class="flex min-w-0 items-center gap-2 text-primary">
-          <i-mdi-share-variant class="h-5 w-5 shrink-0 text-zp" aria-hidden="true" />
-          <span class="select-all truncate text-sm font-medium" :title="subtitle">
-            {{ subtitle }}
-          </span>
-        </div>
-      </div>
-
+    <div class="flex flex-col gap-5">
       <LinkInputItem
         label="分享链接"
         dot-color="bg-zp"
@@ -40,21 +29,21 @@
         hint="未生成链接"
       />
 
-      <div class="rounded-zf-xl border border-border-light bg-surface px-4 py-5">
-        <QrCodeDisplay
-          :qr-code-data="qrCodeData"
-          :ready="qrReady"
-          :alt="title"
-          :filename="qrFilename"
-          size="md"
-        />
-      </div>
+      <QrCodeDisplay
+        :qr-code-data="qrCodeData"
+        :ready="qrReady"
+        :alt="title"
+        :filename="qrFilename"
+        size="md"
+      />
     </div>
   </ZDialog>
 </template>
 
 <script setup lang="ts">
+import QrCodeIcon from '~icons/heroicons/qr-code'
 import ZDialog from '~/components/common/dialog/ZDialog.vue'
+import ZDialogHeader from '~/components/common/dialog/ZDialogHeader.vue'
 import LinkInputItem from '~/components/file/generate-link/components/LinkInputItem.vue'
 import QrCodeDisplay from '~/components/common/QrCodeDisplay.vue'
 import useQrCodeBackground from '~/composables/useQrCodeBackground'

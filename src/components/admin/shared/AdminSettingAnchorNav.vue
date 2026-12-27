@@ -46,6 +46,7 @@
                 item.id === activeId && item.hue,
             },
           ]"
+          :aria-controls="item.id"
           :aria-current="item.id === activeId ? 'location' : undefined"
           @click="scrollTo(item.id)"
         >
@@ -73,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import useAdminLocate from '~/composables/admin/useAdminLocate'
 import HorizontalScrollArea from '~/components/common/HorizontalScrollArea.vue'
 import type { Component, Ref } from 'vue'
 import type { AdminHue } from '~/types/admin/hue'
@@ -94,6 +96,7 @@ const props = withDefaults(
 )
 
 const scrollContainer = inject<Ref<HTMLElement | null>>('adminScrollContainerRef', ref(null))
+const { outline } = useAdminLocate(scrollContainer)
 const reducedMotion = usePreferredReducedMotion()
 const activeId = ref(props.items[0]?.id ?? '')
 const current = computed(() => props.items.find((item) => item.id === activeId.value))
@@ -151,6 +154,7 @@ const scrollTo = (id: string) => {
   if (!el) return
   activeId.value = id
   lockedUntil = Date.now() + 1500
+  outline(el.querySelector<HTMLElement>('h2, h3, h4') ?? el)
   el.scrollIntoView({ behavior: reducedMotion.value === 'reduce' ? 'auto' : 'smooth' })
 }
 

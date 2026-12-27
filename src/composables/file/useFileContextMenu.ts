@@ -15,13 +15,17 @@ interface ContextMenuInstance {
 
 const { selectRows, clearSelection, toggleRowSelection } = useFileSelect()
 const { storageKey, routeRef } = useRouterData()
-const { storageList } = useHeaderStorageList()
+const { storageList, mountTree } = useHeaderStorageList()
 const fileDataStore = useFileDataStore()
 const storageConfigStore = useStorageConfigStore()
 const { contextMenuEnabled } = useFileInteractionConfig()
 
 const contextMenuTargetFile = ref(false)
 const contextMenuTargetBlank = ref(false)
+const contextMenuRoot = computed(() => {
+  const row = fileDataStore.currentRightClickRow
+  return contextMenuTargetFile.value && row.type === 'ROOT' ? row : null
+})
 
 let contextMenuRef: ContextMenuInstance | null = null
 
@@ -50,7 +54,11 @@ export default function useFileContextMenu() {
     const inShare = Boolean(routeRef.value?.params?.shareKey)
     const isRootStoragePage =
       !storageKey.value &&
-      shouldShowStorageRoot(storageConfigStore.globalConfig?.rootViewMode, storageList.value.length)
+      (mountTree.value.enabled ||
+        shouldShowStorageRoot(
+          storageConfigStore.globalConfig?.rootViewMode,
+          storageList.value.length
+        ))
     if (!inShare && !storageKey.value && !isRootStoragePage) {
       return
     }
@@ -133,6 +141,7 @@ export default function useFileContextMenu() {
     showFileMenu,
     resetContextMenuTarget,
     contextMenuTargetFile,
+    contextMenuRoot,
     contextMenuTargetBlank,
   }
 }

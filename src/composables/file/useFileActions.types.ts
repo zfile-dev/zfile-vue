@@ -142,7 +142,7 @@ export interface ActionDef {
   modes?: ActionMode[]
   selectionVisible?: (_statistics: ActionSelectStatistics) => boolean
   permissions?: ActionPermissions
-  permissionExempt?: (_ctx: ActionCtx) => boolean
+  rootNavigation?: boolean
   visible?: (ctx: ActionCtx) => boolean
   disabled?: (ctx: ActionCtx) => boolean
   disabledReason?: string | ((ctx: ActionCtx) => string)

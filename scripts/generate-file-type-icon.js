@@ -61,6 +61,7 @@ const componentContent = `<template>
 import { computed, type Component } from 'vue'
 
 ${imports}
+import MountedFolderIcon from '~/components/file/view/MountedFolderIcon.vue'
 
 const props = defineProps<{
   name: string
@@ -68,6 +69,7 @@ const props = defineProps<{
 
 const iconMap: Record<string, Component> = {
 ${mapEntries}
+  'file-type-mount': MountedFolderIcon,
 }
 
 const iconComponent = computed(() => {

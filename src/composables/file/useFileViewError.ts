@@ -1,4 +1,35 @@
-export type FileViewErrorMode = 'storage-invalid' | 'folder-missing' | 'forbidden' | 'general'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '~/utils/http-error'
+
+export type FileViewErrorMode =
+  | 'storage-invalid'
+  | 'folder-missing'
+  | 'password-required'
+  | 'forbidden'
+  | 'general'
+
+export function fileLoadErrorMode(error: unknown): FileViewErrorMode {
+  const code = getErrorCode(error)
+  const status = getErrorStatus(error)
+  const message = getErrorMessage(error)
+  const codes = constant.responseCode
+  if (code === codes.REQUIRED_PASSWORD || code === codes.INVALID_PASSWORD)
+    return 'password-required'
+  if (
+    status === 401 ||
+    status === 403 ||
+    code === codes.FORBIDDEN ||
+    code === codes.UNAUTHORIZED ||
+    code === codes.BIZ_FORBIDDEN ||
+    code === codes.STORAGE_SOURCE_ILLEGAL_OPERATION ||
+    code === codes.STORAGE_SOURCE_FILE_FORBIDDEN
+  ) {
+    return 'forbidden'
+  }
+  if (status === 404) return 'folder-missing'
+  if (/未授权|无权限|无权访问|拒绝|forbidden|denied|unauthorized/i.test(message)) return 'forbidden'
+  if (/不存在|找不到|未找到|not\s*found|no\s*such/i.test(message)) return 'folder-missing'
+  return 'general'
+}
 
 export type FileViewErrorIcon = 'storage' | 'folder' | 'forbidden' | 'general'
 

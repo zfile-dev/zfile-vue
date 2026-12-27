@@ -8,6 +8,7 @@ import {
 } from '~/composables/file/useTableOperator'
 import useFileDataStore, { type FileListItem } from '~/stores/file-data'
 import useFileContextMenu from '~/composables/file/useFileContextMenu'
+import useFilePreview from '~/composables/file/useFilePreview'
 import useShareActions from '~/composables/file/useShareActions'
 import useFileSelect from '~/composables/file/useFileSelect'
 import useShareData from '~/composables/share/useShareData'
@@ -22,6 +23,7 @@ interface ShareTableRow extends TableRow {
 const fileDataStore = useFileDataStore()
 const { contextMenuTargetFile, contextMenuTargetBlank } = useFileContextMenu()
 const { previewFile, downloadFile } = useShareActions()
+const { openPreviewPage } = useFilePreview()
 const { clearSelection } = useFileSelect()
 const { sharePassword } = useShareData()
 const storageConfigStore = useStorageConfigStore()
@@ -85,7 +87,7 @@ export default function useShareTableOperator(options?: TableOperatorOptions): S
 
     if (canPreviewType && allowPreview) {
       previewFile(row)
-    } else if (allowDownload) {
+    } else if (!openPreviewPage(row) && allowDownload) {
       downloadFile(row)
       clearSelection()
     }

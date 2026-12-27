@@ -55,6 +55,7 @@ interface ResponseData {
 }
 
 interface UseShareDataResult {
+  lastSuccessPath: Ref<string | undefined>
   listFailure: Ref<{ message: string; keepList: boolean } | null>
   retryList: () => Promise<void>
   shareInitializing: Ref<boolean>
@@ -177,6 +178,13 @@ export default function useShareData(): UseShareDataResult {
         : getParentPath(requestedPath || '/')
 
     const currentPathInQuery = normalizeQueryPath(routeRef.value?.query?.path)
+    if (routeRef.value && 'preview' in routeRef.value.query) {
+      void routerRef.value?.replace({ path: routeRef.value.path, query: { path: target } })
+      if (currentPathInQuery === target) {
+        listFailure.value = { message: '此目录需要密码', keepList: false }
+      }
+      return
+    }
     if (currentPathInQuery !== target) {
       pushShareRoute({ path: target })
     }
@@ -272,7 +280,8 @@ export default function useShareData(): UseShareDataResult {
 
       const cur = res.data.currentPath || path || '/'
       _currentPath.value = cur
-      lastSuccessPath.value = cur
+      // 与路由和重试请求按原值匹配，服务端返回的 currentPath 可能补有前导斜杠。
+      lastSuccessPath.value = requestPath
       updateShareTitle(cur)
 
       if (cur !== '/') {
@@ -408,6 +417,7 @@ export default function useShareData(): UseShareDataResult {
   }
 
   singleton = {
+    lastSuccessPath,
     listFailure,
     retryList: () => loadShareFiles(normalizeQueryPath(routeRef.value?.query?.path)),
     shareInitializing,

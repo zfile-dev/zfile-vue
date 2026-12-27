@@ -25,11 +25,11 @@
               项
               <span class="mx-0.5 h-3 w-px bg-border" />
               <span class="flex items-center gap-1">
-                <FileTypeIcon name="file-type-file" class="size-3.5" />
+                <SiteFileIcon name="file-type-file" class="size-3.5" />
                 {{ selectFiles.length }}
               </span>
               <span class="flex items-center gap-1">
-                <FileTypeIcon name="file-type-folder" class="size-3.5" />
+                <SiteFileIcon name="file-type-folder" class="size-3.5" />
                 {{ selectFolders.length }}
               </span>
             </span>
@@ -214,7 +214,7 @@ import IconMore from '~icons/mdi/dots-horizontal-circle'
 import ActionBarSubMenuItem from '~/components/file/ActionBarSubMenuItem.vue'
 import ActionBarButtonContent from '~/components/file/ActionBarButtonContent.vue'
 import MobileActionBarItem from '~/components/file/MobileActionBarItem.vue'
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
 import ActionBarSubMenu from '~/components/file/ActionBarSubMenu.vue'
 const MenuCustomizeDialog = defineAsyncComponent(
   () => import('~/components/file/MenuCustomizeDialog.vue')

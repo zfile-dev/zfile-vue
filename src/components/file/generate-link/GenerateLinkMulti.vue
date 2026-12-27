@@ -13,7 +13,8 @@
           :style="index < 6 ? { animationDelay: `${index * 50}ms` } : undefined"
         >
           <div class="mb-2 flex items-center gap-2">
-            <FileTypeIcon
+            <SiteFileIcon
+              :file-name="item.name"
               :name="`file-type-${item.icon || 'file'}`"
               class="shrink-0 text-xl text-placeholder"
             />

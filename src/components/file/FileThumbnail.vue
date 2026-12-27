@@ -7,7 +7,7 @@
     :class="{ 'zf-file-thumb--loaded': loaded, 'zf-file-thumb--generating': generating && !loaded }"
     :aria-busy="generating && !loaded ? 'true' : undefined"
   >
-    <FileTypeIcon v-if="!loaded" :name="name" class="zf-file-thumb__icon" />
+    <SiteFileIcon v-if="!loaded" :file-name="fileName" :name="name" class="zf-file-thumb__icon" />
     <span
       v-if="generating && !loaded"
       class="zf-file-thumb__shimmer zf-shimmer"
@@ -24,7 +24,7 @@
       @error="handleError"
     />
   </span>
-  <FileTypeIcon v-else :name="name" v-bind="$attrs" />
+  <SiteFileIcon v-else :file-name="fileName" :name="name" v-bind="$attrs" />
 </template>
 
 <script setup lang="ts">
@@ -34,6 +34,7 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
   name: string
+  fileName?: string
   src?: string | null
 }>()
 

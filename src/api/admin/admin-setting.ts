@@ -48,17 +48,6 @@ export const updateSiteSettingReq = (
   )
 }
 
-export const updateFavoriteSettingReq = (data?: RequestData): Promise<ApiResponse<void>> => {
-  return saveAdminConfig(
-    axios({
-      url: '/api/admin/config/favorite-setting',
-      method: 'put',
-      data,
-    }),
-    [loadSiteConfigReq, loadViewConfigReq]
-  )
-}
-
 export const getServerAddressReq = (): Promise<ApiResponse<string>> => {
   return axios({
     url: '/api/admin/serverAddress',

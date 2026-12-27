@@ -357,7 +357,8 @@ export default function useFileActions(options: ActionOption = {}) {
     }
   }
 
-  const buildAction = (def: ActionDef): FileAction | null => {
+  const buildAction = (def: ActionDef, root?: ActionRow): FileAction | null => {
+    if (root && !def.rootNavigation) return null
     if (def.pro && !license.proAuthorized.value) {
       return null
     }
@@ -365,14 +366,14 @@ export default function useFileActions(options: ActionOption = {}) {
       return null
     }
     const ctx = getCtx()
-    if (def.selectionVisible && !def.selectionVisible(ctx.selectStatistics)) {
-      return null
-    }
-    if (
-      actionPermissionDeniedReason(ctx.permission, ctx.selectStatistics, def.permissions) &&
-      !def.permissionExempt?.(ctx)
-    ) {
-      return null
+    if (root) {
+      // 挂载入口只作为本次导航的目标，不加入文件选区，也不使用父存储源的权限。
+      ctx.selectRow = root
+    } else {
+      if (def.selectionVisible && !def.selectionVisible(ctx.selectStatistics)) return null
+      if (actionPermissionDeniedReason(ctx.permission, ctx.selectStatistics, def.permissions)) {
+        return null
+      }
     }
     if (def.visible && !def.visible(ctx)) {
       return null
@@ -415,7 +416,7 @@ export default function useFileActions(options: ActionOption = {}) {
         key: action.key,
         total: ctx.selectRows.length,
       })
-      action.rawHandler?.(getCtx())
+      action.rawHandler?.(root ? ctx : getCtx())
     }
 
     return action
@@ -523,7 +524,14 @@ export default function useFileActions(options: ActionOption = {}) {
   ])
 
   const { contextMenuConfig } = useContextMenuCustomize()
-  const { contextMenuTargetFile } = useFileContextMenu()
+  const { contextMenuTargetFile, contextMenuRoot } = useFileContextMenu()
+  const contextMenuActions = computed(() => {
+    const root = contextMenuRoot.value
+    if (!root) return actions.value
+    return actionDefs
+      .map((def) => buildAction(def, root as ActionRow))
+      .filter((action): action is FileAction => Boolean(action))
+  })
 
   const isContextMenuCustomized = computed(
     () => mode === 'normal' && hasMenuConfig(contextMenuConfig.value)
@@ -627,7 +635,7 @@ export default function useFileActions(options: ActionOption = {}) {
     ])
 
   const contextMenuGroups = computed<FileAction[][]>(() => {
-    const visibleActions = actions.value
+    const visibleActions = contextMenuActions.value
     const actionMap = new Map(visibleActions.map((action) => [action.key, action]))
     if (isContextMenuCustomized.value && contextMenuPartition.value) {
       const subIndex = buildSubItemIndex(visibleActions)
@@ -654,8 +662,8 @@ export default function useFileActions(options: ActionOption = {}) {
     if (!isContextMenuCustomized.value || !contextMenuPartition.value) {
       return []
     }
-    const actionMap = new Map(actions.value.map((action) => [action.key, action]))
-    const subIndex = buildSubItemIndex(actions.value)
+    const actionMap = new Map(contextMenuActions.value.map((action) => [action.key, action]))
+    const subIndex = buildSubItemIndex(contextMenuActions.value)
     const items = contextMenuPartition.value.more
       .map((key) => resolveMenuKey(key, actionMap, subIndex))
       .filter((action): action is FileAction => action !== undefined && sceneFilter(action))

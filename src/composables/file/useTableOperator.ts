@@ -66,7 +66,7 @@ const { effective: interactionEffective } = useFileInteractionConfig()
 const fileDataStore = useFileDataStore()
 const { openRow: openRowDefault } = useFileData()
 const { skeletonLoading } = useFileLoading()
-const { selectRows, selectRowsChange } = useFileSelect()
+const { selectRows, selectRowsChange, checkSelectable } = useFileSelect()
 
 const debugTableSelection = (action: string, extra: Record<string, unknown> = {}) => {
   if (import.meta.env.DEV) {
@@ -78,20 +78,14 @@ const toFileItemRef = (row: TableRow): FileItem => {
   return row as unknown as FileItem
 }
 
-const isSelectableRow = (row: TableRow | null | undefined): boolean => {
-  return row?.type === 'FILE' || row?.type === 'FOLDER'
-}
-
 const getDefaultSelectableRows = (): TableRow[] => {
-  return (fileDataStore.fileList || []).filter((item) =>
-    isSelectableRow(item as TableRow)
-  ) as TableRow[]
+  return fileDataStore.fileList.filter(checkSelectable)
 }
 
 const getSelectableRows = (options?: TableOperatorOptions): TableRow[] => {
   const rows = options?.getSelectableRows?.()
   if (Array.isArray(rows)) {
-    return rows.filter((item) => isSelectableRow(item))
+    return rows.filter(checkSelectable)
   }
   return getDefaultSelectableRows()
 }
@@ -109,7 +103,7 @@ const findSelectableRowIndex = (
   targetRow: TableRow | null | undefined,
   selectableRows: TableRow[]
 ): number => {
-  if (!targetRow || !isSelectableRow(targetRow)) {
+  if (!targetRow || !checkSelectable(targetRow)) {
     return -1
   }
   return selectableRows.findIndex((item) => isSameRow(item, targetRow))

@@ -16,8 +16,11 @@ import useImagePreviewDialog from '~/composables/file/useImagePreviewDialog'
 import useDownloadLog from '~/composables/file/useDownloadLog'
 import useRouterData from '~/composables/useRouterData'
 import { concatPath } from '~/utils'
+import { previewLocation } from '~/utils/preview-page'
+import useFileInteractionConfig from './useFileInteractionConfig'
 
 interface PreviewRow {
+  fileType?: string
   name?: string
   url?: string
   path?: string
@@ -43,7 +46,7 @@ export default function useFilePreview() {
   const createMarkdownContext = useMarkdownResourceContext()
   const { getPreviewOptions } = useKkFileViewOptions()
   const { reportPreview } = useDownloadLog()
-  const { storageKey, routeRef } = useRouterData()
+  const { storageKey, routeRef, routerRef, currentPath } = useRouterData()
 
   const reportPreviewLog = (row: PreviewRow) => {
     const filePath = concatPath(row.path, row.name)
@@ -131,7 +134,28 @@ export default function useFilePreview() {
     openKkFileViewDialog(row.name || '', row.url || '', row.path || '', row.time || '')
   }
 
+  const openPreviewPage = (row: PreviewRow, key?: string) => {
+    const route = routeRef.value
+    const router = routerRef.value
+    if (
+      !router ||
+      !route ||
+      !row.name ||
+      !storageConfigStore.folderConfig.permission.preview ||
+      (key !== undefined && !constant.previewFileType.includes(key)) ||
+      useFileInteractionConfig().effective.value.previewMode !== 'page'
+    )
+      return false
+
+    const folder = row.path && row.path !== currentPath.value ? row.path : undefined
+    void router.push(
+      previewLocation(route, row.name, folder, key === row.fileType ? undefined : key)
+    )
+    return true
+  }
+
   const openWithPreviewer = (row: PreviewRow, previewerKey: string) => {
+    if (openPreviewPage(row, previewerKey)) return
     fileDataStore.updateCurrentClickRow(row as FileListItem)
 
     switch (previewerKey) {
@@ -177,6 +201,7 @@ export default function useFilePreview() {
     open3d,
     openKkFileView,
     openWithPreviewer,
+    openPreviewPage,
     reportPreviewLog,
   }
 }

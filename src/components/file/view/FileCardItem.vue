@@ -13,7 +13,7 @@
     @contextmenu.prevent="emit('contextmenu', $event)"
   >
     <button
-      v-if="item.type !== 'BACK' && item.type !== 'ROOT'"
+      v-if="checkSelectable(item)"
       type="button"
       class="zf-file-card__selection-toggle"
       :class="{ 'is-selected': selected }"
@@ -46,6 +46,7 @@
         <FileOpeningSpinner v-if="opening" class="h-full w-full" />
         <FileThumbnail
           v-else
+          :file-name="item.displayName || item.name"
           :name="'file-type-' + item.icon"
           :src="item.thumbnailUrl"
           class="h-full w-full rounded-zf-md"
@@ -86,7 +87,7 @@ import FileOpeningSpinner from '~/components/file/view/FileOpeningSpinner.vue'
 import FolderPasswordBadge from '~/components/file/view/FolderPasswordBadge.vue'
 import FavoriteStar from '~/components/file/view/FavoriteStar.vue'
 
-import { isSelected } from '~/composables/file/useFileSelect'
+import { checkSelectable, isSelected } from '~/composables/file/useFileSelect'
 
 const props = withDefaults(
   defineProps<{
@@ -138,10 +139,10 @@ const activate = (event: KeyboardEvent) => {
 }
 
 .zf-file-card__item {
-  @apply relative flex cursor-pointer flex-col items-center overflow-visible rounded-zf-xl border border-border-light bg-surface shadow-sm transition-[background-color,border-color,box-shadow] duration-300 ease-in-out;
+  @apply relative flex cursor-pointer flex-col items-center overflow-visible rounded-zf-xl border border-zf-edge bg-surface shadow-zf-card transition-[background-color,border-color,box-shadow] duration-300 ease-in-out;
 
   &:hover {
-    @apply bg-zf-hover shadow-md;
+    @apply bg-zf-hover shadow-zf-card-hover;
   }
 
   &.select-row {

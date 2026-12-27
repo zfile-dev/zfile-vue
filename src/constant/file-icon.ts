@@ -12,7 +12,7 @@ for (const path in iconModules) {
 
 const iconFileTypeSet = new Set(iconFileType)
 
-const iconAliasMap: Record<string, string> = {
+export const iconAliasMap: Record<string, string> = {
   yml: 'yaml',
   sass: 'css',
   scss: 'css',

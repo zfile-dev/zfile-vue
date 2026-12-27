@@ -9,6 +9,7 @@ import useRouterData from '~/composables/useRouterData'
 import useStorageConfigStore from '~/stores/storage-config'
 import { concatPath, concatPathAndEncodeAll } from '~/utils'
 import { getErrorCode, getErrorMessage } from '~/utils/http-error'
+import { mountDirectory, mountHref, type MountEntry } from '~/utils/storage-mounts'
 import { shouldShowStorageRoot } from '~/utils/root-view'
 
 interface Directory {
@@ -24,7 +25,7 @@ export interface TreeLine {
   id: string
   dir: Directory
   depth: number
-  kind: 'site' | 'root' | 'folder' | 'notice' | 'error'
+  kind: 'site' | 'root' | 'mount' | 'folder' | 'notice' | 'error'
   current?: boolean
   expanded?: boolean
   pending?: boolean
@@ -34,8 +35,15 @@ export interface TreeLine {
   locked?: boolean
 }
 const key = (d: Pick<Directory, 'source' | 'path'>) =>
-  concatPath('/', d.source, normalizeFilePath(d.path))
+  !d.source && d.path !== '/'
+    ? '?mount=' + d.path
+    : concatPath('/', d.source, normalizeFilePath(d.path))
 const site: Directory = { source: '', path: '/', name: '根目录' }
+const mountedDir = (entry: MountEntry): Directory => ({
+  name: entry.name,
+  source: entry.folder?.source || entry.key || '',
+  path: entry.folder?.path || (entry.key ? '/' : entry.path),
+})
 const foldersOf = (
   d: Directory,
   files: ReadonlyArray<{ name: string; displayName?: string; type: string }>
@@ -51,19 +59,29 @@ const foldersOf = (
 export default function useFileTree(visible: Ref<boolean>, account: Ref<string | null>) {
   const { storageKey, fullpath, currentPath } = useRouterData()
   const router = useRouter()
-  const { storageList, storageListLoaded } = useHeaderStorageList()
+  const { storageList, storageListLoaded, mountTree, virtualPath } = useHeaderStorageList()
   const { getPathPwd } = useFilePwd()
   const { onDirectoryListed, loadFile, loading } = useFileData()
   const { errorState } = useFileViewError()
   const search = useFileSearch()
   const config = useStorageConfigStore()
-  const roots = computed(() =>
-    storageList.value.map((s) => ({ source: s.key, path: '/', name: s.name }))
-  )
+  const roots = computed(() => {
+    const tree = mountTree.value
+    const root = tree.nodes.get('/')
+    return root ? [mountedDir(root)] : tree.list('/').map(mountedDir)
+  })
   const chain = computed(() => {
-    const source = roots.value.find((d) => d.source === storageKey.value)
-    if (!source) return [site]
-    const path = [site, source]
+    const tree = mountTree.value
+    const path = [site]
+    if (tree.home) path.push(roots.value[0])
+    const mounted = storageKey.value ? tree.roots.get(storageKey.value) : virtualPath.value
+    if (mounted) path.push(...tree.trail(mounted).map(mountedDir))
+    else {
+      const legacy = storageList.value.find((s) => s.key === storageKey.value)
+      if (legacy) path.push({ name: legacy.name, source: legacy.key, path: '/' })
+    }
+    const source = path[path.length - 1]
+    if (!source.source) return path
     for (const name of fullpath.value || []) {
       if (name)
         path.push({
@@ -78,8 +96,10 @@ export default function useFileTree(visible: Ref<boolean>, account: Ref<string |
   const currentDirectoryListed = ref(false)
   const branches = shallowReactive(new Map<string, Branch>())
   const opened = reactive(new Set<string>(['/']))
-  const showHome = computed(() =>
-    shouldShowStorageRoot(config.globalConfig.rootViewMode, roots.value.length)
+  const showHome = computed(
+    () =>
+      mountTree.value.enabled ||
+      shouldShowStorageRoot(config.globalConfig.rootViewMode, roots.value.length)
   )
   const removeBranch = (d: Directory) => {
     const id = key(d),
@@ -88,7 +108,7 @@ export default function useFileTree(visible: Ref<boolean>, account: Ref<string |
   }
   const load = async (d: Directory) => {
     const id = key(d)
-    if (id === active.value || branches.get(id)?.status === 'pending') return
+    if (!d.source || id === active.value || branches.get(id)?.status === 'pending') return
     const pending: Branch = { status: 'pending' }
     branches.set(id, pending)
     try {
@@ -99,8 +119,10 @@ export default function useFileTree(visible: Ref<boolean>, account: Ref<string |
         password:
           d.source === storageKey.value && currentDirectoryListed.value ? getPathPwd(d.path) : '',
       })
-      if (branches.get(id) === pending)
+      if (branches.get(id) === pending) {
+        mountTree.value.rememberFolders(d.source, d.path, data.files)
         branches.set(id, { status: 'ready', folders: foldersOf(d, data.files) })
+      }
     } catch (e) {
       if (branches.get(id) !== pending) return
       const code = getErrorCode(e)
@@ -160,13 +182,18 @@ export default function useFileTree(visible: Ref<boolean>, account: Ref<string |
         isSite = dir === site,
         branch = branches.get(id),
         known = next.get(id)
+      const tree = mountTree.value
+      const base = tree.roots.get(dir.source)
+      const location = !dir.source ? dir.path : base && mountDirectory(base, dir.path)
+      const folders = branch?.status === 'ready' ? branch.folders : known ? [known] : []
+      const entries = location ? tree.list(location) : []
+      const mounts = entries.filter(
+        (entry) => entry.key || !folders.some((f) => f.name === entry.name)
+      )
+      const covered = new Set(mounts.map((entry) => entry.name))
       const children = isSite
         ? roots.value
-        : branch?.status === 'ready'
-          ? branch.folders
-          : known
-            ? [known]
-            : []
+        : [...mounts.map(mountedDir), ...folders.filter((f) => !covered.has(f.name))]
       const expandable = !isSite || children.length > 0
       const expanded = opened.has(id) && expandable
       lines.push({
@@ -176,13 +203,13 @@ export default function useFileTree(visible: Ref<boolean>, account: Ref<string |
         current,
         expanded,
         awaitingChildren:
-          expanded && !isSite && !current && !branch && currentDirectoryListed.value,
+          expanded && !!dir.source && !current && !branch && currentDirectoryListed.value,
         expandable,
-        kind: isSite ? 'site' : dir.path === '/' ? 'root' : 'folder',
+        kind: isSite ? 'site' : dir.path !== '/' ? 'folder' : base ? 'mount' : 'root',
       })
       if (!expanded) return
       children.forEach((child) => visit(child, depth + 1))
-      if (isSite) return
+      if (!dir.source) return
       if (current && errorState.value) {
         lines.push({
           id: id + '#status',
@@ -237,9 +264,10 @@ export default function useFileTree(visible: Ref<boolean>, account: Ref<string |
       return false
     }
     if (search.showSearchResult.value) search.resetSearch()
-    const dest =
-      d === site ? '/' : concatPathAndEncodeAll('/', d.source, d.path === '/' ? '' : d.path)
-    if (router.currentRoute.value.path === dest) {
+    const dest = !d.source
+      ? mountHref(d)
+      : concatPathAndEncodeAll('/', d.source, d.path === '/' ? '' : d.path)
+    if (router.currentRoute.value.fullPath === dest) {
       if (d !== site) loadFile()
       return true
     }

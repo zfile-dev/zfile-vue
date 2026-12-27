@@ -1,5 +1,13 @@
 <template>
+  <FilePreviewPage
+    v-if="previewPage && showFiles"
+    :pending="loading"
+    :failure="listFailure?.message"
+    :ready="lastSuccessPath === (route.query.path || '/')"
+    @retry="retryList"
+  />
   <div
+    v-else
     :class="showFiles ? pageBodyClass : 'zf-file-index__body h-full'"
     data-file-surface
     @contextmenu="showFileMenu"
@@ -86,10 +94,17 @@
 </template>
 
 <script setup lang="ts">
+import { isPreviewPage } from '~/utils/preview-page'
+import useFileLoading from '~/composables/file/useFileLoading'
+const FilePreviewPage = defineAsyncComponent(
+  () => import('~/components/file/preview/FilePreviewPage.vue')
+)
+const { loading } = useFileLoading()
 import FileErrorState from '~/components/file/view/FileErrorState.vue'
 import ListLoadError from '~/components/common/ListLoadError.vue'
 import FilePreviewDialogs from '~/components/file/preview/FilePreviewDialogs.vue'
 import useFilePageLayout from '~/composables/file/useFilePageLayout'
+import usePreviewReturn from '~/composables/file/usePreviewReturn'
 import { normalizeRouteValue } from '~/utils/route-value'
 import TableFileView from '~/components/file/view/TableFileView.vue'
 import CardFileView from '~/components/file/view/CardFileView.vue'
@@ -112,6 +127,7 @@ useFileViewHotkeys()
 
 import useShareData from '~/composables/share/useShareData'
 const {
+  lastSuccessPath,
   listFailure,
   retryList,
   shareInitializing,
@@ -140,6 +156,11 @@ import useSetting from '~/composables/header/useSetting'
 const { zfileSettingCache } = useSetting()
 
 const route = useRoute()
+const previewPage = computed(() => isPreviewPage(route))
+usePreviewReturn(
+  fileIndexBodyRef,
+  computed(() => !loading.value && !listFailure.value)
+)
 const router = useRouter()
 
 const fileDataStore = useFileDataStore()
@@ -212,10 +233,12 @@ const verifyPassword = async () => {
     if (verified) {
       sharePassword.value = passwordInput.value
       shareVerified.value = true
-      await router.replace({
-        path: route.path,
-        query: { ...(route.query || {}), pwd: passwordInput.value },
-      })
+      if (!previewPage.value) {
+        await router.replace({
+          path: route.path,
+          query: { ...(route.query || {}), pwd: passwordInput.value },
+        })
+      }
       await loadShareFiles(normalizeRouteValue(route.query.path) || '/')
     } else if (!shareError.value) {
       toast.error('密码错误，请重新输入')
@@ -226,10 +249,15 @@ const verifyPassword = async () => {
 }
 
 watch(
-  () => route.query.path,
-  (newPath) => {
-    if (shareVerified.value) {
-      loadShareFiles(normalizeRouteValue(newPath) || '/')
+  [() => route.params.shareKey, () => normalizeRouteValue(route.query.path) || '/'],
+  ([key, path], [previousKey]) => {
+    if (key !== previousKey) {
+      if (retrying.value) return
+      retryInput.value = failedKey.value
+      passwordInput.value = normalizeRouteValue(route.query.pwd)
+      void initShare()
+    } else if (shareVerified.value) {
+      void loadShareFiles(path)
     }
   }
 )

@@ -1,6 +1,6 @@
 <template>
   <div ref="rootRef" class="zf-admin-filter-bar" @keydown.esc="onEscape">
-    <div v-if="selectedCount > 0" class="zf-admin-filter-bar__row">
+    <div v-if="selectedCount > 0" class="zf-admin-filter-bar__row zf-btn-row">
       <span class="zf-admin-filter-bar__selected">
         已选 <b>{{ selectedCount }}</b> 项
       </span>

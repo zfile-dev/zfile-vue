@@ -45,7 +45,7 @@
       <template #indicator><span hidden /></template>
     </AdminRadioCardGroup>
 
-    <div class="overflow-hidden rounded-zf-xl border border-zf-edge bg-surface shadow-lg">
+    <div class="overflow-hidden rounded-zf-xl border border-zf-edge bg-surface shadow-zf-frame">
       <figure
         class="zf-admin-scene-preview zf-hue--blue space-y-3 bg-surface px-3 pb-4 pt-3 sm:px-5 sm:pb-5"
       >

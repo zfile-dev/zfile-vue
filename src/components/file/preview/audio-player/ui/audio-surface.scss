@@ -601,6 +601,54 @@ html.zf-audio-theme-transition {
     }
   }
 }
+// 独立页的可用高度随站点页头、页脚及全屏切换变化。
+.zf-audio-player--page {
+  height: 100%;
+  container-type: size;
+
+  .zf-audio-player__full {
+    position: relative;
+    height: 100%;
+  }
+  .zf-audio-player__path {
+    overflow: hidden;
+  }
+  .zf-audio-player__path-label {
+    flex-shrink: 0;
+  }
+  .zf-audio-record:not(.zf-audio-record--preview) {
+    width: min(380px, max(80px, 100cqh - 320px), 100%);
+  }
+  .zf-audio-player__dropdown {
+    height: min(480px, 100cqh - 100px);
+  }
+  .zf-audio-appearance {
+    max-height: calc(100cqh - 80px);
+  }
+  @media (max-width: 700px) {
+    .zf-audio-record:not(.zf-audio-record--preview) {
+      width: min(46vw, 200px, 25cqh);
+    }
+  }
+}
+@container (height < 420px) {
+  .zf-audio-player--page .zf-audio-player__workspace {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .zf-audio-player--page .zf-audio-player__art {
+    gap: 8px;
+  }
+  .zf-audio-player--page .zf-audio-player__quality,
+  .zf-audio-player--page .zf-audio-player__lyrics-status {
+    display: none;
+  }
+}
+@container (height < 310px) {
+  .zf-audio-player--page .zf-audio-record {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .zf-audio-close-enter-active,
   .zf-audio-player *,

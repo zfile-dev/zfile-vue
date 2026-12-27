@@ -37,6 +37,8 @@
 </template>
 
 <script setup lang="ts">
+import usePreviewPage from '~/composables/file/usePreviewPage'
+const page = usePreviewPage()
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { concatPath, currentPageHeight, fileSizeFormat, getFileSuffix, isMobile } from '~/utils'
 import useFileDataStore from '~/stores/file-data'
@@ -141,6 +143,7 @@ watch(username, () => {
 })
 
 async function initPlayer(item: VideoTrack) {
+  page?.switchFile(item.name)
   activeItem.value = item
   const { name } = item
   const source = item.source || item
@@ -249,7 +252,8 @@ function handleToolClick(tool: ExternalTool) {
 }
 
 function closeDialog() {
-  dialogVisible.value = false
+  if (page) page.backToDirectory()
+  else dialogVisible.value = false
 }
 
 onMounted(() => {

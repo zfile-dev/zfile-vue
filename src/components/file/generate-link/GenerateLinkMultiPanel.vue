@@ -9,7 +9,11 @@
             class="absolute flex h-8 w-8 origin-center items-center justify-center rounded-zf-lg border border-border-light bg-zf-tile"
             :class="fileIconPositions[index]"
           >
-            <FileTypeIcon :name="`file-type-${item.icon}`" class="text-xl text-placeholder" />
+            <SiteFileIcon
+              :file-name="item.name"
+              :name="`file-type-${item.icon}`"
+              class="text-xl text-placeholder"
+            />
           </div>
           <div
             v-if="hiddenIconCount > 0"

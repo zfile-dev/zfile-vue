@@ -24,7 +24,7 @@
         @click.stop="emit('open', backItem, $event)"
       >
         <FileOpeningSpinner v-if="isOpening?.(backItem)" class="h-8 w-8 lg:h-9 lg:w-9" />
-        <FileTypeIcon v-else name="file-type-back" class="h-8 w-8 shrink-0 lg:h-9 lg:w-9" />
+        <SiteFileIcon v-else name="file-type-back" class="h-8 w-8 shrink-0 lg:h-9 lg:w-9" />
         <span
           class="flex min-w-0 flex-1 items-center justify-between gap-2 lg:flex-col lg:items-start lg:justify-center lg:gap-1"
         >
@@ -57,6 +57,7 @@
           <FileOpeningSpinner v-if="isOpening?.(item)" class="h-8 w-8 lg:h-9 lg:w-9" />
           <FileThumbnail
             v-else
+            :file-name="item.displayName || item.name"
             :name="`file-type-${item.icon}`"
             :src="item.thumbnailUrl"
             class="h-8 w-8 shrink-0 lg:h-9 lg:w-9"
@@ -69,6 +70,7 @@
           </span>
         </button>
         <button
+          v-if="checkSelectable(item)"
           type="button"
           class="zf-gallery-shelf__selection"
           :class="{ 'zf-gallery-shelf__selection--selected': isSelected(item) }"
@@ -93,6 +95,7 @@ import type { FileListItem } from '~/stores/file-data'
 import FileThumbnail from '~/components/file/FileThumbnail.vue'
 import FileOpeningSpinner from '~/components/file/view/FileOpeningSpinner.vue'
 
+import { checkSelectable } from '~/composables/file/useFileSelect'
 import { useFileGrid } from '~/composables/file/useFileViewport'
 const props = defineProps<{
   items: FileListItem[]

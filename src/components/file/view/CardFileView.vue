@@ -191,7 +191,7 @@ import useFileLoading from '~/composables/file/useFileLoading'
 const { basicLoading, skeletonLoading, loading, refreshDim, refreshPill, isNavigationTarget } =
   useFileLoading()
 
-import useFileSelect, { asFileItem } from '~/composables/file/useFileSelect'
+import useFileSelect, { asFileItem, selectableFileItems } from '~/composables/file/useFileSelect'
 const { selectRows, selectRowsChange, tableRowClassName } = useFileSelect()
 
 const props = defineProps({
@@ -215,25 +215,18 @@ const { newFolder, newFile } = useFileOperator()
 
 import useTableOperator from '~/composables/file/useTableOperator'
 import useShareTableOperator from '~/composables/file/useShareTableOperator'
-const computedFileList = computed(() => {
-  return fileDataStore.fileList.filter((item) => item.type !== 'BACK')
-})
-
-const visibleSelectableRows = computed(() => {
-  if (!groupingEnabled.value) {
-    return computedFileList.value
-  }
-  return grouped.value.visibleItems.filter((item) => item.type !== 'BACK')
-})
+const visibleRows = computed(() =>
+  groupingEnabled.value ? grouped.value.visibleItems : fileDataStore.fileList
+)
 
 const { tableClickRow, tableDbClickRow } = props.shareMode
   ? useShareTableOperator({
       viewType: 'card',
-      getSelectableRows: () => visibleSelectableRows.value,
+      getSelectableRows: () => visibleRows.value,
     })
   : useTableOperator({
       viewType: 'card',
-      getSelectableRows: () => visibleSelectableRows.value,
+      getSelectableRows: () => visibleRows.value,
     })
 
 import useFileContextMenu from '~/composables/file/useFileContextMenu'
@@ -298,7 +291,7 @@ watch(
   { immediate: true }
 )
 
-const visibleSelectableFileItems = computed(() => visibleSelectableRows.value.map(asFileItem))
+const visibleSelectableFileItems = computed(() => selectableFileItems(visibleRows.value))
 
 const { isDragging, selectionBoxStyle, setItemRef } = useDragSelect({
   surfaceRef: dragSurfaceRef,

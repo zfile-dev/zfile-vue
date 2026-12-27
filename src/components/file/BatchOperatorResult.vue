@@ -39,7 +39,6 @@ watch(operatorResultList, () => {
     class="zf-batch-operator-result-dialog zf-dialog-max-w-95"
     dialog-class="zf-batch-operator-result-dialog__panel zf-dialog-max-h-80"
     size="md"
-    top="6vh"
     close-on-back
     destroy-on-close
     :show-footer="false"
@@ -73,7 +72,8 @@ watch(operatorResultList, () => {
           class="zf-batch-operator-result-dialog__item"
           :class="{ 'is-success': item.success }"
         >
-          <FileTypeIcon
+          <SiteFileIcon
+            :file-name="item.name"
             :name="`file-type-${getFileIconName(item)}`"
             class="mt-0.5 h-9 w-9 shrink-0"
           />

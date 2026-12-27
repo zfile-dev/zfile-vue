@@ -97,11 +97,6 @@ export default function useFileViewSelection<T extends FileItem = FileItem>(
     const isSelectionTrigger = clickOptions.isSelectionTrigger === true
     const openOnPlainClick = clickOptions.openOnPlainClick ?? shouldOpenOnPlainClickByConfig(item)
 
-    if (item.type === 'ROOT') {
-      if (!isSelectionTrigger) options.openItem(item)
-      return
-    }
-
     if (isShiftSelectEvent(event)) {
       rangeSelect(item)
       return
@@ -126,7 +121,7 @@ export default function useFileViewSelection<T extends FileItem = FileItem>(
   }
 
   const onItemDoubleClick = (item: T) => {
-    if (!item || disabled.value || item.type === 'ROOT') {
+    if (!item || disabled.value) {
       return
     }
     options.openItem(item)

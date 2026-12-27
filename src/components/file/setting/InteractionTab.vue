@@ -28,7 +28,7 @@
               type="radio"
               :name="`${id}-${field.key}`"
               :value="option.value"
-              :checked="interactionOverride[field.key] === option.value"
+              :checked="(interactionOverride[field.key] ?? null) === option.value"
               class="peer sr-only"
               :data-testid="`preference-${field.key}-${option.value === null ? 'system' : option.value}`"
               @change="onOverrideChange(field.key, option.value)"
@@ -134,12 +134,13 @@ import { computed, useId, type Component } from 'vue'
 import { isMobile, touchNavigation } from '~/utils/models/window'
 import useSetting from '~/composables/header/useSetting'
 import useFileInteractionConfig from '~/composables/file/useFileInteractionConfig'
+import EyeIcon from '~icons/heroicons/eye'
 import DocumentTextIcon from '~icons/heroicons/document-text'
 import FolderOpenIcon from '~icons/heroicons/folder-open'
 import CursorArrowRaysIcon from '~icons/heroicons/cursor-arrow-rays'
 import Squares2x2Icon from '~icons/heroicons/squares-2x2'
 
-type InteractionKey = 'fileClickMode' | 'folderClickMode' | 'actionMode'
+type InteractionKey = 'previewMode' | 'fileClickMode' | 'folderClickMode' | 'actionMode'
 interface InteractionField {
   key: InteractionKey
   label: string
@@ -187,6 +188,17 @@ const interactionFields = computed<InteractionField[]>(() => [
       { value: null, label: '跟随系统' },
       { value: 'click', label: '单击进入' },
       { value: 'dbclick', label: '双击进入' },
+    ],
+  },
+  {
+    key: 'previewMode',
+    label: '文件预览方式',
+    icon: EyeIcon,
+    defaultLabel: interactionSystem.value.previewMode === 'page' ? '独立页面' : '弹窗',
+    options: [
+      { value: null, label: '跟随系统' },
+      { value: 'dialog', label: '弹窗' },
+      { value: 'page', label: '独立页面' },
     ],
   },
   {

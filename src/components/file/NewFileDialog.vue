@@ -8,7 +8,6 @@
     size="sm"
     title="新建文件"
     :icon="DocumentPlusIcon"
-    top="7vh"
     :show-footer="false"
     destroy-on-close
     close-on-back

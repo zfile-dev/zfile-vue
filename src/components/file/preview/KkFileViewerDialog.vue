@@ -1,5 +1,6 @@
 <template>
-  <ZDialog
+  <component
+    :is="page ? PreviewPageTools : ZDialog"
     v-model="visible"
     show-full-btn
     top="5vh"
@@ -11,7 +12,7 @@
   >
     <template #header>
       <div class="flex min-w-0 flex-1 items-center gap-2">
-        <span class="min-w-0 flex-1 truncate font-semibold">{{ name }}</span>
+        <span v-if="!page" class="min-w-0 flex-1 truncate font-semibold">{{ name }}</span>
         <el-button
           link
           :disabled="!finalUrl || !viewerRef"
@@ -43,12 +44,15 @@
       :path="path"
       :time="time"
     />
-  </ZDialog>
+  </component>
 </template>
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { ElButton, ElIcon } from 'element-plus'
+import usePreviewPage from '~/composables/file/usePreviewPage'
+import PreviewPageTools from './PreviewPageTools.vue'
+const page = usePreviewPage()
 import ZDialog from '~/components/common/dialog/ZDialog.vue'
 import PreviewDialogSkeleton from '~/components/file/preview/PreviewDialogSkeleton.vue'
 import useKkFileViewDialog from '~/composables/file/useKkFileViewDialog'
@@ -66,7 +70,7 @@ const KkFileViewer = defineAsyncComponent({
   loadingComponent: PreviewDialogSkeleton,
 })
 
-const { visible, name, url, path, time } = useKkFileViewDialog()
+const { visible, name, url, path, time } = page ?? useKkFileViewDialog()
 const storageConfigStore = useStorageConfigStore()
 
 // 与 KkFileViewer 内 iframe 用同一构建逻辑，保证新标签 URL 与弹窗预览缓存键一致

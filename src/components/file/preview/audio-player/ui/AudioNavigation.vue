@@ -40,7 +40,7 @@
       ><i-mdi-chevron-up class="h-6 w-6"
     /></AudioButton>
     <AudioButton
-      v-if="!dock && !queueOnly"
+      v-if="!dock && !queueOnly && !page"
       aria-label="收起播放器"
       title="收起播放器"
       data-testid="audio-minimize-header"
@@ -48,7 +48,7 @@
       ><i-mdi-minus class="h-5 w-5"
     /></AudioButton>
     <AudioButton
-      v-if="!queueOnly"
+      v-if="!page && !queueOnly"
       class="zf-audio-navigation__close"
       aria-label="关闭播放器"
       title="关闭播放器"
@@ -60,6 +60,8 @@
 </template>
 
 <script setup lang="ts">
+import usePreviewPage from '~/composables/file/usePreviewPage'
+const page = usePreviewPage()
 import type { ComponentPublicInstance } from 'vue'
 import AudioButton from '~/components/file/preview/audio-player/ui/AudioButton.vue'
 import { useAudioPresentation } from '~/composables/audio/useAudioPresentation'

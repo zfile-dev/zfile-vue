@@ -147,7 +147,6 @@ export default function useGenerateLinkDialog() {
       .filter(Boolean)
       .join(' ')
   })
-  const dialogTop = computed(() => (isSingleFile.value ? '5vh' : '6vh'))
 
   const resolveLinkFileIcon = (file: Pick<FileItem, 'name' | 'type' | 'icon'>) => {
     return file.icon || getFileIconName({ type: file.type || 'FILE', name: file.name })
@@ -414,7 +413,6 @@ export default function useGenerateLinkDialog() {
     dataList,
     dialogClass,
     dialogTitle,
-    dialogTop,
     expireTimeOptions,
     exportExcel,
     formatExpireLabel,

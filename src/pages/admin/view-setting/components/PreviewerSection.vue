@@ -2,6 +2,15 @@
   <div>
     <AdminSettingGroup id="view-setting-previewer" variant="card">
       <AdminSettingRow
+        title="独立预览页"
+        description="在当前标签页打开可预览的文件，可复制地址再次查看。访问者仍需具备预览权限。关闭后沿用原有弹窗或播放器。"
+        control-width="auto"
+        data-admin-search-keywords="双击 打开方式 弹窗 预览链接"
+        v-bind="changes.rowBinding('standalonePreview')"
+      >
+        <el-switch v-model="config.standalonePreview" aria-label="独立预览页" />
+      </AdminSettingRow>
+      <AdminSettingRow
         title="预览器与文件后缀"
         description="拖动调整优先级，同一后缀由排在前面的预览器默认打开；后缀不区分大小写，清空即关闭该预览器。"
         control-width="auto"
@@ -35,13 +44,18 @@
           v-for="(item, index) in previewer.previewerOrder.value"
           :key="item.key"
           :previewer="item"
+          :initially-expanded="item.key === initialEditor"
           :index="index"
           :model-value="previewer.getSuffixes(item.key)"
           :tip="previewerTips[item.key]"
           :check-conflict="(suffix: string) => previewer.checkConflict(suffix, item.key)"
           @update:model-value="(val) => previewer.setSuffixes(item.key, val)"
           @reset="previewer.resetSuffixes(item.key)"
-        />
+        >
+          <template #icon>
+            <FileIconImage v-bind="iconFor(item.key)" class="size-6 shrink-0" aria-hidden="true" />
+          </template>
+        </PreviewerConfigCard>
       </div>
     </AdminSettingGroup>
 
@@ -54,12 +68,21 @@
       @reset-priority="resetSinglePriority"
       @reset-suffix="resetSingleSuffix"
       @confirm="confirmResetAndSave"
-    />
+    >
+      <template #icon="{ previewerKey }">
+        <FileIconImage v-bind="iconFor(previewerKey)" class="size-6 shrink-0" aria-hidden="true" />
+      </template>
+    </PreviewerResetDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import Sortable from 'sortablejs'
+import FileIconImage from './FileIconImage.vue'
+import { previewerIcon } from '~/components/admin/view-setting/previewer-icon'
+import { parseFileIcons } from '~/utils/file-icons'
+import useDarks from '~/composables/useDarks'
+import type { ViewConfigVO } from '~/types/admin-setting'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
 import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import PreviewerConfigCard from '~/components/admin/view-setting/PreviewerConfigCard.vue'
@@ -68,12 +91,17 @@ import PreviewerConflictDialog from './PreviewerConflictDialog.vue'
 import PreviewerResetDialog from './PreviewerResetDialog.vue'
 import { useViewFieldChanges } from '../view-fields'
 
+const config = defineModel<ViewConfigVO>('config', { required: true })
 const props = defineProps<{
+  initialEditor?: string
   previewer: ReturnType<typeof usePreviewerConfig>
   saveLoading: boolean
   save: () => Promise<boolean>
 }>()
 
+const { isDark } = useDarks()
+const icons = computed(() => parseFileIcons(config.value.fileIconConfig))
+const iconFor = (key: string) => previewerIcon(icons.value, key, isDark.value)
 const toast = useToast()
 const changes = useViewFieldChanges()
 

@@ -8,7 +8,6 @@
     :subtitle="dialogSubtitle"
     :icon="ExclamationTriangleIcon"
     icon-tone="warning"
-    top="5vh"
     close-on-back
     :show-footer="false"
     @close="handleCancel"
@@ -44,7 +43,8 @@
         >
           <div class="flex items-start gap-3">
             <div class="mt-0.5 shrink-0">
-              <FileTypeIcon
+              <SiteFileIcon
+                :file-name="item.name"
                 :name="
                   'file-type-' + getFileIconName({ type: item.type || 'FILE', name: item.name })
                 "

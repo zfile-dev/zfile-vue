@@ -226,14 +226,15 @@
           <template #reference>
             <button
               type="button"
-              class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+              class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
               aria-label="删除分享"
             >
-              <TrashIcon class="h-4 w-4" aria-hidden="true" />
+              <TrashIcon aria-hidden="true" />删除
             </button>
           </template>
-        </el-popconfirm></div
-    ></DefineRecordActions>
+        </el-popconfirm>
+      </div></DefineRecordActions
+    >
     <AdminTableSkeleton
       v-if="!firstLoadCompleted && !loadError"
       :rows="8"
@@ -304,7 +305,7 @@
           ><AdminExpiryCell :value="row.expireDate" :expired="row.expired || undefined"
         /></template>
       </ElTableColumnPlus>
-      <ElTableColumnPlus label="操作" width="52" align="right">
+      <ElTableColumnPlus label="操作" width="88" align="right">
         <template #default="{ row }">
           <RecordActions v-if="row.shareEntries" :row="row" />
         </template>
@@ -365,10 +366,10 @@
 
 <script setup lang="ts">
 import { createReusableTemplate, useElementSize } from '@vueuse/core'
-const cardBelow = 710
+const cardBelow = 752
 const { width: shareWidth } = useElementSize(useTemplateRef('sharePage'))
-const combineStorage = computed(() => shareWidth.value < 1076)
-const compact = computed(() => shareWidth.value < 960)
+const combineStorage = computed(() => shareWidth.value < 1120)
+const compact = computed(() => shareWidth.value < 1000)
 const createdWidth = computed(() => (shareWidth.value < 846 ? 100 : 172))
 const [DefineStorage, RecordStorage] = createReusableTemplate<{ row: ShareListRow }>()
 const [DefineStats, RecordStats] = createReusableTemplate<{ row: ShareListRow }>()
@@ -506,7 +507,7 @@ const skeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
   { minWidth: compact.value ? 118 : 132, lines: compact.value ? 3 : 2 },
   { width: createdWidth.value, lines: createdWidth.value === 100 ? 3 : 2 },
   { width: 160, lines: 2 },
-  { width: 52, type: 'actions', align: 'right' },
+  { width: 88, type: 'buttons', align: 'right' },
 ])
 
 const shareExpireConfigRef = ref<InstanceType<typeof ShareExpireConfigDialog>>()
@@ -543,10 +544,6 @@ defineExpose({
 </script>
 
 <style scoped>
-.zf-admin-share-table :deep(.el-table .cell) {
-  @apply px-2;
-}
-
 .zf-admin-share-table__meta {
   @apply inline-flex min-w-0 flex-wrap items-center gap-1.5;
 }

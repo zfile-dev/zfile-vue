@@ -1,7 +1,7 @@
 <template>
   <div class="zf-video-info zf-scrollbar">
-    <section class="px-4 pb-3 pt-3.5">
-      <div class="flex items-start gap-2">
+    <section class="px-4 pb-3" :class="{ 'pt-3.5': !page }">
+      <div v-if="!page" class="flex items-start gap-2">
         <h2
           class="min-w-0 flex-1 text-base font-semibold leading-snug text-primary"
           :class="titleExpanded ? '' : 'truncate'"
@@ -21,7 +21,7 @@
         </button>
       </div>
       <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span v-if="metaLine" class="text-xs text-secondary">{{ metaLine }}</span>
+        <span v-if="metaLine && !page" class="text-xs text-secondary">{{ metaLine }}</span>
         <span v-if="currentTrack?.hasSubtitle" class="zf-video-info__tag">字幕</span>
         <span
           v-if="currentTrack?.hasDanmuku"
@@ -93,6 +93,8 @@ import { computed, ref } from 'vue'
 import VideoPlaylistPanel from './VideoPlaylistPanel.vue'
 import type { VideoTrack } from './types'
 
+import usePreviewPage from '~/composables/file/usePreviewPage'
+const page = usePreviewPage()
 const props = withDefaults(
   defineProps<{
     title: string

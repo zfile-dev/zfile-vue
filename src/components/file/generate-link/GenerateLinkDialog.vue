@@ -10,7 +10,6 @@
       :title-class="isSingleFile ? 'zf-dialog__title--large' : ''"
       :destroy-on-close="true"
       :show-footer="showDialogFooter"
-      :top="dialogTop"
       close-on-back
       @close="handleClose"
     >
@@ -171,7 +170,6 @@ const {
   dataList,
   dialogClass,
   dialogTitle,
-  dialogTop,
   expireTimeOptions,
   exportExcel,
   formatExpireLabel,

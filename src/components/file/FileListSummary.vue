@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
 import FileGalleryToolbar from '~/components/file/preview/FileGalleryToolbar.vue'
 import FileViewSwitcher from '~/components/file/FileViewSwitcher.vue'
 import useFileDataStore from '~/stores/file-data'
 import useFileSelect from '~/composables/file/useFileSelect'
 import useFileLoading from '~/composables/file/useFileLoading'
 import useFileViewError from '~/composables/file/useFileViewError'
+
+defineProps<{ aligned?: boolean }>()
 
 const fileDataStore = useFileDataStore()
 const { selectFiles, selectFolders, selectStatistics, clearSelection } = useFileSelect()
@@ -28,7 +30,8 @@ const counts = computed(() =>
     (result, item) => {
       if (item.type === 'FILE') result.files += 1
       if (item.type === 'FOLDER') result.folders += 1
-      if (item.type === 'ROOT') result.storages += 1
+      if (item.type === 'ROOT' && item.virtual) result.folders += 1
+      if (item.type === 'ROOT' && !item.virtual) result.storages += 1
       return result
     },
     { files: 0, folders: 0, storages: 0 }
@@ -37,12 +40,19 @@ const counts = computed(() =>
 const displayedCounts = computed(() =>
   selectStatistics.value.isSelected
     ? { files: selectFiles.value.length, folders: selectFolders.value.length }
-    : counts.value
+    : { files: counts.value.files, folders: counts.value.folders + counts.value.storages }
+)
+const onlyStorages = computed(
+  () =>
+    !selectStatistics.value.isSelected &&
+    counts.value.storages > 0 &&
+    !counts.value.files &&
+    !counts.value.folders
 )
 const displayedTotal = computed(() => displayedCounts.value.files + displayedCounts.value.folders)
 const statisticsLabel = computed(() => {
   if (!ready.value) return ''
-  if (!selectStatistics.value.isSelected && counts.value.storages > 0) {
+  if (onlyStorages.value) {
     return `${counts.value.storages} 个存储源`
   }
   const prefix = selectStatistics.value.isSelected ? '已选 ' : ''
@@ -53,6 +63,7 @@ const statisticsLabel = computed(() => {
 <template>
   <div
     class="zf-file-summary flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 text-xs text-secondary lg:gap-x-3"
+    :class="{ 'zf-file-summary--aligned': aligned }"
     data-file-list-summary
   >
     <slot name="leading" />
@@ -77,10 +88,7 @@ const statisticsLabel = computed(() => {
         </template>
       </el-skeleton>
       <template v-else-if="ready">
-        <span
-          v-if="!selectStatistics.isSelected && counts.storages > 0"
-          class="truncate text-primary"
-        >
+        <span v-if="onlyStorages && !aligned" class="truncate text-primary">
           {{ counts.storages }} 个存储源
         </span>
         <template v-else>
@@ -91,13 +99,18 @@ const statisticsLabel = computed(() => {
             <span class="zf-file-summary__total text-sm font-medium leading-normal text-primary">{{
               displayedTotal
             }}</span>
-            <span class="zf-file-summary__unit text-xs leading-normal text-regular">项</span>
+            <span
+              class="text-xs leading-normal text-regular"
+              :class="{ 'zf-file-summary__unit': !onlyStorages }"
+              >{{ onlyStorages ? '个存储源' : '项' }}</span
+            >
           </div>
           <div
+            v-if="!onlyStorages"
             class="zf-file-summary__breakdown flex min-w-0 items-center gap-3 overflow-x-auto whitespace-nowrap border-l border-border-light pl-2 text-sm tabular-nums leading-normal"
           >
             <span class="zf-file-summary__kind flex shrink-0 items-center">
-              <FileTypeIcon
+              <SiteFileIcon
                 name="file-type-file"
                 class="zf-file-summary__icon size-4"
                 aria-hidden="true"
@@ -106,7 +119,7 @@ const statisticsLabel = computed(() => {
               <span class="hidden text-xs leading-normal text-regular lg:inline">文件</span>
             </span>
             <span class="zf-file-summary__kind flex shrink-0 items-center">
-              <FileTypeIcon
+              <SiteFileIcon
                 name="file-type-folder"
                 class="zf-file-summary__icon size-4"
                 aria-hidden="true"
@@ -145,6 +158,20 @@ const statisticsLabel = computed(() => {
   padding-block: 10px;
   padding-left: var(--zf-file-gutter, 0.5rem);
   padding-right: var(--zf-file-gutter, 0.75rem);
+}
+
+/* 勾选框宽 14px，目录文档按钮宽 32px。让两者中心重合，保留完整点击区域。 */
+.zf-file-summary--aligned {
+  column-gap: 9px;
+}
+
+.zf-file-summary--aligned :deep(.file-readme-dialog-wrapper:first-child),
+.zf-file-summary--aligned :deep(.zf-file-index__summary-icon:first-child) {
+  margin-left: -9px;
+}
+
+.zf-file-summary--aligned :deep(.zf-file-tree__trigger:first-child) {
+  margin-left: -3px;
 }
 
 .zf-file-summary__stats {

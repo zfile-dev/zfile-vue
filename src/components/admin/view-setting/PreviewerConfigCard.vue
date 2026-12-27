@@ -1,6 +1,6 @@
 <template>
-  <div class="bg-surface px-5 py-3.5 max-sm:px-4">
-    <div class="flex items-center gap-3">
+  <div ref="card" class="bg-surface px-5 py-3.5 max-sm:px-4">
+    <div class="flex items-center gap-3 max-sm:gap-1.5">
       <div
         class="zf-drag-handle -ml-1 shrink-0 cursor-move touch-none select-none rounded-zf-sm p-1 text-placeholder transition-colors hover:bg-zf-hover hover:text-regular"
         title="拖拽调整优先级"
@@ -13,7 +13,7 @@
       <span class="w-4 shrink-0 text-right text-xs tabular-nums text-secondary">
         {{ index + 1 }}
       </span>
-      <FileTypeIcon :name="iconName" class="h-6 w-6 shrink-0" aria-hidden="true" />
+      <slot name="icon" />
 
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -85,13 +85,12 @@
 
 <script setup lang="ts">
 import type { PropType } from 'vue'
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
-import { PREVIEWER_ICON } from '~/components/admin/view-setting/previewer-icon'
 import SuffixTagInput from '~/components/admin/view-setting/SuffixTagInput.vue'
 import type { ConflictResult, PreviewerOrderItem } from '~/composables/admin/usePreviewerConfig'
 import MessageBox from '~/components/messageBox/messageBox'
 
 const props = defineProps({
+  initiallyExpanded: Boolean,
   previewer: {
     type: Object as PropType<PreviewerOrderItem>,
     required: true,
@@ -116,11 +115,13 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'reset'])
 
-const isExpanded = ref(false)
+const card = useTemplateRef('card')
+const isExpanded = ref(props.initiallyExpanded && props.previewer.editable)
+onMounted(() => {
+  if (isExpanded.value) card.value?.scrollIntoView({ block: 'center' })
+})
 
 const SUMMARY_LIMIT = 8
-
-const iconName = computed(() => PREVIEWER_ICON[props.previewer.key] ?? 'file-type-file')
 
 const updateModelValue = (val: string[]) => {
   emit('update:modelValue', val)

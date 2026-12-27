@@ -1,5 +1,6 @@
 <template>
-  <ZDialog
+  <component
+    :is="page ? PreviewPageTools : ZDialog"
     v-model="visible"
     show-full-btn
     dialog-class="zf-preview-dialog zf-pdf-viewer-dialog__dialog"
@@ -12,7 +13,7 @@
   >
     <template #header>
       <div class="zf-preview-dialog__header">
-        <span class="zf-preview-dialog__filename" :title="name">{{ name }}</span>
+        <span v-if="!page" class="zf-preview-dialog__filename" :title="name">{{ name }}</span>
         <PdfViewerToolbar
           v-if="pdfViewerRef"
           class="zf-preview-dialog__toolbar"
@@ -34,10 +35,13 @@
       </div>
     </template>
     <PdfViewer v-if="visible" ref="pdfViewerRef" :file-name="name" :file-url="url" />
-  </ZDialog>
+  </component>
 </template>
 
 <script setup lang="ts">
+import usePreviewPage from '~/composables/file/usePreviewPage'
+import PreviewPageTools from './PreviewPageTools.vue'
+const page = usePreviewPage()
 import ZDialog from '~/components/common/dialog/ZDialog.vue'
 import PreviewDialogSkeleton from '~/components/file/preview/PreviewDialogSkeleton.vue'
 import type PdfViewerComponent from '~/components/file/preview/PdfViewer.vue'
@@ -53,7 +57,7 @@ const PdfViewer = defineAsyncComponent({
 })
 
 import usePdfViewerDialog from '~/composables/file/usePdfViewerDialog'
-const { visible, name, url } = usePdfViewerDialog()
+const { visible, name, url } = page ?? usePdfViewerDialog()
 const pdfViewerRef = ref<InstanceType<typeof PdfViewerComponent> | null>(null)
 </script>
 

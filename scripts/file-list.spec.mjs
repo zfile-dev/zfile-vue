@@ -33,11 +33,12 @@ afterEach(() => {
   delete config.onlyOfficeUrl
 })
 
-it('全选、切换视图和 Shift 连选按类型、路径和名称识别行，跳过返回行', () => {
+it('全选、切换视图和 Shift 连选按类型、路径和名称识别行，跳过返回行和挂载入口', () => {
   const a = file('a')
   const b = file('a', '/other')
   const dir = { ...a, type: 'FOLDER' }
-  const items = ref([{ type: 'BACK' }, a, b, dir])
+  const root = { type: 'ROOT', name: '挂载点', path: 'child' }
+  const items = ref([{ type: 'BACK' }, a, root, b, dir])
   const dispose = selection.registerActiveView({ type: 'table', selectableItems: items })
   selection.toggleRowSelection(a)
   selection.rangeSelect(dir)

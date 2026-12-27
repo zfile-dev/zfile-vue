@@ -15,16 +15,20 @@ export type SiteConfigVO = {
   faviconUrl: string
   siteAdminLogoTargetMode: string
   siteAdminVersionOpenChangeLog: boolean
+  releaseGuideBaseline?: string
   loginCopyright?: string
   homeCopyright?: string
   favoriteEnabled?: boolean
 }
 
-export type SiteConfigUpdate = Partial<Omit<SiteConfigVO, 'favoriteEnabled'>>
+export type SiteConfigUpdate = Partial<
+  Omit<SiteConfigVO, 'favoriteEnabled' | 'releaseGuideBaseline'>
+>
 
 export type ViewConfigVO = {
-  favoriteEnabled?: boolean
+  favoriteEnabled: boolean
   fileTreeEnabled: boolean
+  standalonePreview: boolean
   rootViewMode: 'all' | 'first' | 'mixed'
   layout: string
   mobileLayout: string
@@ -35,6 +39,7 @@ export type ViewConfigVO = {
   customTextSuffix: string
   customOfficeSuffix: string
   customKkFileViewSuffix: string
+  fileIconConfig?: string
   previewerPriority: string
   showAnnouncement: boolean
   announcement: string | null

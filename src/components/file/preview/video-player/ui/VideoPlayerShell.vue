@@ -1,99 +1,105 @@
 <template>
   <div
     class="zf-video-player"
-    :class="[`zf-video-player--${layout}`, { 'zf-video-player--memory': memoryOpen }]"
+    :class="[
+      `zf-video-player--${layout}`,
+      { 'zf-video-player--memory': memoryOpen, 'zf-video-player--page': page },
+    ]"
   >
-    <header v-if="isDesktop" class="zf-video-player__topbar">
-      <span class="zf-video-player__file-icon">
-        <i-material-symbols-smart-display-outline-rounded />
-      </span>
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-primary" :title="title">{{ title }}</p>
-        <p v-if="metaLine" class="mt-0.5 truncate text-xs text-secondary">{{ metaLine }}</p>
+    <Teleport v-if="isDesktop" :to="tools || 'body'" :disabled="!tools">
+      <div :class="{ 'zf-video-player__topbar': !page }">
+        <span v-if="!page" class="zf-video-player__file-icon">
+          <i-material-symbols-smart-display-outline-rounded />
+        </span>
+        <div v-if="!page" class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold text-primary" :title="title">{{ title }}</p>
+          <p v-if="metaLine" class="mt-0.5 truncate text-xs text-secondary">{{ metaLine }}</p>
+        </div>
+
+        <div class="flex shrink-0 items-center gap-1">
+          <el-popover
+            v-model:visible="externalPopoverVisible"
+            placement="bottom-end"
+            trigger="click"
+            :width="300"
+          >
+            <template #reference>
+              <button
+                type="button"
+                class="zf-btn-action zf-video-player__action"
+                :class="{ 'is-active': externalPopoverVisible }"
+                aria-label="用外部播放器打开"
+                data-testid="video-open-external"
+              >
+                <i-material-symbols-open-in-new-rounded />
+              </button>
+            </template>
+            <VideoToolPicker title="外部播放器" :tools="playerTools" @select="onToolSelect" />
+          </el-popover>
+
+          <el-popover
+            v-if="!page && canDownload"
+            v-model:visible="downloadPopoverVisible"
+            placement="bottom-end"
+            trigger="click"
+            :width="300"
+          >
+            <template #reference>
+              <button
+                type="button"
+                class="zf-btn-action zf-video-player__action"
+                :class="{ 'is-active': downloadPopoverVisible }"
+                aria-label="下载"
+                data-testid="video-download"
+              >
+                <i-material-symbols-download-rounded />
+              </button>
+            </template>
+            <VideoToolPicker
+              title="下载方式"
+              :tools="downloadTools"
+              tip="迅雷 / Motrix 需要本机已安装对应客户端"
+              @select="onToolSelect"
+            />
+          </el-popover>
+
+          <button
+            v-if="sidebarAvailable"
+            type="button"
+            class="zf-btn-action zf-video-player__action"
+            :class="{ 'is-active': sidebarVisible && !memoryOpen }"
+            :aria-label="sidebarVisible && !memoryOpen ? '隐藏播放列表' : '显示播放列表'"
+            data-testid="video-toggle-playlist"
+            @click="togglePlaylist"
+          >
+            <i-material-symbols-playlist-play-rounded />
+          </button>
+
+          <button
+            ref="memoryTrigger"
+            type="button"
+            class="flex h-9 items-center gap-1.5 rounded-zf-md px-2 text-sm text-secondary hover:bg-zf-hover"
+            :class="{ 'bg-zp/10 text-zp': memoryOpen }"
+            :aria-expanded="memoryOpen"
+            @click="memoryOpen ? closeMemory() : openMemory()"
+          >
+            <i-lucide-sliders-horizontal />记忆设置
+          </button>
+          <span v-if="!page" class="zf-video-player__divider"></span>
+
+          <button
+            v-if="!page"
+            type="button"
+            class="zf-btn-action zf-video-player__action"
+            aria-label="关闭"
+            data-testid="video-close"
+            @click="emit('close')"
+          >
+            <i-material-symbols-close-rounded />
+          </button>
+        </div>
       </div>
-
-      <div class="flex shrink-0 items-center gap-1">
-        <el-popover
-          v-model:visible="externalPopoverVisible"
-          placement="bottom-end"
-          trigger="click"
-          :width="300"
-        >
-          <template #reference>
-            <button
-              type="button"
-              class="zf-btn-action zf-video-player__action"
-              :class="{ 'is-active': externalPopoverVisible }"
-              aria-label="用外部播放器打开"
-              data-testid="video-open-external"
-            >
-              <i-material-symbols-open-in-new-rounded />
-            </button>
-          </template>
-          <VideoToolPicker title="外部播放器" :tools="playerTools" @select="onToolSelect" />
-        </el-popover>
-
-        <el-popover
-          v-if="canDownload"
-          v-model:visible="downloadPopoverVisible"
-          placement="bottom-end"
-          trigger="click"
-          :width="300"
-        >
-          <template #reference>
-            <button
-              type="button"
-              class="zf-btn-action zf-video-player__action"
-              :class="{ 'is-active': downloadPopoverVisible }"
-              aria-label="下载"
-              data-testid="video-download"
-            >
-              <i-material-symbols-download-rounded />
-            </button>
-          </template>
-          <VideoToolPicker
-            title="下载方式"
-            :tools="downloadTools"
-            tip="迅雷 / Motrix 需要本机已安装对应客户端"
-            @select="onToolSelect"
-          />
-        </el-popover>
-
-        <button
-          v-if="sidebarAvailable"
-          type="button"
-          class="zf-btn-action zf-video-player__action"
-          :class="{ 'is-active': sidebarVisible && !memoryOpen }"
-          :aria-label="sidebarVisible && !memoryOpen ? '隐藏播放列表' : '显示播放列表'"
-          data-testid="video-toggle-playlist"
-          @click="togglePlaylist"
-        >
-          <i-material-symbols-playlist-play-rounded />
-        </button>
-
-        <button
-          ref="memoryTrigger"
-          type="button"
-          class="flex h-9 items-center gap-1.5 rounded-zf-md px-2 text-sm text-secondary hover:bg-zf-hover"
-          :class="{ 'bg-zp/10 text-zp': memoryOpen }"
-          :aria-expanded="memoryOpen"
-          @click="memoryOpen ? closeMemory() : openMemory()"
-        >
-          <i-lucide-sliders-horizontal />记忆设置
-        </button>
-        <span class="zf-video-player__divider"></span>
-
-        <button
-          type="button"
-          class="zf-btn-action zf-video-player__action"
-          aria-label="关闭"
-          data-testid="video-close"
-          @click="emit('close')"
-        >
-          <i-material-symbols-close-rounded />
-        </button>
-      </div>
-    </header>
+    </Teleport>
 
     <div class="zf-video-player__body">
       <div
@@ -106,11 +112,12 @@
         <slot name="stage" />
 
         <div
-          v-if="!isDesktop"
+          v-if="!isDesktop && (!page || status === 'ready')"
           class="zf-video-player__mobile-topbar"
           :class="{ 'is-hidden': !overlayVisible && status === 'ready' }"
         >
           <button
+            v-if="!page"
             type="button"
             class="zf-btn-action zf-video-player__stage-btn"
             aria-label="关闭"
@@ -118,7 +125,7 @@
           >
             <i-material-symbols-arrow-back-rounded />
           </button>
-          <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ title }}</p>
+          <p v-if="!page" class="min-w-0 flex-1 truncate text-sm font-medium">{{ title }}</p>
           <button
             ref="memoryTrigger"
             type="button"
@@ -205,7 +212,7 @@
       :current-name="currentName"
       :has-prev="hasPrev"
       :has-next="hasNext"
-      :can-download="canDownload"
+      :can-download="!page && canDownload"
       :auto-next="autoNext"
       @prev="emit('prev')"
       @next="emit('next')"
@@ -236,6 +243,10 @@
 </template>
 
 <script setup lang="ts">
+import usePreviewPage, { previewActionsKey } from '~/composables/file/usePreviewPage'
+const page = usePreviewPage()
+const actions = inject(previewActionsKey, null)
+const tools = actions?.tools
 import { useModalLayerRegistration } from '~/composables/useModalLayer'
 import { useDialogBackClose } from '~/components/common/dialog/useDialogBackClose'
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -332,6 +343,7 @@ function openExternalPicker() {
 
 function openDownloadPicker() {
   if (!props.canDownload) return
+  if (actions) return actions.openDownload()
   if (isDesktop.value) {
     externalPopoverVisible.value = false
     downloadPopoverVisible.value = !downloadPopoverVisible.value
@@ -379,6 +391,10 @@ onBeforeUnmount(() => {
   @apply flex h-14 shrink-0 items-center gap-3 border-b border-border-light bg-surface pl-4 pr-3;
 }
 
+.zf-video-player--page .zf-video-player__mobile-topbar {
+  @apply justify-end;
+}
+
 .zf-video-player__file-icon {
   @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-zf-md bg-zp/10 text-xl text-zp;
 }
@@ -417,9 +433,12 @@ onBeforeUnmount(() => {
 }
 
 @media (orientation: landscape) and (max-height: 460px) {
-  .zf-video-player--mobile.zf-video-player--memory {
+  .zf-video-player--mobile:is(.zf-video-player--memory, .zf-video-player--page) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) min(48%, 360px);
+    &.zf-video-player--page:not(.zf-video-player--memory) {
+      grid-template-columns: minmax(0, 1fr) min(40%, 340px);
+    }
     grid-template-rows: minmax(0, 1fr);
 
     .zf-video-player__body {
@@ -429,6 +448,10 @@ onBeforeUnmount(() => {
       aspect-ratio: auto;
     }
   }
+}
+
+.zf-video-player--page.zf-video-player--mobile .zf-video-player__body {
+  max-height: 100%;
 }
 
 .zf-video-player__sidebar {
@@ -469,6 +492,16 @@ onBeforeUnmount(() => {
 
 .zf-video-player--mobile .zf-video-player__error-card {
   @apply px-4 py-3.5;
+}
+
+.zf-video-player--page.zf-video-player--mobile {
+  .zf-video-player__stage-mask {
+    @apply py-2;
+  }
+
+  .zf-video-player__error-icon {
+    @apply hidden;
+  }
 }
 
 .zf-video-player__error-icon {

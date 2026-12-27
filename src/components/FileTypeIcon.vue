@@ -49,6 +49,7 @@ import FileTypeVue from '~icons/custom/file-type-vue'
 import FileTypeXls from '~icons/custom/file-type-xls'
 import FileTypeXml from '~icons/custom/file-type-xml'
 import FileTypeYaml from '~icons/custom/file-type-yaml'
+import MountedFolderIcon from '~/components/file/view/MountedFolderIcon.vue'
 
 const props = defineProps<{
   name: string
@@ -98,6 +99,7 @@ const iconMap: Record<string, Component> = {
   'file-type-xls': FileTypeXls,
   'file-type-xml': FileTypeXml,
   'file-type-yaml': FileTypeYaml,
+  'file-type-mount': MountedFolderIcon,
 }
 
 const iconComponent = computed(() => {

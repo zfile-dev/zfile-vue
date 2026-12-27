@@ -6,7 +6,7 @@ export interface FileTreeNode {
 }
 </script>
 <script setup lang="ts">
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
 import type { TreeNames } from '~/composables/file/useFileTreePreferences'
 import Chevron from '~icons/heroicons/chevron-right'
 import Home from '~icons/heroicons/home'
@@ -135,7 +135,7 @@ function parts(name: string) {
         @click="actions.go(line)"
       >
         <Home v-if="line.kind === 'site'" />
-        <FileTypeIcon v-else :name="'file-type-' + line.kind" />
+        <SiteFileIcon v-else :name="'file-type-' + line.kind" class="size-[18px] shrink-0" />
         <span v-if="mobile || names === 'full'" class="zf-file-tree__text">{{
           line.dir.name
         }}</span>

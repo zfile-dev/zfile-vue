@@ -11,6 +11,7 @@ interface FileListAnimationConfig {
 }
 
 interface UseFileListAnimationOptions {
+  inPlace?: boolean
   fileListLengthRef: Ref<number> | ComputedRef<number>
   loadingRef: Ref<boolean> | ComputedRef<boolean>
   skeletonLoadingRef: Ref<boolean> | ComputedRef<boolean>
@@ -36,6 +37,7 @@ const parseMaxAnimatedItems = (value: unknown, defaultValue: number): number => 
 }
 
 export default function useFileListAnimation({
+  inPlace = false,
   fileListLengthRef,
   loadingRef,
   skeletonLoadingRef,
@@ -62,7 +64,7 @@ export default function useFileListAnimation({
 
   const animationsEnabled = computed(
     () =>
-      !isMobile.value &&
+      (inPlace || !isMobile.value) &&
       fileListAnimationConfig.value.enable !== false &&
       fileListAnimationConfig.value.mode !== 'none'
   )
@@ -76,7 +78,7 @@ export default function useFileListAnimation({
         return
       }
 
-      if (wasSkeletonVisible && fileListLengthRef.value <= ENTRANCE_STAGGER_MAX_ITEMS) {
+      if (!inPlace && wasSkeletonVisible && fileListLengthRef.value <= ENTRANCE_STAGGER_MAX_ITEMS) {
         animationMode.value = 'stagger'
         const timer = setTimeout(() => {
           animationMode.value = null

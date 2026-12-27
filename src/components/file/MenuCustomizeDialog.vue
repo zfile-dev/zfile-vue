@@ -8,7 +8,6 @@
     :subtitle="saveDescription"
     :close-on-press-escape="!moreOpen && !activeParent && !draggedKey && !isResizing"
     width="min(90%, 820px)"
-    top="3vh"
     append-to-body
     destroy-on-close
     dialog-class="zf-dialog-max-h-90"
@@ -38,7 +37,7 @@
             :class="
               selectionScene === scene.key
                 ? 'border-zp/40 bg-zp/5 text-zp lg:border-transparent lg:bg-overlay lg:shadow-sm'
-                : 'hover:bg-overlay/60 border-border-light bg-surface text-secondary hover:text-primary lg:border-transparent lg:bg-transparent'
+                : 'zf-file-menu-customize__scene border-border-light bg-surface text-secondary hover:text-primary lg:border-transparent lg:bg-transparent'
             "
             :aria-pressed="selectionScene === scene.key"
             :data-testid="`file-menu-customize-scene-${scene.key}`"
@@ -946,6 +945,9 @@ useEventListener(
 <style scoped>
 .zf-file-menu-customize {
   @apply flex min-w-0 flex-col gap-5;
+}
+.zf-file-menu-customize__scene:hover {
+  background-color: color-mix(in srgb, var(--el-bg-color-overlay) 72%, transparent);
 }
 .zf-file-menu-customize__layout {
   @apply min-w-0;

@@ -93,7 +93,7 @@ export function createActionDefs(env: ActionDefsEnv): ActionDef[] {
         statistics.isSingleSelect && (env.mode === 'mobile' || !statistics.isAllFile),
       permissions: (statistics) =>
         statistics.isAllFile ? { keys: ['preview'] } : { keys: ['open'] },
-      permissionExempt: (ctx) => ctx.selectRow?.type === 'ROOT',
+      rootNavigation: true,
       visible: (ctx) => {
         if (!ctx.selectRow) {
           return false
@@ -118,7 +118,7 @@ export function createActionDefs(env: ActionDefsEnv): ActionDef[] {
       modes: ['normal'],
       selectionVisible: (statistics) => statistics.isSingleSelect && !statistics.isAllFile,
       permissions: { keys: ['open'] },
-      permissionExempt: (ctx) => ctx.selectRow?.type === 'ROOT',
+      rootNavigation: true,
       visible: (ctx) => ctx.selectRow?.type === 'FOLDER' || ctx.selectRow?.type === 'ROOT',
       handler: (ctx) => ctx.handlers.openNewTab(ctx.selectRow),
     },

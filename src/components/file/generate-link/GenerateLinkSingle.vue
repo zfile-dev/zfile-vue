@@ -1,7 +1,7 @@
 <template>
   <section class="zf-generate-link-single__file-summary">
     <span class="zf-generate-link-single__file-icon">
-      <FileTypeIcon :name="fileIconName" />
+      <SiteFileIcon :file-name="fileInfo.name" :name="fileIconName" />
     </span>
     <div class="min-w-0 flex-1">
       <strong :title="fileInfo.name">{{ fileInfo.name }}</strong>
@@ -237,7 +237,8 @@ watch(
 .zf-generate-link-single__file-icon {
   @apply flex size-8 shrink-0 items-center justify-center;
 
-  :deep(svg) {
+  :deep(svg),
+  :deep(.zf-site-file-icon) {
     @apply size-8;
   }
 }

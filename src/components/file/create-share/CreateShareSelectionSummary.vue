@@ -3,7 +3,11 @@
     v-if="files.length === 1"
     class="flex items-center gap-3 rounded-zf-lg border border-border p-4"
   >
-    <FileTypeIcon :name="`file-type-${getFileIconName(files[0])}`" class="size-8 shrink-0" />
+    <SiteFileIcon
+      :file-name="files[0].name"
+      :name="`file-type-${getFileIconName(files[0])}`"
+      class="size-8 shrink-0"
+    />
     <div class="min-w-0">
       <p class="break-all text-sm font-medium text-primary">{{ files[0].name }}</p>
       <span class="text-xs text-secondary">{{ folderCount ? '文件夹' : '文件' }}</span>
@@ -30,7 +34,7 @@
         :class="`zf-create-share-dialog__summary-item--${index + 1}`"
         :title="item.name"
       >
-        <FileTypeIcon :name="`file-type-${getFileIconName(item)}`" />
+        <SiteFileIcon :file-name="item.name" :name="`file-type-${getFileIconName(item)}`" />
       </span>
       <span
         v-if="hiddenSummaryItemCount > 0"
@@ -49,7 +53,11 @@
             :key="`${item.name}-${index}`"
             class="zf-create-share-dialog__selection-item"
           >
-            <FileTypeIcon :name="`file-type-${getFileIconName(item)}`" class="h-5 w-5 shrink-0" />
+            <SiteFileIcon
+              :file-name="item.name"
+              :name="`file-type-${getFileIconName(item)}`"
+              class="h-5 w-5 shrink-0"
+            />
             <span class="min-w-0 flex-1 truncate" :title="item.name">{{ item.name }}</span>
           </li>
         </ul>
@@ -69,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
 import { getFileIconName } from '~/utils/models/file'
 
 interface ShareEntry {
@@ -164,7 +172,8 @@ const hiddenSummaryItemCount = computed(() =>
     margin 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 
-  :deep(svg) {
+  :deep(svg),
+  :deep(.zf-site-file-icon) {
     width: 26px;
     height: 26px;
   }
@@ -189,7 +198,8 @@ const hiddenSummaryItemCount = computed(() =>
   width: 52px;
   height: 52px;
 
-  :deep(svg) {
+  :deep(svg),
+  :deep(.zf-site-file-icon) {
     width: 30px;
     height: 30px;
   }

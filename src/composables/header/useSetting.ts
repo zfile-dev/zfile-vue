@@ -16,6 +16,7 @@ type BreadcrumbSize = 1 | 2 | 3
 type TableSize = 'small' | 'default' | 'large'
 
 interface SettingInteraction {
+  previewMode?: string | null
   fileClickMode: string | null
   folderClickMode: string | null
   actionMode: string | null
@@ -99,6 +100,7 @@ const buildBaseData = (mode: SettingMode): SettingCache => {
     },
     // 交互偏好：仅存「覆盖值」，为空表示跟随系统默认
     interaction: {
+      previewMode: null,
       fileClickMode: null,
       folderClickMode: null,
       actionMode: null,

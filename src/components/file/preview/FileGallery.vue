@@ -266,7 +266,9 @@
                         >
                           <div class="zf-gallery__icon-wrapper">
                             <div class="zf-gallery__icon">
-                              <FileTypeIcon
+                              <SiteFileIcon
+                                class="size-full"
+                                :file-name="colItem.displayName || colItem.name"
                                 :name="
                                   failedSet.has(colItem.name)
                                     ? 'file-type-image'
@@ -456,7 +458,7 @@ import useFileContextMenu from '~/composables/file/useFileContextMenu'
 const { showFileMenu } = useFileContextMenu()
 
 import GallerySelectionState from './GallerySelectionState.vue'
-import useFileSelect, { asFileItem } from '~/composables/file/useFileSelect'
+import useFileSelect, { asFileItem, selectableFileItems } from '~/composables/file/useFileSelect'
 const { clearSelection, isSelected, selectRows, selectRowsChange } = useFileSelect()
 import useFileViewSelection from '~/composables/file/useFileViewSelection'
 import useDragSelect from '~/composables/file/useDragSelect'
@@ -593,14 +595,10 @@ const { grouped, toggleGroup, revealItem } = useFileGrouping({
   currentPath,
 })
 
-const visibleGallerySelectableItems = computed(() => {
+const visibleGallerySelectableFileItems = computed(() => {
   const images = groupingEnabled.value ? grouped.value.visibleItems : galleryImages.value
-  return [...galleryNonImageFiles.value, ...images]
+  return selectableFileItems([...galleryNonImageFiles.value, ...images])
 })
-
-const visibleGallerySelectableFileItems = computed(() =>
-  visibleGallerySelectableItems.value.map(asFileItem)
-)
 
 const isGallerySelected = (item: FileListItem) => isSelected(asFileItem(item))
 
@@ -764,10 +762,10 @@ const getGalleryImageStyle = (item: FileListItem) => {
 }
 
 import useFilePreview from '~/composables/file/useFilePreview'
-const { openImage } = useFilePreview()
+const { openImage, openPreviewPage } = useFilePreview()
 const openGalleryItem = (item: FileListItem) => {
   if (isGalleryImage(item)) {
-    if (loadedSet.has(item.name)) {
+    if (loadedSet.has(item.name) && !openPreviewPage(item, 'image')) {
       openImage(item)
     }
     return
@@ -814,6 +812,7 @@ const getGalleryItemSizeText = (item: FileListItem) => {
   if (item?.type === 'BACK') {
     return '上一级'
   }
+  if (item?.type === 'ROOT') return item.virtual ? '文件夹' : '存储源'
   if (item?.type !== 'FILE') {
     return '-'
   }

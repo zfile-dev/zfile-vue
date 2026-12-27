@@ -13,14 +13,22 @@
         class="h-8 w-full rounded-zf-md border border-border-light bg-zf-tile"
       ></div>
       <div
-        v-else-if="col.type === 'actions'"
-        class="flex max-w-full items-center gap-2"
-        :class="{ '[@media(hover:hover)]:invisible': col.hoverActions && showTable }"
+        v-else-if="col.type === 'actions' || col.type === 'buttons'"
+        class="flex max-w-full items-center"
+        :class="[
+          col.type === 'buttons' ? 'gap-1' : 'gap-2',
+          { '[@media(hover:hover)]:invisible': col.hoverActions && showTable },
+        ]"
       >
         <div
           v-for="i in col.actionCount ?? 1"
           :key="i"
-          class="h-4 w-4 rounded-zf-sm bg-border"
+          class="bg-border"
+          :class="
+            col.type === 'buttons'
+              ? 'h-7 w-[54px] rounded-zf-md max-sm:h-8'
+              : 'size-4 rounded-zf-sm'
+          "
         ></div>
       </div>
       <div v-else class="flex w-full min-w-0 items-center gap-2.5">

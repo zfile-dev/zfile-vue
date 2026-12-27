@@ -1,5 +1,5 @@
 <template>
-  <div ref="el" class="zf-3d-preview">
+  <div ref="el" class="zf-3d-preview" :class="{ 'zf-3d-preview--page': page }">
     <div class="mb-1 shrink-0 self-end">
       <span>背景颜色：</span>
       <el-color-picker v-model="color" show-alpha :predefine="predefineColors" />
@@ -22,6 +22,10 @@
 <script setup lang="ts">
 import { useResizeObserver, useStorage } from '@vueuse/core'
 import { registerUserPreference } from '~/composables/user-preference/useUserPreferenceSync'
+
+import { resolveFileUrls } from '~/composables/file/deferredUrls'
+import usePreviewPage from '~/composables/file/usePreviewPage'
+const page = usePreviewPage()
 
 defineOptions({ name: 'ThreeDPreview' })
 
@@ -75,29 +79,37 @@ const resolvePreviewStorageKey = () => {
   return String(storageKey.value || '')
 }
 
+const materialRequest = new AbortController()
+
 const init = async () => {
+  const materialName = (getFileNameIgnoreExt(props.fileName) + '.mtl').toLowerCase()
+  const material =
+    fileSuffix === 'obj'
+      ? fileDataStore.fileListSource.find(
+          (item) => item.type === 'FILE' && item.name.toLowerCase() === materialName
+        )
+      : undefined
+
+  // 直达预览页没有列表选区，分享也只能使用本次授权目录返回的资源。
+  if (page) {
+    if (material) {
+      try {
+        await resolveFileUrls([material], materialRequest.signal)
+        mtlPath.value = material.url
+      } catch {
+        if (materialRequest.signal.aborted) return
+        toast.warning('材质文件加载失败，仅显示模型')
+      }
+    }
+    fileLinkUrl.value = props.fileUrl
+    loadFinish.value = true
+    return
+  }
+
   const filePath = resolveFilePath()
   const resolvedStorageKey = resolvePreviewStorageKey()
-  let loadPathLinkFiles = [
-    {
-      path: filePath,
-      name: props.fileName,
-    },
-  ]
-
-  if (fileSuffix === 'obj') {
-    const basicName = getFileNameIgnoreExt(props.fileName)
-    const expectedMtlName = `${basicName}.mtl`.toLowerCase()
-    const matchedMtl = fileDataStore.fileListSource.find(
-      (item) => item.type !== 'BACK' && item.name?.toLowerCase() === expectedMtlName
-    )
-    if (matchedMtl) {
-      loadPathLinkFiles.push({
-        path: filePath,
-        name: matchedMtl.name,
-      })
-    }
-  }
+  const loadPathLinkFiles = [{ path: filePath, name: props.fileName }]
+  if (material) loadPathLinkFiles.push({ path: filePath, name: material.name })
 
   if (!resolvedStorageKey) {
     console.warn('[3d-preview] 缺少 storageKey，无法生成模型直链', {
@@ -141,6 +153,7 @@ const init = async () => {
 }
 
 onUnmounted(() => {
+  materialRequest.abort()
   mtlPath.value = null
 })
 
@@ -174,11 +187,14 @@ const predefineColors = ref([
   height: 75vh;
 }
 
+.zf-3d-preview--page,
+.zf-3d-preview--page .zf-3d-preview__canvas,
 :global(.zf-3d-preview-dialog.zf-dialog--fullscreen .zf-3d-preview),
 :global(.zf-3d-preview-dialog.zf-dialog--fullscreen .zf-3d-preview__canvas) {
   @apply min-h-0 flex-1;
 }
 
+.zf-3d-preview--page .zf-3d-preview__canvas,
 :global(.zf-3d-preview-dialog.zf-dialog--fullscreen .zf-3d-preview__canvas) {
   height: auto;
 }

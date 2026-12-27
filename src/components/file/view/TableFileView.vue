@@ -40,8 +40,10 @@
       :class="[
         { 'zf-file-table--empty': fileDataStore.fileList.length === 0 },
         { 'zf-file-table--only-back': onlyBackRow },
-        { 'zf-file-list--light': enableListAnimation && !enableEntranceStagger },
+        { 'zf-file-list--light': shareMode && enableListAnimation },
         { 'zf-file-list--stagger': enableEntranceStagger },
+        { 'zf-file-table--fade': !shareMode && enableListAnimation },
+        { 'zf-file-table--root': isStorageRoot },
         { 'zf-file-view--refreshing': refreshDim },
       ]"
       :span-method="groupSpanMethod"
@@ -68,14 +70,20 @@
       </template>
 
       <el-table-column
-        v-if="!isStorageRoot"
         class-name="zf-file-table__col-selection el-table-column--selection"
         column-key="selection"
         :width="selectionColPx"
         :resizable="false"
       >
         <template #header>
+          <span
+            v-if="isStorageRoot"
+            class="zf-file-table__root-marker relative size-3.5 text-secondary"
+          >
+            <i-lucide-hash aria-label="序号" />
+          </span>
           <el-checkbox
+            v-else
             aria-label="全选"
             :size="storageConfigStore.globalConfig?.tableSize as any"
             :disabled="skeletonLoading || !visibleSelectableRows.length"
@@ -84,11 +92,17 @@
             @change="toggleAllSelection"
           />
         </template>
-        <template #default="{ row }">
+        <template #default="{ row, $index }">
+          <span
+            v-if="isStorageRoot"
+            class="flex w-3.5 items-center justify-center text-xs tabular-nums text-secondary"
+          >
+            {{ skeletonLoading ? '' : storageNumbers[visible.start + $index] }}
+          </span>
           <FileRowCheckbox
-            v-if="!isGroupHeaderRow(row)"
+            v-else-if="!isGroupHeaderRow(row)"
             :row="row"
-            :disabled="!checkSelectable(asFileItem(row))"
+            :disabled="!checkSelectable(row)"
             :size="storageConfigStore.globalConfig?.tableSize as any"
             @toggle="toggleRowSelection(asFileItem(row))"
           />
@@ -97,7 +111,7 @@
 
       <el-table-column
         prop="name"
-        :label="isStorageRoot ? '存储源名称' : '文件名'"
+        :label="nameLabel"
         sortable="custom"
         class-name="zf-file-table__col-name"
         label-class-name="table-header-left"
@@ -105,7 +119,7 @@
       >
         <template #header>
           <i-heroicons-document-text />
-          <span>{{ isStorageRoot ? '存储源名称' : '文件名' }}</span>
+          <span>{{ nameLabel }}</span>
         </template>
         <template #default="scope">
           <div v-if="skeletonLoading">
@@ -148,6 +162,7 @@
             />
             <FileThumbnail
               v-else
+              :file-name="scope.row.displayName || scope.row.name"
               :name="'file-type-' + scope.row.icon"
               :src="scope.row.thumbnailUrl"
               class="zf-file-table__type-icon shrink-0"
@@ -159,7 +174,8 @@
                   type="button"
                   class="min-w-0 truncate text-left font-medium text-regular hover:text-zp focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
                   :aria-label="'进入' + (scope.row.displayName || scope.row.name)"
-                  @click.stop="tableClickRow(scope.row)"
+                  @keydown.enter.stop.prevent="tableClickRow(scope.row)"
+                  @keydown.space.stop.prevent="tableClickRow(scope.row)"
                 >
                   {{ scope.row.displayName || scope.row.name }}
                 </button>
@@ -231,7 +247,8 @@
                 (compactRows || touchNavigation) &&
                 !isStorageRoot &&
                 contextMenuEnabled &&
-                scope.row.type !== 'BACK'
+                scope.row.type !== 'BACK' &&
+                scope.row.type !== 'ROOT'
               "
               type="button"
               class="zf-file-table__more ml-1 inline-flex size-11 shrink-0 items-center justify-center rounded-zf-md text-secondary hover:bg-zf-hover hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-zp"
@@ -545,7 +562,7 @@ const visibleSelectableRows = computed(() => {
   const sourceRows = groupingSetting.value?.enabled
     ? grouped.value.visibleItems
     : fileDataStore.fileList
-  return sourceRows.filter((row) => checkSelectable(row as any))
+  return sourceRows.filter(checkSelectable)
 })
 
 watch(visibleSelectableRows, retainVisibleSelection)
@@ -568,6 +585,7 @@ const { showFileMenu } = useFileContextMenu()
 import useFileListAnimation from '~/composables/file/useFileListAnimation'
 const { fileListAnimationStyle, enableListAnimation, enableEntranceStagger } = useFileListAnimation(
   {
+    inPlace: !props.shareMode,
     fileListLengthRef: computed(() => fileDataStore.fileList.length),
     loadingRef: loading,
     skeletonLoadingRef: skeletonLoading,
@@ -607,7 +625,7 @@ const tableData = computed(() => {
   return grouped.value.tableRows
 })
 
-const fileTable = shallowRef<{ $el: HTMLElement } | null>(null)
+const fileTable = shallowRef<{ $el: HTMLElement; doLayout: () => void } | null>(null)
 const tableContent = shallowRef<HTMLElement | null>(null)
 watch(
   fileTable,
@@ -628,12 +646,39 @@ const windowStyle = computed(() => ({
   '--zf-table-after': visible.value.after + 'px',
 }))
 
-const isStorageRoot = computed(
-  () =>
-    !props.shareMode &&
-    fileDataStore.fileList.length > 0 &&
-    fileDataStore.fileList.every((item) => item.type === 'ROOT')
+// 路由先于新列表切换，加载期间旧内容仍需保留原来的列。
+const listedStorage = ref(storageKey.value)
+watch(
+  () => fileDataStore.fileListSource,
+  () => {
+    listedStorage.value = storageKey.value
+  }
 )
+const isStorageRoot = computed(() => {
+  if (props.shareMode) return false
+  if (skeletonLoading.value) return !storageKey.value
+  return (
+    !listedStorage.value &&
+    fileDataStore.fileList.length > 0 &&
+    fileDataStore.fileList.every((item) => item.type === 'ROOT' || item.type === 'BACK')
+  )
+})
+
+const storageNumbers = computed(() => {
+  let index = 0
+  return tableData.value.map((row) => {
+    if (isGroupHeaderRow(row) || row.type === 'BACK') return ''
+    return ++index
+  })
+})
+
+// 表格默认延后重算列宽，增删时间和大小列时会短暂拉宽首列。
+watch(isStorageRoot, async () => {
+  await nextTick()
+  fileTable.value?.doLayout()
+})
+
+const nameLabel = computed(() => (props.shareMode ? '文件名' : '名称'))
 
 const fileRowKey = (row: any): string => {
   if (skeletonLoading.value) return `skeleton-${skeletonData.indexOf(row)}`
@@ -691,7 +736,7 @@ const tableClickRowWrapper = (
     toggleGroup(row.__groupKey)
     return
   }
-  tableClickRow(row, event, column?.columnKey === 'selection')
+  tableClickRow(row, event, !isStorageRoot.value && column?.columnKey === 'selection')
 }
 
 const tableDbClickRowWrapper = forFileRow(tableDbClickRow)
@@ -733,6 +778,34 @@ const ElTableColumn = TableColumn<TableRenderRow>
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .zf-file-table--fade {
+    :deep(.el-table__body-wrapper),
+    :deep(.el-table__header .zf-file-table__col-selection .cell),
+    :deep(.el-table__header .zf-file-table__col-time .cell),
+    :deep(.el-table__header .zf-file-table__col-size .cell) {
+      animation: zf-directory-fade var(--zfile-file-list-duration, 140ms) ease-out;
+    }
+  }
+
+  // 返回首页时可能同步替换列表，切换动画名让浏览器重新播放淡入。
+  .zf-file-table--fade.zf-file-table--root :deep(.el-table__body-wrapper) {
+    animation-name: zf-storage-fade;
+  }
+}
+
+@keyframes zf-directory-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes zf-storage-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 #ListTable {
   @apply h-full;
   --el-table-header-bg-color: var(--zf-tile-bg);
@@ -757,16 +830,22 @@ const ElTableColumn = TableColumn<TableRenderRow>
     @apply px-3;
   }
 
+  .zf-file-table__root-marker svg {
+    @apply absolute inset-0 m-0 size-full;
+  }
+
   :deep(.zf-file-table__col-selection .cell) {
     @apply pr-2;
     padding-left: var(--zf-table-gutter);
   }
 
-  :deep(.zf-file-table__col-name:first-child .cell) {
-    padding-left: var(--zf-table-gutter);
-  }
   :deep(.zf-file-table__col-name .cell) {
     @apply pl-1;
+  }
+
+  // 箭头右侧比画廊图标多留白 4px，按可见轮廓右对齐。
+  &.zf-file-table--root :deep(.zf-file-table__col-name .cell) {
+    padding-right: calc(var(--zf-table-gutter) + 0.25rem);
   }
 
   :deep(.zf-file-table__col-time),
@@ -777,6 +856,12 @@ const ElTableColumn = TableColumn<TableRenderRow>
   :deep(.zf-file-table__col-size .cell) {
     @apply text-right;
     padding-right: var(--zf-table-end-gutter);
+  }
+
+  // Element Plus 的排序箭头宽 10px，居中在 24px 的按钮内。
+  :deep(.el-table__body .zf-file-table__col-size .cell) {
+    @apply pl-1;
+    padding-right: calc(var(--zf-table-end-gutter) + 7px);
   }
 
   :deep(.select-row > td.el-table__cell),

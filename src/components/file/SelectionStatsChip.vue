@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
 import useFileSelect from '~/composables/file/useFileSelect'
 import useFileInteractionConfig from '~/composables/file/useFileInteractionConfig'
 import useSelectionBarOverlay from '~/composables/file/useSelectionBarOverlay'
@@ -57,14 +57,14 @@ useSelectionBarOverlay(chipWrapperRef, shouldShow)
           <span
             class="zf-tone--primary flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium"
           >
-            <FileTypeIcon name="file-type-file" class="size-3.5" />
+            <SiteFileIcon name="file-type-file" class="size-3.5" />
             {{ selectFiles.length }}
             <span class="hidden sm:inline">文件</span>
           </span>
           <span
             class="zf-tone--warning flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium"
           >
-            <FileTypeIcon name="file-type-folder" class="size-3.5" />
+            <SiteFileIcon name="file-type-folder" class="size-3.5" />
             {{ selectFolders.length }}
             <span class="hidden sm:inline">文件夹</span>
           </span>

@@ -12,9 +12,10 @@ type ActionMode =
   | typeof ACTION_MODE_TOOLBAR
   | typeof ACTION_MODE_BOTH
   | string
-type InteractionKey = 'fileClickMode' | 'folderClickMode' | 'actionMode'
+type InteractionKey = 'previewMode' | 'fileClickMode' | 'folderClickMode' | 'actionMode'
 
 interface InteractionValue {
+  previewMode: string | null
   fileClickMode: string | null
   folderClickMode: string | null
   actionMode: ActionMode | null
@@ -24,6 +25,7 @@ interface InteractionValue {
 type InteractionOverride = Partial<InteractionValue>
 
 const createEmptyInteraction = (): InteractionValue => ({
+  previewMode: null,
   fileClickMode: null,
   folderClickMode: null,
   actionMode: null,
@@ -42,14 +44,17 @@ export default function useFileInteractionConfig() {
     const fileClickMode = (globalConfig.fileClickMode as string | undefined) || null
     const folderClickMode = (globalConfig.folderClickMode as string | undefined) || fileClickMode
 
+    const previewMode = globalConfig.standalonePreview ? 'page' : 'dialog'
     if (useTouchActions.value) {
       return {
+        previewMode,
         fileClickMode: mobileFileClickMode,
         folderClickMode: mobileFolderClickMode,
         actionMode: (globalConfig.mobileActionMode as ActionMode | undefined) || ACTION_MODE_BOTH,
       }
     }
     return {
+      previewMode,
       fileClickMode,
       folderClickMode,
       actionMode: (globalConfig.actionMode as ActionMode | undefined) || ACTION_MODE_CONTEXT,
@@ -62,6 +67,7 @@ export default function useFileInteractionConfig() {
     const sys = system.value
     const ov = override.value
     return {
+      previewMode: ov.previewMode || sys.previewMode,
       fileClickMode: ov.fileClickMode || sys.fileClickMode,
       folderClickMode: ov.folderClickMode || sys.folderClickMode,
       actionMode: ov.actionMode || sys.actionMode,

@@ -6,7 +6,6 @@
     :dialog-class="dialogClass"
     size="lg"
     title-class="zf-dialog__title--large"
-    top="5vh"
     close-on-back
     :close-on-click-modal="currentStep === 2"
     @close="resetForm"

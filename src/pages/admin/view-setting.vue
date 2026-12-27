@@ -1,5 +1,8 @@
 <template>
-  <div class="space-y-6">
+  <div
+    class="space-y-6"
+    :class="{ 'zf-view-icons': activeTab === 'icons' && !!siteSetting && !refreshFailed }"
+  >
     <AdminSettingSkeleton
       v-if="siteSettingLoading && !siteSetting"
       :groups="[{ rows: ['panel', 'switch', 'switch', 'switch'] }, { rows: ['panel'] }]"
@@ -28,8 +31,10 @@
       show-save-button
       show-reset-button
       :save-loading="saveLoading"
-      :save-dirty="dirty"
-      :save-error-count="validation.errorCount.value"
+      :save-dirty="hasChanges"
+      :save-error-count="validation.errorCount.value + iconDrafts.invalid.size"
+      :save-disabled="iconDrafts.invalid.size > 0"
+      class="zf-view-layout"
       :locate-error="locateError"
       save-button-text="保存显示设置"
       @reset="handleReset"
@@ -83,16 +88,27 @@
         />
       </div>
 
-      <div class="relative">
+      <div class="zf-view-content relative">
         <Transition :name="contentTransitionName" mode="out-in">
           <div v-if="activeTab === 'layout'" key="layout" class="space-y-8">
             <HomeFolderSection ref="homeFolderSection" v-model:config="siteSetting" />
             <InteractionSection v-model:config="siteSetting" />
           </div>
 
+          <FileIconSection
+            v-else-if="activeTab === 'icons'"
+            key="icons"
+            ref="fileIconSection"
+            v-model:config="siteSetting"
+            :previewer="previewer"
+            @configure-preview="configurePreview"
+          />
+
           <PreviewerSection
             v-else-if="activeTab === 'preview'"
             key="preview"
+            v-model:config="siteSetting"
+            :initial-editor="previewEditor"
             :previewer="previewer"
             :save-loading="saveLoading"
             :save="saveData"
@@ -135,6 +151,10 @@
 import { isMobile } from '~/utils/models/window'
 import type { Component } from 'vue'
 import SwatchIcon from '~icons/heroicons/swatch'
+import { provideIconDrafts } from './view-setting/file-icon-drafts'
+import { useToast } from '~/composables/useToast'
+import FileIconSection from './view-setting/components/FileIconSection.vue'
+import PhotoIcon from '~icons/heroicons/photo'
 import EyeIcon from '~icons/heroicons/eye'
 import ServerStackIcon from '~icons/heroicons/server-stack'
 import MegaphoneIcon from '~icons/heroicons/megaphone'
@@ -174,7 +194,7 @@ import {
 import { SERVICE_PROBE, createServiceProbe } from './view-setting/service-probe'
 
 type ViewField = keyof ViewConfigVO
-type ViewTabName = 'layout' | 'preview' | 'service' | 'announcement' | 'custom'
+type ViewTabName = 'layout' | 'icons' | 'preview' | 'service' | 'announcement' | 'custom'
 
 const PAGE_TITLE = '显示设置'
 
@@ -182,6 +202,7 @@ const globalConfigStore = useGlobalConfigStore()
 
 const tabs = [
   { name: 'layout', label: '外观与交互' },
+  { name: 'icons', label: '文件图标', keywords: ['图标包', '文件后缀', '夜间图标'] },
   { name: 'preview', label: '文件预览', keywords: ['预览类型', '文件后缀', '预览器'] },
   { name: 'service', label: '预览服务', keywords: ['OnlyOffice', 'kkFileView', '在线预览'] },
   { name: 'announcement', label: '全站公告' },
@@ -193,6 +214,7 @@ const { activeTab } = useAdminRouteTab(tabs, {
 
 const TAB_ICONS: Record<ViewTabName, Component> = {
   layout: SwatchIcon,
+  icons: PhotoIcon,
   preview: EyeIcon,
   service: ServerStackIcon,
   announcement: MegaphoneIcon,
@@ -214,7 +236,7 @@ const {
   refreshFailed,
   retryLoad,
   saveData: saveViewConfig,
-  saveLoading,
+  saveLoading: submitting,
   dirty,
   getSaved,
   resetToSaved,
@@ -227,6 +249,7 @@ const {
     data.enablePackageDownloadConfirm ??= true
     if (data.favoriteEnabled === null) data.favoriteEnabled = true
     data.fileTreeEnabled ??= true
+    data.standalonePreview ??= false
     data.rootViewMode ??= 'all'
     data.folderFirst ??= true
     data.autoLoadMore ??= false
@@ -234,6 +257,14 @@ const {
     return data
   },
 })
+
+const fileIconSection = useTemplateRef<InstanceType<typeof FileIconSection>>('fileIconSection')
+const iconDrafts = provideIconDrafts()
+const preparing = ref(false)
+const saveLoading = computed(() => submitting.value || preparing.value)
+const hasChanges = computed(() => dirty.value || iconDrafts.invalid.size > 0)
+const toast = useToast()
+watch(siteSetting, () => iconDrafts.reset())
 
 provide('viewSettingData', siteSetting)
 provide(SERVICE_PROBE, createServiceProbe())
@@ -284,6 +315,7 @@ const tabHasError = (tab: ViewTabName) =>
 
 const TAB_SECTIONS: Record<ViewTabName, readonly string[]> = {
   layout: ['view-setting-home', 'view-setting-interaction'],
+  icons: ['view-setting-icons'],
   preview: ['view-setting-previewer'],
   service: ['view-setting-onlyoffice', 'view-setting-kkfileview'],
   announcement: ['view-setting-announcement'],
@@ -294,7 +326,8 @@ const tabChanged = (tab: ViewTabName) =>
   TAB_SECTIONS[tab].some((sectionId) => sectionChanged(sectionId) > 0)
 
 const tabDot = (tab: ViewTabName) => {
-  if (tabHasError(tab)) return { dot: 'bg-danger', dotLabel: '有需要修正的项' }
+  if ((tab === 'icons' && iconDrafts.invalid.size) || tabHasError(tab))
+    return { dot: 'bg-danger', dotLabel: '有需要修正的项' }
   if (tabChanged(tab)) return { dot: 'bg-zp', dotLabel: '有未保存的修改' }
   return {}
 }
@@ -322,6 +355,15 @@ const switchTab = (value: string | number) => {
   slideDirection.value = tabIndex(tab) > tabIndex(activeTab.value) ? 'left' : 'right'
   activeTab.value = tab
 }
+
+const previewEditor = ref('')
+function configurePreview(key: string) {
+  previewEditor.value = key
+  switchTab('preview')
+}
+watch(activeTab, (tab) => {
+  if (tab !== 'preview') previewEditor.value = ''
+})
 
 provide('viewSettingActiveTab', computed({ get: () => activeTab.value, set: switchTab }))
 
@@ -366,18 +408,27 @@ const switchToErrorTab = () => {
   if (target) switchTab(target)
 }
 
+const locateIconError = () => {
+  switchTab('icons')
+  fileIconSection.value?.locateError()
+}
 const validateBeforeSave = () => {
+  if (iconDrafts.invalid.size) {
+    locateIconError()
+    return false
+  }
   switchToErrorTab()
   return validation.validate()
 }
 
 const locateError = () => {
+  if (iconDrafts.invalid.size) return locateIconError()
   switchToErrorTab()
   focusFirstSettingError()
 }
 
 const saveData = async () => {
-  if (!siteSetting.value || !validateBeforeSave()) return false
+  if (saveLoading.value || !siteSetting.value || !validateBeforeSave()) return false
   const saved = getSaved()
   if (!saved) return false
   const update = changedFields(siteSetting.value, saved)
@@ -388,6 +439,17 @@ const saveData = async () => {
       update.onlyOfficeCallbackBaseUrl
     ).normalized
   if ('kkFileViewUrl' in update) update.kkFileViewUrl = (update.kkFileViewUrl || '').trim()
+  if (update.fileIconConfig) {
+    preparing.value = true
+    try {
+      update.fileIconConfig = await iconDrafts.serialize(update.fileIconConfig)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '文件图标上传失败，请重试')
+      return false
+    } finally {
+      preparing.value = false
+    }
+  }
   return saveViewConfig(update)
 }
 
@@ -413,10 +475,59 @@ const handleReset = () => {
   validation.reset()
 }
 
-useUnsavedChangesGuard(dirty, { saving: saveLoading, save: handleSave })
+useUnsavedChangesGuard(hasChanges, {
+  saving: saveLoading,
+  save: handleSave,
+  saveDisabled: computed(() => iconDrafts.invalid.size > 0),
+})
 </script>
 
 <style scoped>
+@media (min-height: 610px) {
+  :global(.admin-main-content:has(.zf-view-icons)) {
+    padding-bottom: 0.75rem;
+  }
+  :global(.zf-admin-body:has(> .zf-view-icons)) {
+    height: 100%;
+  }
+  .zf-view-icons,
+  .zf-view-icons .zf-view-layout {
+    height: 100%;
+    min-height: 0;
+  }
+  .zf-view-icons .zf-view-layout :deep(> div:has(> .zf-view-content)) {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+  .zf-view-icons .zf-view-content {
+    @apply mt-3 min-h-0 flex-1;
+  }
+  .zf-view-icons .zf-view-layout :deep(> div:has(> .zf-admin-save-bar)) {
+    @apply mt-3;
+  }
+}
+@media (max-width: 767px) and (min-height: 610px) {
+  .zf-view-icons .zf-view-layout :deep(> div:has(> .zf-view-content)) {
+    padding-bottom: 0;
+  }
+  .zf-view-icons .zf-view-layout :deep(.zf-admin-save-bar) {
+    @apply p-2;
+  }
+  .zf-view-icons .zf-view-layout :deep(> div:has(> .zf-admin-save-bar)) {
+    @apply mt-2 pb-0;
+  }
+  .zf-view-icons .zf-view-layout :deep(.zf-admin-save-bar .zf-btn-row) {
+    @apply gap-1;
+  }
+  .zf-view-icons .zf-view-layout :deep(.zf-admin-save-bar .el-button) {
+    @apply px-2 text-xs;
+  }
+}
+@media (min-width: 768px) and (max-height: 800px) {
+  .zf-view-icons .zf-view-layout :deep(.zf-admin-save-bar) {
+    @apply py-2;
+  }
+}
+
 .zf-tab-slide-left-enter-active,
 .zf-tab-slide-left-leave-active,
 .zf-tab-slide-right-enter-active,

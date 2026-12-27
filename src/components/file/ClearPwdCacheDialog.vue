@@ -5,7 +5,6 @@
     dialog-class="zf-pwd-cache-dialog zf-dialog-max-h-80"
     :show-footer="false"
     size="md"
-    top="6vh"
     destroy-on-close
     close-on-back
   >

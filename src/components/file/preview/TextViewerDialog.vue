@@ -1,5 +1,6 @@
 <template>
-  <ZDialog
+  <component
+    :is="page ? PreviewPageTools : ZDialog"
     v-model="visible"
     show-full-btn
     dialog-class="zf-text-viewer-dialog__dialog zf-dialog-fill"
@@ -14,8 +15,8 @@
   >
     <template #header>
       <div class="zf-text-heading">
-        <div class="zf-text-heading__file">
-          <FileTypeIcon :name="fileIcon" class="size-6 shrink-0" />
+        <div v-if="!page" class="zf-text-heading__file">
+          <SiteFileIcon :file-name="name" :name="fileIcon" class="size-6 shrink-0" />
           <div class="min-w-0">
             <el-popover trigger="click" placement="bottom-start" width="min(320px, 85vw)">
               <template #reference>
@@ -50,8 +51,12 @@
             </div>
           </div>
         </div>
+        <span v-if="page && codeEditor" class="shrink-0 text-xs text-secondary max-sm:hidden">{{
+          codeEditor.config.encoding
+        }}</span>
         <FilePreviewEditorToolbar
           v-if="codeEditor || mdEditableRef"
+          class="zf-text-heading__tools"
           :preview="mdEditableRef"
           :editor="codeEditor"
           :format="previewFormat"
@@ -81,15 +86,20 @@
       :format="previewFormat"
       :resource-context="resourceContext"
     />
-  </ZDialog>
+  </component>
 </template>
 
 <script setup lang="ts">
+import { onBeforeRouteUpdate } from 'vue-router'
+import useUnsavedChangesGuard from '~/composables/admin/useUnsavedChangesGuard'
 import type TextViewerComponent from '~/components/file/preview/TextViewer.vue'
 import type FilePreviewEditorComponent from '~/components/file/preview/FilePreviewEditor.vue'
 import { ref, computed } from 'vue'
 import { fileSizeFormat, getFileIconName } from '~/utils'
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
+import SiteFileIcon from '~/components/SiteFileIcon.vue'
+import usePreviewPage from '~/composables/file/usePreviewPage'
+import PreviewPageTools from './PreviewPageTools.vue'
+const page = usePreviewPage()
 import ZDialog from '~/components/common/dialog/ZDialog.vue'
 import PreviewDialogSkeleton from '~/components/file/preview/PreviewDialogSkeleton.vue'
 import MessageBox from '~/components/messageBox/messageBox'
@@ -115,7 +125,7 @@ const FilePreviewEditor = defineAsyncComponent({
 import useStorageConfigStore from '~/stores/storage-config'
 const storageConfigStore = useStorageConfigStore()
 import useTextViewerDialog from '~/composables/file/useTextViewerDialog'
-const { visible, name, url, resourceContext } = useTextViewerDialog()
+const { visible, name, url, resourceContext } = page ?? useTextViewerDialog()
 
 const mdEditableRef = ref<InstanceType<typeof FilePreviewEditorComponent>>()
 const textRef = ref<InstanceType<typeof TextViewerComponent>>()
@@ -131,6 +141,11 @@ const codeEditor = computed(() =>
   previewFormat.value ? mdEditableRef.value?.codeEditor : textRef.value?.codeEditor
 )
 const fileIcon = computed(() => 'file-type-' + getFileIconName({ type: 'FILE', name: name.value }))
+
+if (page) {
+  const confirmLeave = useUnsavedChangesGuard(computed(() => !!codeEditor.value?.isDirty))
+  onBeforeRouteUpdate(confirmLeave)
+}
 
 const handleBeforeClose = (done: () => void) => {
   if (!codeEditor.value?.isDirty) {

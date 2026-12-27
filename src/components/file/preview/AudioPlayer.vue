@@ -1,9 +1,10 @@
 <template>
-  <teleport to="body">
+  <teleport to="body" :disabled="!!page">
     <div
       v-if="store.hasPlaylist"
       ref="audioPlayerRootRef"
-      class="audio-player-root fixed inset-0 outline-none focus:outline-none"
+      class="audio-player-root outline-none focus:outline-none"
+      :class="page ? 'relative h-full' : 'fixed inset-0'"
       tabindex="-1"
       @pointerdown="onRootPointerDown"
     >
@@ -41,6 +42,8 @@ import { needsUrl } from '~/composables/file/deferredUrls'
 import { getFileNameIgnoreExt } from '~/utils/models/file'
 import useUiLayoutStore from '~/stores/ui-layout'
 
+import usePreviewPage from '~/composables/file/usePreviewPage'
+const page = usePreviewPage()
 const toast = useToast()
 
 const store = useAudioPlayerStore()
@@ -56,6 +59,7 @@ const closing = ref(false)
 const closingSessions = new WeakMap<Element, number>()
 let presentationSession = 0
 const presentation = provideAudioPresentation({
+  standalone: !!page,
   playlistPath: currentPath,
   closing,
   play: handlePlay,
@@ -184,6 +188,7 @@ function handleSeek(time: number) {
 }
 
 function handleClose() {
+  if (page) return page.backToDirectory()
   if (closing.value) return
   presentationSession += 1
   audioCoreRef.value?.pause()
@@ -284,7 +289,19 @@ watch(
   }
 )
 
+if (page) {
+  void applyPlaylist(fileDataStore.filterFileByType('audio'))
+  presentation.expand()
+  watch(
+    () => store.currentTrack?.name,
+    (name) => {
+      if (name) page.switchFile(name)
+    }
+  )
+}
+
 onBeforeUnmount(() => {
+  if (page) store.clearPlaylist()
   uiLayout.resetAudioDock()
 })
 </script>

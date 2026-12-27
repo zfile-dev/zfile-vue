@@ -53,11 +53,7 @@
         :data-testid="`admin-previewer-reset-${change.key}`"
       >
         <header class="flex items-center gap-3 px-4 py-3">
-          <FileTypeIcon
-            :name="PREVIEWER_ICON[change.key] ?? 'file-type-file'"
-            class="h-6 w-6 shrink-0"
-            aria-hidden="true"
-          />
+          <slot name="icon" :previewer-key="change.key" />
           <div class="min-w-0 flex-1">
             <div class="text-sm font-medium text-primary">{{ change.name }}</div>
             <div class="text-xs text-secondary">{{ change.summary }}</div>
@@ -106,8 +102,6 @@
 <script setup lang="ts">
 import ArrowPathIcon from '~icons/heroicons/arrow-path'
 import ZDialog from '~/components/common/dialog/ZDialog.vue'
-import FileTypeIcon from '~/components/FileTypeIcon.vue'
-import { PREVIEWER_ICON } from '~/components/admin/view-setting/previewer-icon'
 import type usePreviewerConfig from '~/composables/admin/usePreviewerConfig'
 
 type ResetPreview = ReturnType<ReturnType<typeof usePreviewerConfig>['getResetPreview']>

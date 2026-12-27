@@ -23,9 +23,12 @@ const activeView = shallowRef<ActiveFileViewContext | null>(null)
 
 export const asFileItem = (item: FileListItem) => item as unknown as FileItem
 
-const checkSelectable = (row?: FileItem | null) => {
+export const checkSelectable = (row?: { type?: string } | null) => {
   return row?.type === 'FILE' || row?.type === 'FOLDER'
 }
+
+export const selectableFileItems = (rows: FileListItem[]) =>
+  rows.filter(checkSelectable).map(asFileItem)
 
 type FileIdentity = Pick<FileListItem, 'type' | 'name' | 'path'>
 
@@ -58,7 +61,7 @@ const activeSelectableItems = computed<FileItem[]>(() => {
   if (!Array.isArray(items)) {
     return []
   }
-  return items.filter((item) => checkSelectable(item))
+  return items.filter(checkSelectable)
 })
 
 const syncAnchorRow = (selection: FileItem[]) => {

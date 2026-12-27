@@ -11,6 +11,7 @@ const presentationKey: InjectionKey<ReturnType<typeof provideAudioPresentation>>
   Symbol('audio-presentation')
 
 export function provideAudioPresentation(options: {
+  standalone?: boolean
   playlistPath: Ref<string>
   closing: Ref<boolean>
   play: () => void
@@ -43,6 +44,7 @@ export function provideAudioPresentation(options: {
     store.setPlaybackRate(speeds[(speeds.indexOf(store.playbackRate) + 1) % speeds.length])
   }
   function minimize() {
+    if (options.standalone) return options.close()
     queueOpen.value = false
     appearanceOpen.value = false
     expanded.value = false
@@ -85,7 +87,10 @@ export function provideAudioPresentation(options: {
     else if (queueOpen.value) closeQueue()
     else options.close()
   }
-  useDialogBackClose({ visible: () => expanded.value && visible.value, close: minimize })
+  useDialogBackClose({
+    visible: () => !options.standalone && expanded.value && visible.value,
+    close: minimize,
+  })
   useDialogBackClose({
     visible: () => appearanceOpen.value && visible.value,
     close: closeAppearance,
@@ -94,7 +99,7 @@ export function provideAudioPresentation(options: {
     visible: () => queueOpen.value && !expanded.value && visible.value,
     close: closeQueue,
   })
-  useModalLayerRegistration(() => expanded.value && visible.value, {
+  useModalLayerRegistration(() => !options.standalone && expanded.value && visible.value, {
     source: 'audio-player',
     onEscape: escape,
   })
@@ -104,12 +109,18 @@ export function provideAudioPresentation(options: {
     blocksUpload: false,
     onEscape: closeAppearance,
   })
-  useModalLayerRegistration(() => queueOpen.value && !expanded.value && visible.value, {
-    source: 'audio-queue',
-    blocksFileInteraction: false,
-    blocksUpload: false,
-    onEscape: closeQueue,
-  })
+  useModalLayerRegistration(
+    () =>
+      queueOpen.value &&
+      (!expanded.value || (!!options.standalone && !isMobileLayout.value)) &&
+      visible.value,
+    {
+      source: 'audio-queue',
+      blocksFileInteraction: false,
+      blocksUpload: false,
+      onEscape: closeQueue,
+    }
+  )
   watch(
     () => store.hasPlaylist,
     (hasPlaylist) => {

@@ -1,7 +1,9 @@
 <template>
-  <teleport v-if="visible && urlList.length > 0" to="body">
+  <teleport v-if="visible && urlList.length > 0" to="body" :disabled="!!page">
     <div
+      ref="root"
       :class="{
+        'zf-image-preview--page': page,
         'zf-image-preview--failed': imageError,
         'zf-image-preview--thumbnails': showThumbnails && canShowThumbnails && imageList.length > 1,
       }"
@@ -12,18 +14,20 @@
       @load.capture="handleViewerImageComplete"
       @error.capture="handleViewerImageComplete"
     >
-      <ElImageViewer
+      <component
+        :is="page ? ImagePageCanvas : ElImageViewer"
         :key="viewerVersion"
         ref="viewerRef"
         :url-list="urlList"
         :initial-index="activeIndex"
         :show-progress="false"
-        :hide-on-click-modal="true"
+        :hide-on-click-modal="!page"
         :close-on-press-escape="false"
         :teleported="false"
         @close="handleClose"
         @switch="handleSwitch"
         @rotate="handleRotate"
+        @scale="onScale"
         @error="handleError"
       >
         <template #default>
@@ -43,7 +47,7 @@
           />
           <transition name="zf-image-preview-fade">
             <div
-              v-show="!isUiHidden"
+              v-show="!isUiHidden && (!page || imageList.length > 1)"
               class="zf-image-preview__header"
               @mouseenter="isControlsHovered = true"
               @mouseleave="isControlsHovered = false"
@@ -52,12 +56,12 @@
                 <span class="zf-image-preview__counter">
                   {{ activeIndex + 1 }} / {{ urlList.length }}
                 </span>
-                <span class="zf-image-preview__filename" :title="currentImage?.name">{{
+                <span v-if="!page" class="zf-image-preview__filename" :title="currentImage?.name">{{
                   currentImage?.name
                 }}</span>
               </div>
               <button
-                v-if="enableFullscreen"
+                v-if="!page && enableFullscreen"
                 type="button"
                 class="zf-btn-action zf-image-preview__header-button zf-image-preview__mobile-hidden"
                 :class="{ active: isFullscreen }"
@@ -70,6 +74,7 @@
                 <i-lucide-maximize v-else class="zf-image-preview__control-icon" />
               </button>
               <button
+                v-if="!page"
                 type="button"
                 class="zf-btn-action zf-image-preview__close-btn"
                 title="关闭"
@@ -209,7 +214,7 @@
                   <i-lucide-pin />
                 </button>
                 <button
-                  v-if="enableDownload"
+                  v-if="enableDownload && !page"
                   type="button"
                   class="zf-btn-action zf-image-preview__tool-btn"
                   title="下载原图"
@@ -222,17 +227,22 @@
               <p class="zf-image-preview__help">
                 <template v-if="enableKeyboard && imageList.length > 1"
                   >← → 切换图片<span>·</span></template
-                >滚轮缩放<span>·</span>双击缩放<span>·</span>Esc 关闭
+                >滚轮缩放<span>·</span>双击缩放<span>·</span>Esc
+                {{ page?.fullscreen.value ? '退出全屏' : page ? '返回' : '关闭' }}
               </p>
             </div>
           </transition>
         </template>
-      </ElImageViewer>
+      </component>
     </div>
   </teleport>
 </template>
 
 <script setup lang="ts">
+import useFilePreview from '~/composables/file/useFilePreview'
+import usePreviewPage from '~/composables/file/usePreviewPage'
+import ImagePageCanvas from './ImagePageCanvas.vue'
+const page = usePreviewPage()
 import type { Directive } from 'vue'
 import { ElImageViewer, type ImageViewerAction } from 'element-plus'
 import { useIdle } from '@vueuse/core'
@@ -248,7 +258,7 @@ import {
   isElementPlusImageViewerImage,
   requestElementPlusImageViewerFullscreen,
 } from '~/utils/element-plus-image-viewer'
-import { useModalLayerRegistration } from '~/composables/useModalLayer'
+import { hasBlockingModalLayer, useModalLayerRegistration } from '~/composables/useModalLayer'
 import { isMobile } from '~/utils'
 
 const { zfileSettingCache } = useSetting()
@@ -271,7 +281,9 @@ const {
   logImagePreview,
 } = useImagePreviewDialog()
 
-useModalLayerRegistration(visible, {
+if (page) useFilePreview().openImage(page.file)
+
+useModalLayerRegistration(() => !page && visible.value, {
   source: 'image-preview',
   onEscape: () => handleClose(),
 })
@@ -284,7 +296,8 @@ interface ImageViewerToolbarApi {
   setActiveItem?: (index: number) => void
 }
 
-const viewerRef = ref<InstanceType<typeof ElImageViewer>>()
+const root = ref<HTMLElement>()
+const viewerRef = ref<InstanceType<typeof ElImageViewer | typeof ImagePageCanvas>>()
 const toolbarApi = ref<ImageViewerToolbarApi | null>(null)
 const showThumbnails = ref(false)
 const isToolbarPinned = ref(false)
@@ -342,15 +355,17 @@ const clearZoomObserver = () => {
   stopZoomObserver = null
 }
 
+const onScale = (value: number) => {
+  zoomPercent.value = Math.round(value * 100)
+}
 const startZoomObserver = () => {
+  if (page) return
   clearZoomObserver()
   nextTick(() => {
     if (!visible.value) {
       return
     }
-    stopZoomObserver = observeElementPlusImageViewerScale((scale) => {
-      zoomPercent.value = Math.round(scale * 100)
-    })
+    stopZoomObserver = observeElementPlusImageViewerScale(onScale)
   })
 }
 
@@ -402,6 +417,10 @@ const toggleFullscreen = async () => {
   if (!enableFullscreen.value) {
     return
   }
+  if (page) {
+    page.fullscreen.value = !page.fullscreen.value
+    return
+  }
   try {
     if (document.fullscreenElement) {
       await document.exitFullscreen()
@@ -436,6 +455,7 @@ const handleSwitch = (index: number) => {
   const reason = pendingSwitchReason.value || 'viewer.switch'
   pendingSwitchReason.value = ''
   setActiveIndex(index, reason)
+  if (currentImage.value) page?.switchFile(currentImage.value.name)
 }
 
 const handleThumbSelect = (index: number) => {
@@ -464,19 +484,35 @@ const hasEditableFocus = () => {
 }
 
 const onGlobalKeyDown = (event: KeyboardEvent) => {
-  if (event.defaultPrevented || !visible.value || !enableKeyboard.value) {
+  if (event.defaultPrevented || !visible.value || event.isComposing) return
+  if (
+    page &&
+    (hasBlockingModalLayer('file-interaction') ||
+      (event.target !== document.body &&
+        (!root.value || !event.composedPath().includes(root.value))))
+  )
+    return
+  const key = event.key.toLowerCase()
+  if (!enableKeyboard.value || imageError.value || hasEditableFocus()) return
+  if (page && (event.ctrlKey || event.metaKey || event.altKey)) return
+  if (page && (key === 'arrowleft' || key === 'arrowright')) {
+    event.preventDefault()
+    if (key === 'arrowleft') goPrev()
+    else goNext()
     return
   }
-  if (imageError.value || hasEditableFocus()) {
+  if (page && key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault()
+    const viewer = viewerRef.value
+    if (viewer && 'toggleZoom' in viewer) viewer.toggleZoom()
     return
   }
-  const key = event.key?.toLowerCase?.()
-  if ((key === '+' || key === '=') && toolbarApi.value?.actions) {
+  if ((key === '+' || key === '=' || (page && key === 'arrowup')) && toolbarApi.value?.actions) {
     event.preventDefault()
     toolbarApi.value.actions('zoomIn')
     return
   }
-  if ((key === '-' || key === '_') && toolbarApi.value?.actions) {
+  if ((key === '-' || key === '_' || (page && key === 'arrowdown')) && toolbarApi.value?.actions) {
     event.preventDefault()
     toolbarApi.value.actions('zoomOut')
     return
@@ -509,6 +545,11 @@ const exitFullscreenIfNeeded = () => {
 }
 
 const handleClose = () => {
+  if (page) {
+    if (document.fullscreenElement) exitFullscreenIfNeeded()
+    else page.backToDirectory()
+    return
+  }
   closeImagePreview()
   exitFullscreenIfNeeded()
   pendingSwitchReason.value = ''
@@ -519,7 +560,7 @@ const handleClose = () => {
 
 useDialogBackClose({
   visible: () => visible.value,
-  enabled: () => isMobile.value,
+  enabled: () => !page && isMobile.value,
   close: handleClose,
 })
 
@@ -571,7 +612,7 @@ watch(
 )
 
 onMounted(() => {
-  window.addEventListener('keydown', onGlobalKeyDown, true)
+  window.addEventListener('keydown', onGlobalKeyDown, !page)
   document.addEventListener('fullscreenchange', syncFullscreenStatus)
 })
 
@@ -579,7 +620,7 @@ onBeforeUnmount(() => {
   closeImagePreview()
   resetImagePreview()
   clearZoomObserver()
-  window.removeEventListener('keydown', onGlobalKeyDown, true)
+  window.removeEventListener('keydown', onGlobalKeyDown, !page)
   document.removeEventListener('fullscreenchange', syncFullscreenStatus)
 })
 </script>
@@ -597,6 +638,10 @@ onBeforeUnmount(() => {
   --zf-preview-text: #f0f1f2;
   --zf-preview-top-shade: rgb(16 19 24 / 0.54);
   --zf-preview-text-shadow: #101318;
+}
+.zf-image-preview--page {
+  @apply h-full;
+  --zf-preview-mask: #171a20;
 }
 .zf-image-preview--thumbnails {
   --zf-preview-bottom-space: 180px;
@@ -692,6 +737,15 @@ onBeforeUnmount(() => {
 </style>
 
 <style lang="scss" scoped>
+.zf-image-preview--page .zf-image-preview__header {
+  position: absolute;
+  height: 40px;
+  padding-inline: 16px;
+}
+
+.zf-image-preview--page .zf-image-preview__nav .zf-image-preview__nav-btn {
+  position: absolute;
+}
 .zf-image-preview__control-icon {
   width: 18px;
   height: 18px;

@@ -130,6 +130,7 @@ const {
   unregisterContextMenu,
   resetContextMenuTarget,
   contextMenuTargetFile,
+  contextMenuRoot,
 } = useFileContextMenu()
 const {
   isContextMenuCustomized,
@@ -199,7 +200,10 @@ const mobileBranch = computed(() => (isMobile.value ? branches.value.at(-1) : un
 const displayedGroups = computed(() =>
   mobileBranch.value ? [mobileBranch.value.children] : groups.value
 )
-const selected = computed(() => (contextMenuTargetFile.value ? selectRows.value : []))
+const selected = computed(() => {
+  if (contextMenuRoot.value) return [contextMenuRoot.value]
+  return contextMenuTargetFile.value ? selectRows.value : []
+})
 const menuTitle = computed(() => {
   if (mobileBranch.value) return mobileBranch.value.label
   if (selected.value.length === 1) return selected.value[0].displayName || selected.value[0].name
@@ -210,7 +214,7 @@ const selectionSubtitle = computed(() => {
     return props.mode === 'share' ? '分享目录' : formatPathForDisplay(currentPath.value)
   if (selected.value.length === 1) {
     const row = selected.value[0]
-    if (row.type === 'ROOT') return '存储空间'
+    if (row.type === 'ROOT') return row.icon === 'folder' ? '文件夹' : '存储空间'
     return row.type === 'FOLDER' ? '文件夹' : '文件 · ' + fileSizeFilter(row, null, row.size)
   }
   const files = selected.value.filter((row) => row.type === 'FILE').length
@@ -221,7 +225,12 @@ const selectionSubtitle = computed(() => {
 })
 const selectionIcon = computed(() => {
   if (selected.value.length > 1) return IconFiles
-  if (!selected.value.length || selected.value[0].type === 'FOLDER') return IconFolder
+  if (
+    !selected.value.length ||
+    selected.value[0].type === 'FOLDER' ||
+    selected.value[0].icon === 'folder'
+  )
+    return IconFolder
   return selected.value[0].type === 'ROOT' ? IconCloud : IconFile
 })
 watch(currentPath, () => hide(false))

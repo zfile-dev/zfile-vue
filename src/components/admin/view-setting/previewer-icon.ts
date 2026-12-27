@@ -1,10 +1,9 @@
-export const PREVIEWER_ICON: Record<string, string> = {
-  video: 'file-type-video',
-  audio: 'file-type-audio',
-  image: 'file-type-image',
-  pdf: 'file-type-pdf',
-  text: 'file-type-file',
-  office: 'file-type-office',
-  three3d: 'file-type-three3d',
-  kkfileview: 'file-type-office',
+import type { FileIconConfig } from '~/types/file-icon'
+import { iconFamilies, iconTarget } from '~/utils/file-icons'
+
+export function previewerIcon(config: FileIconConfig, key: string, dark: boolean) {
+  // kkFileView 沿用 Office 分类图标，没有独立的图标分类。
+  const family = key === 'kkfileview' ? 'office' : Object.hasOwn(iconFamilies, key) ? key : 'file'
+  const { name, rule } = iconTarget(config, family, config.icons[family])
+  return { name, preview: { rule, dark } }
 }

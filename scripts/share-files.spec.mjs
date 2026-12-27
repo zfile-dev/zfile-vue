@@ -20,7 +20,10 @@ vi.mock('~/composables/file/useFileLoading', () => ({
 vi.mock('~/composables/useRouterData', () => ({ default: () => ({ routeRef }) }))
 vi.mock('~/stores/file-data', () => ({ default: () => files }))
 vi.mock('~/stores/storage-config', () => ({ default: () => settings }))
-vi.mock('~/utils', () => ({}))
+vi.mock('~/utils', () => ({
+  getParentPath: () => '/',
+  getPathBaseName: (path) => path.split('/').pop(),
+}))
 vi.mock('~/utils/login-redirect', () => ({}))
 vi.mock('~/composables/share/shareAccessError', () => ({ getShareLinkError: () => null }))
 
@@ -84,4 +87,12 @@ it('首次读取失败可重试，同路径刷新失败才保留已有文件', a
   expect(share.listFailure.value.keepList).toBe(true)
   await share.loadShareFiles('/other')
   expect(share.listFailure.value.keepList).toBe(false)
+})
+
+it('分享预览用请求目录匹配列表，服务端补全开头的斜杠不影响定位', async () => {
+  list.mockResolvedValueOnce({ data: { ...response('file.txt').data, currentPath: '/sub + #%' } })
+  await share.loadShareFiles('sub + #%')
+  expect(share.lastSuccessPath.value).toBe('sub + #%')
+  share.clearShareRuntime()
+  expect(share.lastSuccessPath.value).toBeUndefined()
 })

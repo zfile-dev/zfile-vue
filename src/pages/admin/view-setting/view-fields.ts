@@ -23,6 +23,8 @@ export const VIEW_ROW_FIELDS = {
     'enableBatchDownloadConfirm',
     'enablePackageDownloadConfirm',
   ],
+  standalonePreview: ['standalonePreview'],
+  fileIcons: ['fileIconConfig'],
   previewers: [
     'customVideoSuffix',
     'customAudioSuffix',
@@ -78,7 +80,8 @@ export const VIEW_SECTION_ROWS: Record<string, readonly ViewRowName[]> = {
     'mobileActionMode',
     'downloadConfirm',
   ],
-  'view-setting-previewer': ['previewers'],
+  'view-setting-icons': ['fileIcons'],
+  'view-setting-previewer': ['standalonePreview', 'previewers'],
   'view-setting-onlyoffice': [
     'onlyOfficeUrl',
     'onlyOfficeSecret',

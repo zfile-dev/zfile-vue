@@ -16,7 +16,11 @@
     @keydown.enter.self.prevent="toggleOpen"
     @keydown.space.self.prevent="toggleOpen"
   >
-    <FileTypeIcon class="zf-upload-task__icon" :name="`file-type-${getFileIconName(task.file)}`" />
+    <SiteFileIcon
+      :file-name="task.file.name"
+      class="zf-upload-task__icon"
+      :name="`file-type-${getFileIconName(task.file)}`"
+    />
 
     <div class="zf-upload-task__body">
       <FileDisplayName class="zf-upload-task__name" :name="task.name" />

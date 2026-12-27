@@ -106,13 +106,9 @@
             <template #action>
               <el-switch
                 id="view-setting-favorite"
-                v-model="favoriteEnabled"
-                :disabled="config.favoriteEnabled === undefined"
+                v-model="config.favoriteEnabled"
                 data-testid="admin-favorite-toggle"
               />
-            </template>
-            <template v-if="config.favoriteEnabled === undefined" #sub>
-              <p class="text-xs text-secondary">更新后端后可在此保存收藏设置。</p>
             </template>
           </AdminSettingRow>
           <div
@@ -163,7 +159,7 @@
             :mobile="previewDevice === 'mobile'"
             :single-header="singleHeader"
             :config="config"
-            :show-favorite="favoriteEnabled"
+            :show-favorite="config.favoriteEnabled"
             :highlight-favorite="activeControl === 'favorite'"
             :data-testid="
               scene === 'browse'
@@ -240,12 +236,6 @@ import HomeFolderListPreview from './HomeFolderListPreview.vue'
 const config = defineModel<ViewConfigVO>('config', { required: true })
 const changes = useViewFieldChanges()
 const storageConfigStore = useStorageConfigStore()
-const favoriteEnabled = computed({
-  get: () => config.value.favoriteEnabled ?? storageConfigStore.favoriteEnabled,
-  set: (enabled: boolean) => {
-    config.value.favoriteEnabled = enabled
-  },
-})
 const singleHeader = computed(() => storageConfigStore.globalConfig.headerLayout === 'single')
 
 const previewTitles = { home: '首页预览', browse: '文件列表预览', password: '密码弹窗预览' }
@@ -302,7 +292,7 @@ const browseSummary = computed(() => {
   const count = [
     config.value.fileTreeEnabled,
     config.value.showFolderPasswordBadge,
-    favoriteEnabled.value,
+    config.value.favoriteEnabled,
   ].filter(Boolean).length
   return `已开启 ${count} 个开关`
 })

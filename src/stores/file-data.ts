@@ -1,5 +1,5 @@
 import {
-  getFileType,
+  getFileIconName,
   getFileSuffix,
   getAvailablePreviewers,
   sortPreviewersByPriority,
@@ -58,35 +58,7 @@ const resolveInitialLoadSize = (total: number, configuredSize: number): number =
   return Math.min(safeConfiguredSize, LARGE_LIST_INITIAL_SIZE, total)
 }
 
-export const resolveFileIconName = (
-  item: Pick<FileListItem, 'type' | 'name' | 'displayName' | 'fileType'>
-): string => {
-  if (item.type === 'BACK' || item.type === 'FOLDER' || item.type === 'ROOT') {
-    return String(item.type).toLowerCase()
-  }
-
-  const effectiveName = item.displayName || item.name
-  const fileSuffix = getFileSuffix(effectiveName)
-
-  const suffixIcon = constant.getFileIconName(fileSuffix)
-  if (suffixIcon) {
-    return suffixIcon
-  }
-
-  const fileType = item.fileType
-  const fileTypeIcon = fileType ? constant.getFileIconName(fileType) : null
-  if (fileTypeIcon) {
-    return fileTypeIcon
-  }
-
-  const categoryType = getFileType(effectiveName)
-  const categoryIcon = categoryType ? constant.getFileIconName(categoryType) : null
-  if (categoryIcon) {
-    return categoryIcon
-  }
-
-  return 'file'
-}
+export const resolveFileIconName = getFileIconName
 
 const resolveFilePresentation = (
   item: FileListItem,
