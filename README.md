@@ -201,5 +201,5 @@ src/
 ## 相关仓库与许可
 
 - 后端仓库：[zfile-dev/zfile](https://github.com/zfile-dev/zfile)
-- 问题反馈：[GitHub Issues](https://github.com/zfile-dev/zfile-vue/issues) · [安全策略](.github/SECURITY.md)
+- 问题反馈：[GitHub Issues](https://github.com/zfile-dev/zfile-vue/issues) · [安全策略](https://github.com/zfile-dev/zfile/blob/main/.github/SECURITY.md)
 - 开源协议：[MIT License](LICENSE)

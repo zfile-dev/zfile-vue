@@ -334,7 +334,7 @@ if [[ -f "$ds_registry_file" ]]; then
       done
       clean="${clean%%/*}"
       if [[ "$clean" == zf-* ]]; then
-        if ! echo "$ds_registered_list" | grep -qFx "$clean"; then
+        if ! grep -qFx "$clean" <<< "$ds_registered_list"; then
           unregistered_apply_uses+=("${location}:${lineno}: 未注册 DS class: $clean")
         fi
       fi

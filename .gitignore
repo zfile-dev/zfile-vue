@@ -16,13 +16,13 @@ presets/types/components.d.ts
 /docs/*
 !/docs/dialog-usage.md
 !/docs/admin-settings-usage.md
-!/docs/admin-user-filter.md
 !/docs/login-policy.md
 !/docs/download-tasks.md
 !/docs/frontend-dependencies.md
-!/docs/markdown-resources.md
 !/docs/maintenance-scripts.md
 !/docs/dir-cache.md
+!/docs/storage-mounts.md
+!/docs/file-icons.md
 !/docs/thumbnail-settings.md
 /plan/
 /.claude/settings.local.json
