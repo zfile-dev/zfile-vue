@@ -66,7 +66,7 @@
           <div
             class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-secondary"
           >
-            <span>邮件原色预览 · {{ previewWidth }}px</span>
+            <span>邮件预览 · {{ previewWidth }}px</span>
             <ZFilterSegment
               v-model="viewMode"
               :options="viewModeOptions"

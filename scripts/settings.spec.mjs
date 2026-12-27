@@ -9,7 +9,7 @@ import useAdminConfigPage from '~/composables/admin/useAdminConfigPage'
 import { ConfigRefreshError, saveAdminConfig, readAdminConfig } from '~/api/admin/config-state'
 import { setToken, clearToken } from '~/utils/auth'
 import { deferred } from './deferred.mjs'
-import useFavoriteSetting from '~/composables/admin/useFavoriteSetting'
+import { loadViewConfigReq, updateViewSettingReq } from '~/api/admin/admin-setting'
 import request from '~/http/request'
 
 vi.mock('~/composables/admin/useUnsavedChangesGuard', () => ({ default: vi.fn() }))
@@ -96,36 +96,43 @@ it('同一账号共享在途读取，切换后拒绝旧数据写入配置缓存'
   clearToken()
 })
 
-it('从收藏开关到请求只写入收藏字段，刷新失败时保留已提交状态', async () => {
+it('文件收藏随显示设置保存，只提交变动字段且刷新失败后不重复写入', async () => {
   const failed = new Error('reload failed')
   request
-    .mockResolvedValueOnce({ data: { favoriteEnabled: true, siteName: 'Site' } })
+    .mockResolvedValueOnce({ data: { favoriteEnabled: true, fileTreeEnabled: true } })
     .mockResolvedValueOnce({ data: null })
     .mockRejectedValueOnce(failed)
     .mockResolvedValueOnce({ data: {} })
   let state
   const wrapper = mount({
     setup() {
-      state = useFavoriteSetting()
+      state = useAdminConfigPage(loadViewConfigReq, updateViewSettingReq, undefined, {
+        cacheKey: 'admin-config-view',
+        partialForm: true,
+      })
       return () => null
     },
   })
   try {
     await flushPromises()
-    expect(state.favoriteEnabled.value).toBe(true)
-    await state.handleFavoriteToggle(false)
+    state.configData.value.favoriteEnabled = false
+    expect(state.dirty.value).toBe(true)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(await state.saveData()).toBe(false)
+    expect(state.refreshFailed.value).toBe(true)
+    expect(state.configData.value.favoriteEnabled).toBe(false)
+    expect(state.dirty.value).toBe(false)
+    expect(await state.saveData()).toBe(false)
     const writes = request.mock.calls
       .map(([config]) => config)
       .filter((config) => config.method !== 'get')
     expect(writes).toEqual([
       {
-        url: '/api/admin/config/favorite-setting',
+        url: '/api/admin/config/view',
         method: 'put',
         data: { favoriteEnabled: false },
       },
     ])
-    expect(state.favoriteEnabled.value).toBe(false)
-    expect(state.favoriteSaving.value).toBe(false)
     expect(env.toast.error).toHaveBeenCalledOnce()
     expect(env.toast.success).not.toHaveBeenCalled()
   } finally {

@@ -9,6 +9,7 @@
     :changed-count="changes.sectionChanged('security-setting-defense')"
   >
     <AdminSettingRow
+      id="security-two-factor"
       title="双因素认证（2FA）"
       data-admin-search-keywords="两步验证 二次验证 MFA TOTP 动态口令"
       :label-for="`${formId}-two-factor`"
@@ -90,6 +91,7 @@
       <AdminSettingRow
         child
         title="Site Key"
+        class="zf-admin-turnstile-row"
         :label-for="`${formId}-site-key`"
         required
         control-width="lg"
@@ -105,6 +107,7 @@
       <AdminSettingRow
         child
         title="Secret Key"
+        class="zf-admin-turnstile-row"
         :label-for="`${formId}-secret-key`"
         required
         control-width="lg"
@@ -132,6 +135,7 @@
         v-if="isTurnstileVerificationRequired"
         child
         title="配置验证"
+        class="zf-admin-turnstile-row"
         description="配置有变动，保存前需完成一次验证。"
         required
         control-width="lg"
@@ -142,7 +146,7 @@
             {{ turnstileError }}
             <el-button link type="primary" @click="retryTurnstile">重试</el-button>
           </div>
-          <div ref="turnstileContainerRef" class="min-h-16 min-w-[300px] max-w-full" />
+          <div ref="turnstileContainerRef" class="min-h-16 w-full min-w-0" />
           <div v-if="turnstileLoading" class="text-sm text-secondary">正在加载 Turnstile…</div>
         </div>
       </AdminSettingRow>
@@ -216,6 +220,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAdminSettingAnchor } from '~/composables/admin/useAdminLocate'
 import { useId } from 'vue'
 import ShieldCheckIcon from '~icons/heroicons/shield-check'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
@@ -270,9 +275,18 @@ const {
 }))
 
 defineExpose({ verificationToken, errors, resetTurnstile })
+
+useAdminSettingAnchor('security-two-factor')
 </script>
 
 <style scoped>
+@container (width < 36rem) {
+  .zf-admin-turnstile-row :deep(.zf-admin-setting-row__text),
+  .zf-admin-turnstile-row :deep(.zf-admin-setting-row__side) {
+    grid-column: 1 / -1;
+  }
+}
+
 .zf-security-sentence {
   @apply flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1.5 leading-6 max-sm:justify-start;
 }

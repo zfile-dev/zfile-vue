@@ -24,7 +24,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('定位设置行时优先匹配同分组的可见字段，分组仅高亮标题', () => {
+test('定位设置行时优先匹配同分组的可见字段，分组仅描边标题', () => {
   root.innerHTML = `
     <section><h2>前台</h2><label>名称</label></section>
     <section><h2>后台</h2><label hidden>名称</label>
@@ -54,7 +54,7 @@ test('跳过骨架中的标签，等待实际分区出现', () => {
   expect(tab()).toBe(root.firstElementChild)
 })
 
-test('异步字段优先于备用定位点，位置稳定后只滚动一次并自动清除高亮', () => {
+test('异步字段优先于备用定位点，位置稳定后只滚动一次并自动清除描边', () => {
   root.innerHTML = '<h2>分组</h2>'
   locator.locate(
     createSearchTargetResolver(root, { type: 'field', focus: '名称', anchors: ['分组'] })
@@ -102,17 +102,39 @@ test('再次定位和离开页面取消旧请求，舒适区域内不滚动', ()
   expect(locator.hint.value).toBeUndefined()
 })
 
-test('减少动效时直接定位，控件气泡与行高亮互斥', () => {
+test('存储源控件连同标签一起描边，关闭提示时清除', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
-  const control = document.createElement('button')
-  root.append(control)
-  control.getBoundingClientRect = () => ({ top: 62, bottom: 102, height: 40 })
-  locator.locate(() => control, { message: '修改代理', control: true })
-  vi.advanceTimersByTime(100)
+  root.innerHTML = `<div class="el-form-item">
+    <label>网络代理</label><div data-storage-field-control="proxyId"></div>
+  </div>`
+  const row = root.firstElementChild
+  const control = row.lastElementChild
+  row.getBoundingClientRect = () => ({ top: 62, bottom: 102, height: 40 })
+  locator.locate(() => control, { message: '修改代理', persistent: true })
+  vi.advanceTimersByTime(4000)
   expect(root.scrollBy).toHaveBeenCalledWith({ top: -218, behavior: 'instant' })
-  expect(locator.hint.value).toEqual({ target: control, message: '修改代理' })
-  expect(control.hasAttribute('data-admin-control-located')).toBe(true)
+  expect(locator.hint.value).toEqual({ target: row, message: '修改代理' })
+  expect(row.hasAttribute('data-admin-located')).toBe(true)
   expect(control.hasAttribute('data-admin-located')).toBe(false)
   locator.clear()
-  expect(control.hasAttribute('data-admin-control-located')).toBe(false)
+  expect(row.hasAttribute('data-admin-located')).toBe(false)
+})
+
+test('已有滚动逻辑的入口只描边，多个入口连续定位互不残留', () => {
+  root.innerHTML = '<h2>分组</h2><div data-setting-item><label>地址</label><input /></div>'
+  const other = scope.run(() => useAdminLocate(shallowRef(root)))
+  const heading = root.firstElementChild
+  const field = root.lastElementChild
+  locator.outline(heading)
+  expect(heading.hasAttribute('data-admin-located')).toBe(true)
+  other.outline(field.lastElementChild)
+  expect(heading.hasAttribute('data-admin-located')).toBe(false)
+  expect(field.hasAttribute('data-admin-located')).toBe(true)
+  vi.advanceTimersByTime(2000)
+  locator.outline(field)
+  vi.advanceTimersByTime(2000)
+  expect(field.hasAttribute('data-admin-located')).toBe(true)
+  expect(root.scrollBy).not.toHaveBeenCalled()
+  scope.stop()
+  expect(field.hasAttribute('data-admin-located')).toBe(false)
 })

@@ -35,6 +35,11 @@ export default function useLogMonitor() {
   const logFiles = ref<LogFileDescriptor[]>([])
   const logFilesLoading = ref(true)
   const loggers = ref<LogLogger[]>([])
+  const levelsLoading = ref(false)
+  const changingLevel = ref(false)
+  let levelSequence = 0
+  let disposed = false
+  const durationMinutes = ref(0)
   const availableLevels = ref<string[]>(DEFAULT_LEVELS)
   const activeFile = ref('')
   const showLevelDrawer = ref(false)
@@ -110,11 +115,11 @@ export default function useLogMonitor() {
     return 'danger'
   })
 
-  onMounted(async () => {
-    await Promise.all([fetchLogFiles(), fetchLogLevels()])
-  })
+  onMounted(() => fetchLogFiles())
 
   onUnmounted(() => {
+    disposed = true
+    levelSequence++
     closeWebSocket()
     stopPolling()
   })
@@ -149,24 +154,53 @@ export default function useLogMonitor() {
   }
 
   const fetchLogLevels = async () => {
+    if (disposed || !showLevelDrawer.value || changingLevel.value) return
+    const request = ++levelSequence
+    levelsLoading.value = !loggers.value.length
     try {
       const res = await getLogLevelsReq()
-      if (res.data) {
+      if (request === levelSequence && res.data) {
         availableLevels.value = res.data.levels || DEFAULT_LEVELS
         loggers.value = res.data.loggers || []
       }
-    } catch (e) {
-      console.error('Failed to load log levels', e)
+    } catch {
+      if (request === levelSequence) toast.error('未能刷新日志级别')
+    } finally {
+      if (request === levelSequence) levelsLoading.value = false
     }
   }
 
+  watch(showLevelDrawer, (open, _, onCleanup) => {
+    if (!open) return
+    durationMinutes.value = 0
+    void fetchLogLevels()
+    const timer = setInterval(() => {
+      if (loggers.value.some((item) => item.expiresAt && item.expiresAt <= Date.now())) {
+        void fetchLogLevels()
+      }
+    }, 5000)
+    onCleanup(() => {
+      levelSequence++
+      levelsLoading.value = false
+      clearInterval(timer)
+    })
+  })
+
   const handleLevelChange = async (loggerName: string, level: string) => {
+    if (disposed || changingLevel.value) return
+    levelSequence++
+    changingLevel.value = true
+    const minutes = durationMinutes.value
     try {
-      await setLogLevelReq(loggerName, level)
-      toast.success(`已设置 ${loggerName} 为 ${level}`)
-    } catch (e) {
-      console.error('[LogMonitor] 设置日志级别失败:', e)
-      fetchLogLevels()
+      await setLogLevelReq(loggerName, level, minutes || undefined)
+      toast.success(
+        `已设置 ${loggerName} 为 ${level}${minutes ? '，' + minutes + ' 分钟后恢复' : ''}`
+      )
+    } catch {
+      toast.error('设置日志级别失败')
+    } finally {
+      changingLevel.value = false
+      await fetchLogLevels()
     }
   }
 
@@ -434,7 +468,9 @@ export default function useLogMonitor() {
     logFiles,
     logFilesLoading,
     loggers,
+    levelsLoading,
     availableLevels,
+    durationMinutes,
     activeFile,
     activeLogFile,
     showLevelDrawer,
@@ -453,6 +489,7 @@ export default function useLogMonitor() {
     logContainerRef,
     connectionStatus,
     connectionTone,
+    changingLevel,
     handleLevelChange,
     selectFile,
     toggleLevel,

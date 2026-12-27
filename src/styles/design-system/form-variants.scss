@@ -49,3 +49,53 @@
 .el-form-item__error {
   color: rgb(var(--zf-text-danger-rgb));
 }
+
+.zf-account-verification {
+  max-width: clamp(280px, 100vw - 56px, 376px);
+  margin-inline: auto;
+}
+
+.zf-auth-verification-form {
+  container: auth-verification / inline-size;
+
+  .el-form-item {
+    --el-form-item-margin-bottom: 20px;
+  }
+
+  .el-form-item.zf-auth-verification-form__code {
+    --el-form-item-margin-bottom: 28px;
+  }
+
+  .el-form-item__label {
+    color: var(--el-text-color-primary);
+    font-weight: 500;
+  }
+
+  .el-button.is-loading {
+    --el-mask-color-extra-light: transparent;
+  }
+
+  .el-button.zf-auth-verification-form__submit {
+    min-width: 8em;
+    padding-inline: 0.5rem;
+  }
+}
+
+.zf-account-verification .el-form-item.zf-auth-verification-form__code {
+  --el-form-item-margin-bottom: 32px;
+}
+
+// 标签列 96px，六个 40px 输入格和五段 8px 间距共 280px。
+@container auth-verification (min-width: 376px) {
+  .zf-auth-verification-form .el-form-item--label-top {
+    display: flex;
+    align-items: center;
+
+    .el-form-item__label {
+      flex: none;
+      width: 96px;
+      margin-bottom: 0;
+      padding-right: 8px;
+    }
+  }
+}

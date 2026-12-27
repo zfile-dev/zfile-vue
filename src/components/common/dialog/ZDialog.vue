@@ -327,6 +327,33 @@ defineExpose({
   padding-right: var(--zf-dialog-padding-x, 28px);
 }
 
+.el-dialog.zf-dialog-centered-title {
+  --zf-dialog-padding-x: 0px;
+  --zf-dialog-action-inset: 18px;
+  min-width: 0;
+  max-width: calc(100% - 20px);
+}
+
+.zf-dialog-centered-title .zf-dialog__title {
+  justify-content: center;
+  padding-right: 0;
+  text-align: center;
+  white-space: normal;
+}
+
+.zf-dialog-centered-title .zf-dialog__title-btns {
+  position: absolute;
+  top: var(--zf-dialog-action-inset);
+  right: var(--zf-dialog-action-inset);
+  padding-right: 0;
+}
+
+@media (max-width: 767px) {
+  .el-dialog.zf-dialog-centered-title {
+    --zf-dialog-action-inset: 12px;
+  }
+}
+
 .zf-dialog__title.zf-dialog__title--large {
   overflow: visible;
   white-space: normal;
@@ -356,6 +383,11 @@ defineExpose({
 .zf-dialog__content {
   height: 100%;
   padding: 4px var(--zf-dialog-padding-x, 28px) 0;
+}
+
+.el-dialog.zf-dialog--default > .el-dialog__body {
+  /* 让正文内的绝对定位元素随正文滚动，避免撑出第二层滚动范围。 */
+  position: relative;
 }
 
 .el-dialog.zf-dialog--without-header > .el-dialog__body > .zf-dialog__content {
@@ -439,34 +471,36 @@ defineExpose({
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-.el-dialog.zf-dialog-max-h-80:not(.zf-dialog--fullscreen) {
-  --el-dialog-margin-top: 10vh;
-  max-height: min(80vh, calc(100vh - 2 * var(--el-dialog-margin-top)));
-  max-height: min(80dvh, calc(100dvh - 2 * var(--el-dialog-margin-top)));
+.el-dialog:where(.zf-dialog--default, .zf-dialog--flush) {
+  --el-dialog-margin-top: 5vh;
   margin-bottom: 0;
+}
+
+.el-dialog:is(.zf-dialog--default, .zf-dialog-max-h-80, .zf-dialog-max-h-90):not(
+    .zf-dialog--fullscreen,
+    .zf-dialog-fill,
+    .zf-dialog-content-h80
+  ) {
   display: flex;
   flex-direction: column;
-}
-
-.el-dialog.zf-dialog-max-h-80:not(.zf-dialog--fullscreen) > .el-dialog__body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.el-dialog.zf-dialog-max-h-90:not(.zf-dialog--fullscreen) {
-  --el-dialog-margin-top: 5vh;
   max-height: min(90vh, calc(100vh - 2 * var(--el-dialog-margin-top)));
   max-height: min(90dvh, calc(100dvh - 2 * var(--el-dialog-margin-top)));
-  margin-bottom: 0;
-  display: flex;
-  flex-direction: column;
 }
 
-.el-dialog.zf-dialog-max-h-90:not(.zf-dialog--fullscreen) > .el-dialog__body {
+.el-dialog:is(.zf-dialog--default, .zf-dialog-max-h-80, .zf-dialog-max-h-90):not(
+    .zf-dialog--fullscreen,
+    .zf-dialog-fill,
+    .zf-dialog-content-h80
+  )
+  > .el-dialog__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+.el-dialog.zf-dialog-max-h-80:not(.zf-dialog--fullscreen) {
+  max-height: min(80vh, calc(100vh - 2 * var(--el-dialog-margin-top)));
+  max-height: min(80dvh, calc(100dvh - 2 * var(--el-dialog-margin-top)));
 }
 
 .el-dialog.zf-dialog-body-scroll > .el-dialog__body {

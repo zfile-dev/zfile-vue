@@ -32,6 +32,7 @@ export type FileInfoResult = {
 }
 
 export type StorageSourceItem = {
+  mountPath?: string | null
   id?: number | null
   name: string
   key: string

@@ -71,7 +71,7 @@
           id="admin-version-update"
           v-model="config.siteAdminVersionOpenChangeLog"
           aria-label="版本更新提示"
-          title="开启后，点击后台版本号可查看更新日志"
+          title="开启后，升级时提示新特性，点击后台版本号可查看新特性和更新日志"
           class="justify-self-end"
         />
       </AdminSettingField>

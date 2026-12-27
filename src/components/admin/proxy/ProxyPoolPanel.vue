@@ -42,7 +42,7 @@
         >
       </template>
     </AdminNoticeBanner>
-    <div class="toolbar">
+    <div class="toolbar" :class="embedded ? 'mb-4' : 'mb-3'">
       <div class="toolbar__segment">
         <ZFilterSegment v-model="typeFilter" :options="typeFilterOptions" aria-label="协议筛选" />
       </div>
@@ -278,30 +278,26 @@
           </template>
         </ElTableColumnPlus>
 
-        <ElTableColumnPlus label="操作" width="120" align="center" fixed="right">
+        <ElTableColumnPlus label="操作" width="204" align="right" fixed="right">
           <template #default="{ row }">
-            <div class="flex items-center gap-1 sm:justify-center">
-              <el-tooltip content="立即检测">
-                <el-button
-                  link
-                  type="primary"
-                  :icon="BeakerIcon"
-                  class="min-h-8 min-w-8"
-                  aria-label="立即检测"
-                  :disabled="!testConfigReady"
-                  @click="checkOne(row)"
-                />
-              </el-tooltip>
-              <el-tooltip content="编辑">
-                <el-button
-                  link
-                  type="primary"
-                  :icon="PencilIcon"
-                  class="min-h-8 min-w-8"
-                  aria-label="编辑代理"
-                  @click="openEdit(row)"
-                />
-              </el-tooltip>
+            <div class="zf-admin-row-actions flex-wrap gap-1 max-sm:-ml-2">
+              <button
+                type="button"
+                class="zf-btn-action zf-admin-row-action zf-admin-row-action--primary"
+                aria-label="编辑代理"
+                @click="openEdit(row)"
+              >
+                <PencilSquareIcon aria-hidden="true" />编辑
+              </button>
+              <button
+                type="button"
+                class="zf-btn-action zf-admin-row-action"
+                aria-label="立即检测"
+                :disabled="!testConfigReady"
+                @click="checkOne(row)"
+              >
+                <BeakerIcon aria-hidden="true" />检测
+              </button>
               <el-popconfirm
                 title="确定删除该代理？"
                 confirm-button-text="删除"
@@ -310,13 +306,13 @@
                 @confirm="deleteProxy(row)"
               >
                 <template #reference>
-                  <el-button
-                    link
-                    type="danger"
-                    :icon="TrashIcon"
-                    class="min-h-8 min-w-8"
+                  <button
+                    type="button"
+                    class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
                     aria-label="删除代理"
-                  />
+                  >
+                    <TrashIcon aria-hidden="true" />删除
+                  </button>
                 </template>
               </el-popconfirm>
             </div>
@@ -368,6 +364,7 @@ import useGlobalConfigStore from '~/stores/global-config'
 import { isMobile } from '~/utils'
 import PlusIcon from '~icons/heroicons/plus'
 import PencilIcon from '~icons/heroicons/pencil'
+import PencilSquareIcon from '~icons/heroicons/pencil-square'
 import TrashIcon from '~icons/heroicons/trash'
 import BeakerIcon from '~icons/heroicons/beaker'
 import ArrowPathIcon from '~icons/heroicons/arrow-path'
@@ -379,7 +376,7 @@ defineProps({
   embedded: { type: Boolean, default: false },
 })
 
-const cardBelow = 1060
+const cardBelow = 1160
 const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
   { minWidth: 160 },
   { width: 90, type: 'badge', align: 'center' },
@@ -388,7 +385,7 @@ const tableSkeletonColumns: AdminTableSkeletonColumn[] = [
   { width: 150, align: 'center' },
   { width: 110, type: 'badge', align: 'center' },
   { minWidth: 160 },
-  { width: 120, type: 'actions', actionCount: 3, align: 'center', fixed: 'right' },
+  { width: 204, type: 'buttons', actionCount: 3, align: 'right', fixed: 'right' },
 ]
 
 type HealthState = 'idle' | 'checking' | 'ok' | 'fail'
@@ -700,7 +697,7 @@ onMounted(() => {
 
 .proxy-pool-panel {
   .toolbar {
-    @apply mb-4 flex flex-wrap items-center gap-3;
+    @apply flex flex-wrap items-center gap-3;
 
     .toolbar__search {
       @apply w-full;

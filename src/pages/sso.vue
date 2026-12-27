@@ -1,6 +1,15 @@
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-page px-4 py-8">
-    <AuthCard>
+  <main
+    class="flex min-h-screen items-center justify-center bg-page py-8 max-[360px]:py-3"
+    :class="showSecondFactor || status === 'bind_required' ? 'px-3 max-[343px]:px-2.5' : 'px-4'"
+  >
+    <AuthCard
+      class="flex min-h-[22rem] flex-col justify-center max-[360px]:px-4 sm:min-h-96"
+      :class="{
+        'zf-sso-card--code': showSecondFactor,
+        'zf-sso-card--bind': status === 'bind_required',
+      }"
+    >
       <div v-if="status !== 'bind_required'" class="text-center">
         <div
           v-if="status === 'loading'"
@@ -8,7 +17,12 @@
         >
           <el-icon class="is-loading text-xl"><LoadingIcon /></el-icon>
         </div>
-        <ZIllustration v-else class="mx-auto mb-4" :name="statusIllustration" />
+        <ZIllustration
+          v-else
+          class="mx-auto mb-4"
+          :name="statusIllustration"
+          :compact="showSecondFactor"
+        />
 
         <AuthHeading tag="h1" :title="statusTitle" :description="statusText" />
       </div>
@@ -20,29 +34,45 @@
         <div class="zf-progress-indeterminate" />
       </div>
 
+      <AuthSecondFactorInput
+        v-else-if="showSecondFactor"
+        v-model="code"
+        class="mt-6"
+        mode="page"
+        :busy="submitting"
+        :verified="status === 'success'"
+        :error="codeError"
+        @verify="verifySecondFactor"
+        @back="status === 'success' ? goHome() : goLogin()"
+      />
+
       <div v-else-if="status === 'bind_required'">
         <div class="mb-5 flex items-center gap-3">
-          <div class="zf-icon-tile zf-icon-tile--md">
+          <div class="zf-icon-tile zf-icon-tile--md max-[360px]:hidden">
             <ImageSourceIcon v-if="provider?.icon" :icon="provider.icon" :size="28" />
             <LinkIcon v-else class="h-6 w-6 text-zp" />
           </div>
           <AuthHeading
             tag="h1"
             align="start"
+            class="break-words"
             title="绑定已有 ZFile 账号"
-            :description="provider?.name || provider?.provider"
+            :description="bindingDescription"
           />
         </div>
 
-        <el-alert type="warning" :closable="false" show-icon class="mb-5">
-          <template #title> 该外部账号尚未绑定，请验证并绑定已有 ZFile 账号。 </template>
-        </el-alert>
-
-        <div class="mb-5 rounded-zf-md border border-border-light bg-zf-tile p-3 text-sm">
-          <div class="font-medium text-primary">
-            {{ externalAccount?.displayName || externalAccount?.username || '外部账号' }}
-          </div>
-          <div v-if="externalAccount?.username" class="mt-1 text-secondary">
+        <div
+          class="mb-5 break-words rounded-zf-md border border-border-light bg-zf-tile p-3 text-sm text-regular"
+        >
+          外部账号尚未绑定，请验证已有 ZFile 账号。
+          <div
+            v-if="
+              externalAccount?.username &&
+              externalAccount.displayName &&
+              externalAccount.username !== externalAccount.displayName
+            "
+            class="mt-1 text-secondary"
+          >
             用户名：{{ externalAccount.username }}
           </div>
           <div v-if="externalAccount?.maskedEmail" class="mt-1 text-secondary">
@@ -66,28 +96,42 @@
           :model="bindingForm"
           :rules="bindingRules"
           size="large"
+          label-position="top"
+          hide-required-asterisk
+          class="zf-auth-verification-form"
           @submit.prevent="confirmBinding"
         >
-          <el-form-item prop="username">
+          <el-form-item label="用户名" prop="username">
             <el-input
               ref="usernameInputRef"
               v-model.trim="bindingForm.username"
+              :disabled="submitting || passkeyLoading"
               autocomplete="username"
               placeholder="ZFile 用户名"
               @change="refreshVerifyMode"
             />
           </el-form-item>
-          <el-form-item prop="password">
+          <el-form-item label="密码" prop="password">
             <el-input
               v-model="bindingForm.password"
+              :disabled="submitting || passkeyLoading"
               type="password"
               show-password
               autocomplete="current-password"
               placeholder="ZFile 密码"
             />
           </el-form-item>
-          <el-form-item v-if="requireTwoFactor" prop="twoFactorCode">
-            <el-input v-model.trim="bindingForm.twoFactorCode" placeholder="双因素动态码" />
+          <el-form-item
+            v-if="requireTwoFactor"
+            label="双因素动态码"
+            prop="twoFactorCode"
+            class="zf-auth-verification-form__code"
+          >
+            <AuthSecondFactorInput
+              v-model="bindingForm.twoFactorCode"
+              :busy="submitting || passkeyLoading"
+              :error="codeError"
+            />
           </el-form-item>
           <el-form-item v-if="requireImageCaptcha" prop="captchaCode">
             <div class="flex w-full gap-2">
@@ -115,7 +159,7 @@
             native-type="submit"
             class="zf-btn-hero"
             :loading="submitting"
-            :disabled="isLoginLocked || passkeyLoading"
+            :disabled="bindingDisabled"
           >
             验证并绑定
           </el-button>
@@ -145,19 +189,15 @@
         </template>
       </div>
 
-      <AuthSecondFactorDialog
-        v-if="status === 'second_factor'"
-        :model-value="true"
-        :busy="submitting"
-        :error="secondFactorError"
-        @update:model-value="goLogin"
-        @verify="verifySecondFactor"
-      />
-
-      <el-button v-if="status === 'error'" type="primary" class="zf-btn-hero mt-6" @click="goLogin">
+      <el-button
+        v-else-if="status === 'error'"
+        type="primary"
+        class="zf-btn-hero mt-6"
+        @click="goLogin"
+      >
         返回登录页
       </el-button>
-      <el-button v-if="status === 'success'" class="zf-btn-hero mt-6" @click="goHome">
+      <el-button v-else-if="status === 'success'" class="zf-btn-hero mt-6" @click="goHome">
         立即返回
       </el-button>
     </AuthCard>
@@ -165,7 +205,14 @@
 </template>
 
 <script setup lang="ts">
-import AuthSecondFactorDialog from '~/components/auth/AuthSecondFactorDialog.vue'
+import AuthSecondFactorInput from '~/components/auth/AuthSecondFactorInput.vue'
+import useSecondFactorCode from '~/composables/auth/useSecondFactorCode'
+import type {
+  LoginResult,
+  SsoProviderSummary,
+  SsoExternalAccountSummary,
+  SsoExchangeResult,
+} from '~/types/auth'
 import ZIllustration from '~/components/ZIllustration.vue'
 import { useInputAutofocus } from '~/composables/useInputAutofocus'
 import type { InputInstance, FormInstance, FormRules } from 'element-plus'
@@ -178,7 +225,6 @@ import {
   startSsoPasskeyBindingReq,
   verifySsoSecondFactorReq,
 } from '~/api/home/login'
-import type { PasskeyStartOptions } from '~/api/home/passkey'
 import useLoginVerify from '~/composables/auth/useLoginVerify'
 import useTurnstile from '~/composables/auth/useTurnstile'
 import AuthCard from '~/components/auth/AuthCard.vue'
@@ -196,50 +242,29 @@ import {
 
 type PageStatus = 'loading' | 'success' | 'bind_required' | 'second_factor' | 'error'
 
-interface ProviderSummary {
-  id: number
-  provider: string
-  name: string
-  icon: string
-}
-
-interface ExternalAccountSummary {
-  displayName?: string
-  username?: string
-  maskedEmail?: string
-}
-
-interface LoginResult {
-  token?: string
-  admin?: boolean
-  adminLoginRedirect?: string
-}
-
-interface ExchangeData {
-  action: 'LOGIN_SUCCESS' | 'BIND_REQUIRED' | 'SECOND_FACTOR_REQUIRED' | 'BIND_SUCCESS'
-  loginResult?: LoginResult
-  bindingToken?: string
-  secondFactorToken?: string
-  passwordEnabled?: boolean
-  passkeyEnabled?: boolean
-  provider?: ProviderSummary
-  externalAccount?: ExternalAccountSummary
-}
-
-interface ApiResponse {
-  data: ExchangeData
-}
-
 const toast = useToast()
 const router = useRouter()
 const status = ref<PageStatus>('loading')
 const errorMessage = ref('')
 const successMessage = ref('登录成功，即将跳转到目标页面。')
-const provider = ref<ProviderSummary>()
-const externalAccount = ref<ExternalAccountSummary>()
+const provider = ref<SsoProviderSummary>()
+const externalAccount = ref<SsoExternalAccountSummary>()
 const bindingToken = ref('')
 const secondFactorToken = ref('')
-const secondFactorError = ref('')
+const { code, codeError, codeComplete, codeRequested, resetCode, handleCodeError } =
+  useSecondFactorCode()
+const showSecondFactor = computed(
+  () =>
+    status.value === 'second_factor' || (status.value === 'success' && !!secondFactorToken.value)
+)
+const bindingDescription = computed(() =>
+  [
+    provider.value?.name || provider.value?.provider,
+    externalAccount.value?.displayName || externalAccount.value?.username,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+)
 const submitting = ref(false)
 const passwordEnabled = ref(true)
 const passkeyEnabled = ref(false)
@@ -255,7 +280,7 @@ const turnstileContainerRef = ref<HTMLElement>()
 const bindingForm = reactive({
   username: '',
   password: '',
-  twoFactorCode: '',
+  twoFactorCode: code,
   captchaCode: '',
   captchaUUID: '',
   turnstileToken: '',
@@ -264,7 +289,7 @@ const bindingForm = reactive({
 
 const {
   requireImageCaptcha,
-  requireTwoFactor,
+  requireTwoFactor: modeRequiresCode,
   requireTurnstile,
   turnstileSiteKey,
   isLoginLocked,
@@ -295,6 +320,12 @@ const passkeyAvailable = computed(
   () => passkeyEnabled.value && getWebAuthnEnvironmentStatus().available
 )
 
+const requireTwoFactor = computed(() => modeRequiresCode.value || codeRequested.value)
+const bindingDisabled = computed(
+  () =>
+    isLoginLocked.value || passkeyLoading.value || (requireTwoFactor.value && !codeComplete.value)
+)
+
 const bindingRules: FormRules = {
   username: [{ required: true, message: '请输入 ZFile 用户名', trigger: ['blur', 'change'] }],
   password: [{ required: true, message: '请输入 ZFile 密码', trigger: ['blur', 'change'] }],
@@ -302,22 +333,22 @@ const bindingRules: FormRules = {
 }
 
 const statusTitle = computed(() => {
+  if (showSecondFactor.value) return '完成双因素认证'
   if (status.value === 'success') return '操作成功'
-  if (status.value === 'second_factor') return '完成双因素认证'
   if (status.value === 'error') return '单点登录失败'
   return '正在完成单点登录'
 })
 
 const statusText = computed(() => {
+  if (showSecondFactor.value) return '请输入验证器中的 6 位动态码。'
   if (status.value === 'success') return successMessage.value
-  if (status.value === 'second_factor') return '第三方身份已验证，请输入 ZFile 账号的双因素动态码。'
   if (status.value === 'error') return errorMessage.value || '登录凭证无效或已过期，请重新登录。'
   return '正在校验第三方身份与账号绑定，请稍候。'
 })
 
 const statusIllustration = computed(() => {
+  if (showSecondFactor.value) return 'auth'
   if (status.value === 'success') return 'account-connected'
-  if (status.value === 'second_factor') return 'auth'
   return 'error'
 })
 
@@ -328,8 +359,10 @@ watch(requireImageCaptcha, (enabled) => {
   }
 })
 
+watch(() => bindingForm.username, resetCode)
+
 watch(requireTwoFactor, (enabled) => {
-  if (!enabled) bindingForm.twoFactorCode = ''
+  if (!enabled) resetCode()
 })
 
 watch(turnstileToken, (value) => {
@@ -356,11 +389,15 @@ watch(
 
 const refreshVerifyMode = async () => {
   const captchaWasRequired = requireImageCaptcha.value
-  await loadLoginVerifyMode(bindingForm.username, bindingForm.password)
-  if (captchaWasRequired && requireImageCaptcha.value) {
-    await loadLoginVerifyCodeImgData()
+  try {
+    await loadLoginVerifyMode(bindingForm.username, bindingForm.password)
+    if (captchaWasRequired && requireImageCaptcha.value) {
+      await loadLoginVerifyCodeImgData()
+    }
+    bindingForm.captchaUUID = loginVerifyCodeImgData.value.uuid || ''
+  } catch (error) {
+    if (!getErrorCode(error)) toast.error(getErrorMessage(error, '登录校验状态刷新失败，请重试。'))
   }
-  bindingForm.captchaUUID = loginVerifyCodeImgData.value.uuid || ''
 }
 
 interface RequestErrorLike {
@@ -391,7 +428,7 @@ const applyLoginResult = (loginResult?: LoginResult) => {
   )
 }
 
-const handleExchangeData = (data: ExchangeData) => {
+const handleExchangeData = (data: SsoExchangeResult) => {
   if (data.action === 'LOGIN_SUCCESS') {
     applyLoginResult(data.loginResult)
     return
@@ -407,6 +444,7 @@ const handleExchangeData = (data: ExchangeData) => {
     return
   }
   if (data.action === 'SECOND_FACTOR_REQUIRED') {
+    resetCode()
     secondFactorToken.value = data.secondFactorToken || ''
     status.value = 'second_factor'
     return
@@ -416,21 +454,23 @@ const handleExchangeData = (data: ExchangeData) => {
 }
 
 const confirmBinding = async () => {
+  if (submitting.value || bindingDisabled.value) return
   bindingForm.captchaUUID = loginVerifyCodeImgData.value.uuid || bindingForm.captchaUUID
   const valid = await bindingFormRef.value?.validate().catch(() => false)
-  if (!valid) return
+  if (!valid || submitting.value || bindingDisabled.value) return
   submitting.value = true
   try {
-    const response = (await confirmSsoBindingReq({
+    const response = await confirmSsoBindingReq({
       bindingToken: bindingToken.value,
       loginRequest: { ...bindingForm },
-    })) as ApiResponse
+    })
     handleExchangeData(response.data)
   } catch (error) {
-    toast.error(getErrorMessage(error, '账号验证或绑定失败'))
+    if (!handleCodeError(error)) toast.error(getErrorMessage(error, '账号验证或绑定失败'))
+    bindingForm.captchaCode = ''
     const retryAfterSeconds = getRetryAfterSeconds(error)
     if (retryAfterSeconds > 0) setLoginRetryAfterSeconds(retryAfterSeconds)
-    await refreshVerifyMode().catch(() => {})
+    await refreshVerifyMode()
     if (requireTurnstile.value && turnstileReady.value) await resetTurnstile()
   } finally {
     submitting.value = false
@@ -438,25 +478,23 @@ const confirmBinding = async () => {
 }
 
 const confirmPasskeyBinding = async () => {
+  if (submitting.value || passkeyLoading.value) return
   if (isLoginLocked.value) {
     toast.warning(`登录尝试过于频繁，请在 ${loginRetryAfterText.value} 后重试`)
     return
   }
   passkeyLoading.value = true
   try {
-    const optionsResponse = (await startSsoPasskeyBindingReq(bindingToken.value)) as unknown as {
-      data: PasskeyStartOptions
-    }
-    const options = optionsResponse.data
+    const { data: options } = await startSsoPasskeyBindingReq(bindingToken.value)
     const credential = await getPasskey(options)
-    const response = (await confirmSsoPasskeyBindingReq({
+    const response = await confirmSsoPasskeyBindingReq({
       bindingToken: bindingToken.value,
       passkeyRequest: {
         challenge: options.challenge,
         credentialJson: convertAssertionResponse(credential),
         sessionExpireMinutes: bindingForm.sessionExpireMinutes,
       },
-    })) as ApiResponse
+    })
     handleExchangeData(response.data)
   } catch (error) {
     const err = error as RequestErrorLike
@@ -470,19 +508,21 @@ const confirmPasskeyBinding = async () => {
 
 const verifySecondFactor = async (code: string) => {
   if (submitting.value || status.value !== 'second_factor') return
-  secondFactorError.value = ''
+  codeError.value = ''
   submitting.value = true
   try {
-    const response = (await verifySsoSecondFactorReq({
+    const response = await verifySsoSecondFactorReq({
       secondFactorToken: secondFactorToken.value,
       code,
-    })) as ApiResponse
+    })
     handleExchangeData(response.data)
   } catch (error) {
-    secondFactorError.value = getErrorMessage(error, '双因素认证失败')
     if (['42015', '42023'].includes(getErrorCode(error))) {
-      errorMessage.value = secondFactorError.value
+      errorMessage.value = getErrorMessage(error, '双因素认证失败')
       status.value = 'error'
+    } else if (!handleCodeError(error)) {
+      resetCode()
+      codeError.value = getErrorMessage(error, '双因素认证失败')
     }
   } finally {
     submitting.value = false
@@ -501,7 +541,7 @@ onMounted(async () => {
     return
   }
   try {
-    const response = (await exchangeSsoLoginCodeReq(code)) as ApiResponse
+    const response = await exchangeSsoLoginCodeReq(code)
     handleExchangeData(response.data)
   } catch (error) {
     status.value = 'error'
@@ -514,3 +554,32 @@ onBeforeUnmount(() => {
   cleanupTurnstile()
 })
 </script>
+
+<style scoped>
+.zf-sso-card--code,
+.zf-sso-card--bind {
+  max-width: 336px;
+  padding-inline: clamp(0px, (100% - 282px) / 2, 27px);
+}
+
+@media (max-width: 767px) {
+  .zf-sso-card--code {
+    max-width: 384px;
+  }
+}
+
+@media (min-width: 768px) {
+  .zf-sso-card--code,
+  .zf-sso-card--bind {
+    padding-block: 28px;
+  }
+
+  .zf-sso-card--code {
+    min-height: 344px;
+  }
+
+  .zf-sso-card--bind {
+    max-width: 432px;
+  }
+}
+</style>

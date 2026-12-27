@@ -29,9 +29,11 @@
       >
         <template #description>
           <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span v-if="dnsStatus?.dnsMode === 'custom'">
+            <span v-if="dnsStatus?.dnsMode === 'custom'" class="min-w-0">
               正在使用自定义 DNS
-              <code class="font-mono">{{ dnsStatus.customDnsServer }}</code>
+              <code class="font-mono [overflow-wrap:anywhere]">{{
+                dnsStatus.customDnsServer
+              }}</code>
             </span>
             <span v-else>正在使用系统 DNS</span>
             <span aria-hidden="true">·</span>
@@ -403,7 +405,8 @@ onMounted(() => {
 
 <style scoped>
 .zf-dns-server {
-  @apply rounded-zf-sm border border-border-light bg-zf-tile px-1.5 font-mono text-xs leading-5 text-regular;
+  overflow-wrap: anywhere;
+  @apply min-w-0 max-w-full rounded-zf-sm border border-border-light bg-zf-tile px-1.5 font-mono text-xs leading-5 text-regular;
 }
 
 .zf-dns-result {

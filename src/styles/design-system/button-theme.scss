@@ -149,7 +149,7 @@ html:not(.dark) .el-button--warning.is-link {
               .zf-state__btn--primary
             ):not(.is-text, .is-link, .is-plain, .is-dashed, .is-circle, :active):hover {
             transform: translateY(-1px);
-            box-shadow: var(--zf-shadow-card-hover);
+            box-shadow: var(--zf-shadow-button-hover);
           }
         }
       }

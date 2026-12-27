@@ -4,7 +4,6 @@
     close-on-click-modal
     title="快捷键说明"
     size="lg"
-    top="5vh"
     :show-footer="false"
     destroy-on-close
     dialog-class="zf-shortcut-dialog zf-dialog-fill"

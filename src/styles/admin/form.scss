@@ -136,6 +136,26 @@ $admin-form-item__content-max-width: 768px;
   @apply scroll-mt-28;
 }
 
+// Turnstile 横版至少需要 300px，窄屏时由卡片内外四处留白平分剩余宽度。
+@media (max-width: 399px) {
+  .zf-admin-setting-group__list:has(> .zf-admin-turnstile-row) {
+    --zf-turnstile-gutter: clamp(4px, (100vw - 302px) / 4, 1rem);
+    margin-inline: calc(var(--zf-turnstile-gutter) - 1rem);
+
+    > .zf-admin-turnstile-row {
+      --zf-admin-setting-row-px-sm: var(--zf-turnstile-gutter);
+
+      &.zf-admin-setting-row--child {
+        padding-left: var(--zf-turnstile-gutter);
+
+        &::before {
+          display: none;
+        }
+      }
+    }
+  }
+}
+
 .zf-admin-setting-pad {
   @apply px-5 py-2.5 max-sm:px-4;
 }

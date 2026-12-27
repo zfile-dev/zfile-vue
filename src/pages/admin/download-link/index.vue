@@ -3,7 +3,7 @@
     <AdminSettingLayout>
       <AdminPageHeader title="短链管理" />
 
-      <AdminTablePageLayout :show-tools="false">
+      <AdminTablePageLayout :show-tools="false" :show-pagination="showList && total > 0">
         <template #search>
           <AdminTableFilterBar
             :values="searchParam"
@@ -107,14 +107,15 @@
               <template #reference>
                 <button
                   type="button"
-                  class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+                  class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
                   aria-label="删除短链"
                 >
-                  <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                  <TrashIcon aria-hidden="true" />删除
                 </button>
               </template>
-            </el-popconfirm></div
-        ></DefineRecordActions>
+            </el-popconfirm>
+          </div></DefineRecordActions
+        >
         <ListLoadError
           v-if="loadError"
           :message="loadError"
@@ -178,7 +179,7 @@
               ><AdminExpiryCell :value="row.expireDate" :expired="row.expired"
             /></template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus label="操作" width="52" align="right">
+          <ElTableColumnPlus label="操作" width="88" align="right">
             <template #default="{ row }"><RecordActions :row="row" /></template>
           </ElTableColumnPlus>
           <template #record="{ index, toggle, selected }">
@@ -234,7 +235,7 @@
             </ZEmptyState>
           </template>
         </ElTablePlus>
-        <template v-if="showList" #pagination>
+        <template #pagination>
           <AdminPagination
             v-model:page="searchParam.page"
             v-model:limit="searchParam.limit"
@@ -250,9 +251,9 @@
 <script setup lang="ts">
 import ListLoadError from '~/components/common/ListLoadError.vue'
 import { createReusableTemplate, useElementSize } from '@vueuse/core'
-const cardBelow = 710
+const cardBelow = 752
 const { width: linkWidth } = useElementSize(useTemplateRef('linkPage'))
-const compact = computed(() => linkWidth.value < 972)
+const compact = computed(() => linkWidth.value < 1000)
 const createdWidth = computed(() => (linkWidth.value < 812 ? 100 : 172))
 const [DefineStorage, RecordStorage] = createReusableTemplate<{ row: ShortLinkItem }>()
 const [DefineRecordIdentity, RecordIdentity] = createReusableTemplate<{ row: ShortLinkItem }>()
@@ -319,7 +320,7 @@ const tableSkeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
   { minWidth: 96, type: 'avatar', lines: 2 },
   { width: createdWidth.value, lines: createdWidth.value === 100 ? 3 : 2 },
   { width: 160, lines: 2 },
-  { width: 52, type: 'actions', align: 'right' },
+  { width: 88, type: 'buttons', align: 'right' },
 ])
 
 const searchParam = ref<{

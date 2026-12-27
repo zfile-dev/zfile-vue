@@ -63,6 +63,7 @@ interface GlobalConfig {
   showPathLink: boolean
   tableSize: string
   fileTreeEnabled: boolean
+  standalonePreview: boolean
   rootViewMode: 'all' | 'first' | 'mixed'
   fileClickMode: string
   folderClickMode: string
@@ -115,6 +116,7 @@ interface GlobalConfig {
   customJs?: string
   loginCustomCss?: string
   loginCustomJs?: string
+  fileIconConfig?: string
   previewerPriority?: string
   /** 仪表盘区块 id 顺序；缺省时用前端默认顺序 */
   dashboardSectionOrder?: string[]

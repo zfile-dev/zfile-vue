@@ -6,7 +6,6 @@
     size="sm"
     append-to-body
     close-on-back
-    top="5vh"
     :loading="saveLoading"
     :show-footer="false"
     @update:model-value="(v) => emit('update:visible', v)"

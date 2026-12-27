@@ -127,6 +127,8 @@
 
   <AdminUpdateDialog
     v-model="updateDialogVisible"
+    :releases="dialogReleases"
+    :initial-tab="updateTab"
     :loading="updateLoading"
     :info="updateInfo"
     :error="updateError"
@@ -197,6 +199,8 @@ import useDnsHealthStore from '~/stores/dns-health'
 import useRuntimeEnvStore from '~/stores/runtime-env'
 import AdminStorageRuleSource from '~/components/admin/storage-rule/AdminStorageRuleSource.vue'
 import AdminTopBar from '~/components/admin/layout/AdminTopBar.vue'
+import { releaseGuides } from '~/features/whats-new'
+import type { ReleaseGuide } from '~/types/admin/release-guide'
 import AdminUpdateDialog from '~/components/admin/layout/AdminUpdateDialog.vue'
 import AdminUpdateNotice from '~/components/admin/layout/AdminUpdateNotice.vue'
 import { checkUpdateReq, type UpdateCheckResult } from '~/api/admin/admin-update'
@@ -224,6 +228,20 @@ registerUserPreference({
 const adminUsername = ref('admin')
 const adminNickname = ref('')
 const updateDialogVisible = ref(false)
+const updateTab = ref<'features' | 'log'>('log')
+const dialogReleases = shallowRef<ReleaseGuide[]>([])
+const seenVersion = useStorage('zfile-admin-release-guide:' + import.meta.env.BASE_URL, '')
+const runningVersion = window.__ZFILE_VERSION__ || constant.version
+const guides = computed(() =>
+  releaseGuides(runningVersion, siteConfig.value?.releaseGuideBaseline, seenVersion.value)
+)
+
+const showUpdates = (releases: ReleaseGuide[], tab: 'features' | 'log') => {
+  dialogReleases.value = releases
+  updateTab.value = tab
+  updateDialogVisible.value = true
+}
+
 const updateLoading = ref(false)
 const updateChecked = ref(false)
 const updateInfo = ref<UpdateCheckResult | null>(null)
@@ -236,6 +254,7 @@ const updateNoticeVisible = computed(() => {
   const latestVersion = updateInfo.value?.latestVersion
   return Boolean(
     siteConfig.value?.siteAdminVersionOpenChangeLog &&
+    !updateDialogVisible.value &&
     updateInfo.value?.updateAvailable &&
     latestVersion &&
     dismissedUpdateNoticeVersion.value !== latestVersion &&
@@ -244,7 +263,7 @@ const updateNoticeVisible = computed(() => {
 })
 
 const adminVersion = computed(() => {
-  const currentVersion = updateInfo.value?.currentVersion
+  const currentVersion = updateInfo.value?.currentVersion || runningVersion
   return currentVersion && currentVersion !== 'unknown' ? currentVersion : constant.version
 })
 
@@ -278,7 +297,7 @@ const checkUpdate = (silent = true) => {
 
 const viewUpdateDetails = () => {
   updateNoticeClosed.value = true
-  updateDialogVisible.value = true
+  showUpdates(guides.value.available, 'log')
 }
 
 const dismissUpdateNotice = () => {
@@ -294,6 +313,11 @@ watch(
   () => siteConfig.value?.siteAdminVersionOpenChangeLog,
   (enabled) => {
     if (enabled && !updateChecked.value) {
+      const { unread } = guides.value
+      if (unread.length) {
+        showUpdates(unread, 'features')
+        seenVersion.value = unread[0].version
+      }
       checkUpdate(true)
     }
   },
@@ -437,9 +461,13 @@ const openHomePage = () => {
 
 const openChangeLog = () => {
   if (siteConfig.value?.siteAdminVersionOpenChangeLog) {
-    updateDialogVisible.value = true
+    const { available } = guides.value
+    showUpdates(
+      available,
+      available.length && !updateInfo.value?.updateAvailable ? 'features' : 'log'
+    )
     if (!updateInfo.value && !updateLoading.value) {
-      checkUpdate(false)
+      checkUpdate(updateTab.value === 'features')
     }
   }
 }
@@ -458,59 +486,25 @@ const openChangeLog = () => {
   }
 }
 
-.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]) {
-  @apply relative w-fit text-primary;
-}
-
-.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]::before) {
-  content: '';
-  @apply pointer-events-none absolute -inset-x-1.5 -inset-y-1;
-}
-
-.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]::before),
-.admin-main-content :deep([data-admin-located]:not(h1, h2, h3, h4)) {
-  --zf-locate-edge: inset 0 0 0 1px rgba(var(--el-color-warning-rgb), 0.7);
-  --zf-locate-fill: rgba(var(--el-color-warning-rgb), 0.22);
+.admin-main-content :deep([data-admin-located]) {
   border-radius: var(--zf-radius-md);
-  background-color: var(--zf-locate-fill);
-  box-shadow: var(--zf-locate-edge);
-  animation: zf-admin-locate 3.6s ease-out both;
+  outline: 2px solid var(--el-color-warning);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px rgba(var(--el-color-warning-rgb), 0.18);
 }
 
-/* 设置行有左右留白，左侧标记不会压住标签和输入框。 */
+.admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]) {
+  @apply w-fit;
+}
+
+/* 设置分组会裁切溢出内容，利用行内留白完整显示描边。 */
 .admin-main-content :deep(.zf-admin-setting-row[data-admin-located]),
-.admin-main-content :deep(.zf-admin-status-card[data-admin-located]) {
-  --zf-locate-edge:
-    inset 4px 0 var(--el-color-warning), inset 0 0 0 1px rgba(var(--el-color-warning-rgb), 0.65);
-}
-
-.admin-main-content :deep([data-admin-located] [data-setting-item-title]),
-.admin-main-content :deep([data-admin-located] .el-form-item__label),
-.admin-main-content :deep([data-admin-located] [data-admin-search-target]) {
-  @apply font-semibold text-primary;
-}
-
-@keyframes zf-admin-locate {
-  0%,
-  30% {
-    background-color: rgba(var(--el-color-warning-rgb), 0.34);
-  }
-  48%,
-  85% {
-    background-color: var(--zf-locate-fill);
-    box-shadow: var(--zf-locate-edge);
-  }
-  to {
-    background-color: transparent;
-    box-shadow: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .admin-main-content :deep(:is(h1, h2, h3, h4)[data-admin-located]::before),
-  .admin-main-content :deep([data-admin-located]:not(h1, h2, h3, h4)) {
-    animation: none;
-  }
+.admin-main-content :deep(.zf-admin-status-card[data-admin-located]),
+.admin-main-content :deep([role='tab'][data-admin-located]),
+.admin-main-content :deep(label[data-admin-located]:has([data-admin-search-target])) {
+  border-radius: var(--zf-radius-lg);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 8px rgba(var(--el-color-warning-rgb), 0.18);
 }
 
 .fade-enter-active,

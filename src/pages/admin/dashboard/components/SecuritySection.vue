@@ -39,7 +39,6 @@ const kpis = computed<DashboardSecurityKpi[]>(() => [
     href: '/admin/login-log',
     color: CHART_PALETTE.emerald,
     authorized: true,
-    lockLabel: '',
   },
   {
     label: '今日登录失败',
@@ -48,7 +47,6 @@ const kpis = computed<DashboardSecurityKpi[]>(() => [
     href: '/admin/login-log',
     color: CHART_PALETTE.rose,
     authorized: true,
-    lockLabel: '',
   },
   ...getExtensionContributions('dashboardSecurityKpis').flatMap((kpis) => kpis()),
 ])
@@ -89,15 +87,9 @@ const initialLoading = computed(() => props.loading && !props.data)
             >
               <i-heroicons-lock-closed class="h-4 w-4 sm:h-5 sm:w-5" />
             </span>
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs text-placeholder">{{ kpi.label }}</span>
-                <ProBadge :tier="kpi.proTier" />
-              </div>
-              <div class="mt-1 text-xs text-placeholder">
-                {{ kpi.lockLabel }}为 {{ kpi.proTier === 'max' ? 'Max 版' : 'Pro 版' }}功能
-                <span class="text-placeholder">→</span>
-              </div>
+            <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span class="text-xs text-secondary">{{ kpi.label }}</span>
+              <ProBadge :tier="kpi.proTier" />
             </div>
           </router-link>
 

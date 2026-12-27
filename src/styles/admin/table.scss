@@ -21,6 +21,11 @@
   --el-table-bg-color: rgb(var(--zf-surface-rgb));
   --el-table-tr-bg-color: rgb(var(--zf-surface-rgb));
   --el-table-header-bg-color: rgb(var(--zf-surface-rgb));
+
+  // 在单元格裁切范围内给焦点光晕留出空间，抵消内边距以维持行高。
+  td.el-table__cell > .cell:has(> .el-input, > .el-select) {
+    @apply -my-1 py-1;
+  }
 }
 
 .el-table--border:where(:not(#ListTable)) {
@@ -36,6 +41,16 @@
   .el-table__cell,
   th.el-table__cell {
     border-right: none;
+  }
+}
+
+.zf-admin-layout .zf-admin-table-page:not(.zf-table-page-layout--embedded) {
+  .zf-admin-table-page__search {
+    @apply mb-3;
+  }
+
+  .zf-admin-filter-bar {
+    @apply mb-0;
   }
 }
 
@@ -188,6 +203,34 @@
 
 .zf-admin-row-actions {
   @apply flex items-center justify-end gap-0.5;
+}
+
+.zf-admin-row-action {
+  @apply inline-flex h-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-zf-md px-1.5 text-xs font-medium text-regular focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zp disabled:cursor-not-allowed disabled:opacity-50 max-sm:h-8;
+
+  > svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  &:not(:disabled):hover {
+    @apply bg-zf-hover text-zp;
+  }
+
+  &--primary {
+    @apply bg-zp/10 text-zp;
+
+    &:not(:disabled):hover {
+      @apply bg-zp/15;
+    }
+  }
+
+  &--danger {
+    @apply text-danger;
+
+    &:not(:disabled):hover {
+      @apply bg-danger-soft text-danger;
+    }
+  }
 }
 
 .zf-admin-cell-tools {

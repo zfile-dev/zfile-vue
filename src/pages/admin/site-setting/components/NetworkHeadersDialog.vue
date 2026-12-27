@@ -69,7 +69,7 @@
               </div>
               <code
                 v-if="item.value"
-                class="max-w-full shrink-0 truncate rounded-zf-sm border border-border-light bg-zf-tile px-2 py-1 font-mono text-xs text-primary sm:max-w-[16rem]"
+                class="max-w-full select-all break-all font-mono text-xs leading-5 text-primary sm:max-w-[45%] sm:text-right"
                 :title="item.value"
               >
                 {{ item.value }}

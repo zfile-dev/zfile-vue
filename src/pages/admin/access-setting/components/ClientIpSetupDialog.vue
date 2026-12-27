@@ -6,7 +6,6 @@
     :icon="GlobeAltIcon"
     size="lg"
     dialog-class="zf-dialog-max-h-90 zf-dialog-body-scroll"
-    top="5vh"
     append-to-body
     data-testid="admin-client-ip-setup-dialog"
     @open="handleOpen"

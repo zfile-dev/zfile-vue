@@ -7,6 +7,7 @@ export type AdminTableSkeletonCell =
   | 'input'
   | 'checkbox'
   | 'actions'
+  | 'buttons'
 
 export interface AdminTableSkeletonColumn {
   width?: number

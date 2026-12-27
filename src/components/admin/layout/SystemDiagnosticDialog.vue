@@ -6,7 +6,6 @@
     title="系统诊断"
     aria-label="系统诊断"
     size="xl"
-    top="5vh"
     layout="flush"
     dialog-class="zf-admin-diagnostic-dialog zf-dialog-content-flex-col"
     :show-header="false"
@@ -480,9 +479,8 @@ watch(visible, (opened) => {
   background: var(--zf-hover-bg);
 }
 .zf-admin-diagnostic__sidebar button[aria-pressed='true'] {
-  @apply font-semibold;
-  color: var(--zfile-primary);
-  background: color-mix(in srgb, var(--zfile-primary) 14%, rgb(var(--zf-surface-rgb)));
+  @apply font-semibold text-zp;
+  background: color-mix(in srgb, var(--zfile-primary) 7%, rgb(var(--zf-surface-rgb)));
 }
 .zf-admin-diagnostic__sidebar button[aria-pressed='true'] .zf-admin-diagnostic__category-count {
   color: inherit;

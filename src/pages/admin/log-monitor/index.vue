@@ -320,17 +320,29 @@
       append-to-body
       close-on-click-modal
     >
-      <div v-if="loggers.length > 0">
+      <el-skeleton v-if="levelsLoading" animated :rows="5" />
+      <div v-else-if="loggers.length > 0">
+        <div class="mb-2 flex items-center justify-between gap-2 rounded-zf-md bg-zf-tile p-3">
+          <span class="text-sm text-primary">本次调整有效期</span>
+          <el-select v-model="durationMinutes" aria-label="日志级别有效期" class="!w-36">
+            <el-option label="直到服务重启" :value="0" />
+            <el-option v-for="n in [5, 15, 30, 60]" :key="n" :label="`${n} 分钟`" :value="n" />
+          </el-select>
+        </div>
         <div
           v-for="logger in loggers"
           :key="logger.name"
           class="flex items-center gap-3 border-b border-border-light py-3 last:border-b-0"
         >
-          <code class="min-w-0 flex-1 break-all font-mono text-sm text-primary">
-            {{ logger.name }}
-          </code>
+          <div class="min-w-0 flex-1">
+            <code class="break-all font-mono text-sm text-primary">{{ logger.name }}</code>
+            <p v-if="logger.expiresAt" class="mt-1 text-xs text-secondary">
+              {{ formatLocalDateTime(logger.expiresAt) }} 恢复为 {{ logger.restoreLevel || '继承' }}
+            </p>
+          </div>
           <el-select
-            v-model="logger.level"
+            :model-value="logger.level"
+            :disabled="changingLevel"
             class="!w-28 shrink-0"
             :aria-label="`${logger.name} 日志级别`"
             @change="(val: string) => handleLevelChange(logger.name, val)"
@@ -350,6 +362,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatLocalDateTime } from '~/utils/models/time'
 import useLogMonitor, { LOG_FILTER_LEVELS, MAX_ENTRIES } from '~/composables/admin/useLogMonitor'
 import ZEmptyState from '~/components/ZEmptyState.vue'
 import ZIllustration from '~/components/ZIllustration.vue'
@@ -361,7 +374,9 @@ const {
   logFiles,
   logFilesLoading,
   loggers,
+  levelsLoading,
   availableLevels,
+  durationMinutes,
   activeFile,
   activeLogFile,
   showLevelDrawer,
@@ -380,6 +395,7 @@ const {
   logContainerRef,
   connectionStatus,
   connectionTone,
+  changingLevel,
   handleLevelChange,
   selectFile,
   toggleLevel,

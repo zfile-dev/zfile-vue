@@ -1,22 +1,26 @@
 <template>
-  <div class="zf-header" :class="`zf-header--${headerLayout}`">
+  <div
+    class="zf-header"
+    :class="[`zf-header--${headerLayout}`, { 'zf-header--preview': previewPage }]"
+  >
     <div class="zf-header__global">
       <div class="zf-header__identity">
         <HeaderLogo />
         <span v-if="!isSharePage" class="zf-header__divider" aria-hidden="true" />
         <HeaderStorageSelect
           v-if="!isSharePage"
-          v-model="currentStorageKey"
+          :model-value="currentStorageKey"
           :items="storageList"
           :is-admin="!!storageConfigStore.loginInfo.isAdmin"
+          @update:model-value="selectStorage"
         />
       </div>
-      <div class="zf-header__search-slot">
+      <div v-if="!previewPage" class="zf-header__search-slot">
         <ExtensionSlot name="file-header.search-trigger" />
       </div>
       <div class="zf-header__right">
         <el-tooltip
-          v-if="announcementToggleVisible"
+          v-if="!previewPage && announcementToggleVisible"
           :content="announcementVisible ? '隐藏公告' : '显示公告'"
           placement="bottom"
         >
@@ -81,13 +85,14 @@
           <template v-if="showSearchResult && !isMobile" #breadcrumb-item>
             <ExtensionSlot name="file-header.search-status" :storage-name="currentStorageName" />
           </template>
-          <template v-if="!isSharePage && !showSearchResult" #trailing>
+          <template v-if="!previewPage && !isSharePage && !showSearchResult" #trailing>
             <ExtensionSlot name="file-header.dir-cache-status" />
           </template>
         </Breadcrumb>
-        <ExtensionSlot name="file-header.search-restore" />
+        <ExtensionSlot v-if="!previewPage" name="file-header.search-restore" />
       </div>
       <HeaderActionBar
+        v-if="!previewPage"
         :actions="headerActions"
         :header-layout="headerLayout"
         :storage-name="currentStorageName"
@@ -113,6 +118,7 @@
     :active-storage-key="activeStorageKey"
   />
   <ExtensionSlot
+    v-if="!previewPage"
     name="file-header.search-dialog"
     :header-layout="headerLayout"
     :storage-name="currentStorageName"
@@ -120,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import { isPreviewPage } from '~/utils/preview-page'
 import HeaderLogo from '~/components/file/HeaderLogo.vue'
 import HeaderActionBar from '~/components/layout/HeaderActionBar.vue'
 import ExtensionSlot from '~/components/common/ExtensionSlot.vue'
@@ -144,6 +151,8 @@ import useFileData from '~/composables/file/useFileData'
 const { navigating, refreshPhase } = useFileLoading()
 const accountDialogsRef = ref<InstanceType<typeof HeaderAccountDialogs>>()
 const route = useRoute()
+const router = useRouter()
+const previewPage = computed(() => isPreviewPage(route))
 const storageConfigStore = useStorageConfigStore()
 
 const {
@@ -189,6 +198,11 @@ const { searchAvailable } = useFileHeaderSearch({
   findStorageByKey,
   loadFile: () => loadFile(undefined),
 })
+const selectStorage = (key: string) => {
+  // 预览中的编辑器可能拒绝离开，导航成功后再由路由同步选中项。
+  if (previewPage.value) void router.push('/' + key)
+  else currentStorageKey.value = key
+}
 const headerLayout = computed(() => storageConfigStore.globalConfig.headerLayout)
 const currentStorageName = computed(
   () => storageList.value.find((item) => item.key === currentStorageKey.value)?.name
@@ -294,6 +308,14 @@ const currentStorageName = computed(
   .zf-header--single {
     @apply gap-2 px-4;
     grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(40px, 20vw) 32px auto;
+  }
+}
+@media (min-width: 768px) {
+  .zf-header--single.zf-header--preview {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .zf-header--preview .zf-header__right {
+    grid-column: 3;
   }
 }
 .zf-header__search-row {

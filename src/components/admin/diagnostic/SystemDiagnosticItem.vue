@@ -146,7 +146,7 @@ const statusLabel = computed(() => {
   flex-shrink: 0;
 }
 .zf-admin-diagnostic-item__status--running {
-  color: var(--zfile-primary);
+  @apply text-zp;
 }
 .zf-admin-diagnostic-item__name {
   @apply min-w-0 font-medium;
@@ -185,11 +185,10 @@ const statusLabel = computed(() => {
   margin-top: 5px;
 }
 .zf-admin-diagnostic-item__action {
-  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium;
+  @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium text-zp;
   min-height: 34px;
   padding: 4px 6px;
   border-radius: var(--zf-radius-md);
-  color: var(--zfile-primary);
   font-size: 13px;
 }
 .zf-admin-diagnostic-item__action svg {

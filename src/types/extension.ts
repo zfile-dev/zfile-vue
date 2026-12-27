@@ -26,6 +26,7 @@ export interface FileSearchState {
   searchAction: (searchMode: string) => Promise<void>
   resetSearch: () => void
   suspendSearch: () => void
+  restoreSearch?: () => void
 }
 
 export interface FileHeaderSearchContext {
@@ -123,7 +124,6 @@ export interface DashboardSecurityKpi {
   pro?: boolean
   proTier?: 'pro' | 'max'
   authorized: boolean
-  lockLabel: string
   lockHref?: string
 }
 
@@ -184,6 +184,10 @@ export interface ExtensionContributions {
 }
 
 export type ExtensionSlotName =
+  | 'mcp.personal'
+  | 'mcp.members'
+  | 'mcp.audit'
+  | 'mcp.audit-settings'
   | 'file-header.search-trigger'
   | 'file-header.search-status'
   | 'file-header.search-restore'

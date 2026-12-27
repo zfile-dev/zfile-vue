@@ -2,14 +2,29 @@
   <ZDialog
     v-model="visible"
     close-on-click-modal
-    title="版本更新"
-    top="6vh"
+    :title="
+      showFeatures && releases.length === 1 ? `ZFile ${releases[0].version} 新特性` : '版本更新'
+    "
     size="md"
     dialog-class="zf-dialog-max-w-95"
     append-to-body
+    @closed="navigateToFeature"
   >
-    <div class="max-h-[68vh] overflow-y-auto pr-1" data-dialog-scroll>
-      <div v-if="loading" class="space-y-4 py-2">
+    <ZFilterSegment
+      v-if="releases.length"
+      v-model="tab"
+      class="mb-4"
+      aria-label="版本信息"
+      :options="tabs"
+    />
+    <div
+      :key="tab"
+      :class="releases.length ? 'max-h-[60vh]' : 'max-h-[68vh]'"
+      class="overflow-y-auto pr-1"
+      data-dialog-scroll
+    >
+      <AdminReleaseGuide v-if="showFeatures" :releases="releases" @navigate="selectFeature" />
+      <div v-else-if="loading" class="space-y-4 py-2">
         <el-skeleton :rows="7" animated />
       </div>
 
@@ -136,7 +151,11 @@
     </div>
 
     <template #footer>
-      <div class="flex flex-wrap justify-end gap-2">
+      <div v-if="showFeatures" class="zf-btn-row flex items-center justify-between gap-2">
+        <el-button link type="primary" @click="tab = 'log'">查看更新日志</el-button>
+        <el-button type="primary" @click="visible = false">知道了</el-button>
+      </div>
+      <div v-else class="flex flex-wrap justify-end gap-2">
         <el-button v-if="error" :loading="loading" @click="emit('retry')">重新检测</el-button>
         <el-button v-if="info?.changelogUrl" @click="openUrl(info.changelogUrl)">
           <span class="inline-flex items-center gap-1">
@@ -160,10 +179,17 @@
       </div>
     </template>
   </ZDialog>
+  <AdminLocateHint v-if="hint" v-bind="hint" @close="clear" />
 </template>
 
 <script setup lang="ts">
+import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from 'vue-router'
+import type { Ref } from 'vue'
 import { openPage } from '~/utils'
+import AdminReleaseGuide from './AdminReleaseGuide.vue'
+import AdminLocateHint from '~/components/admin/shared/AdminLocateHint.vue'
+import useAdminLocate from '~/composables/admin/useAdminLocate'
+import type { ReleaseFeature, ReleaseGuide } from '~/types/admin/release-guide'
 import type { UpdateCheckResult, UpdateSection } from '~/api/admin/admin-update'
 import ProBadge from '~/components/admin/shared/ProBadge.vue'
 import useEdition from '~/composables/useEdition'
@@ -181,6 +207,8 @@ const { isProEdition } = useEdition()
 
 const props = defineProps<{
   modelValue: boolean
+  releases: ReleaseGuide[]
+  initialTab: 'features' | 'log'
   loading: boolean
   info: UpdateCheckResult | null
   error: string
@@ -195,6 +223,44 @@ const visible = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value),
 })
+
+const tabs = [
+  { label: '版本新特性', value: 'features' },
+  { label: '更新日志', value: 'log' },
+]
+const tab = ref(props.initialTab)
+const showFeatures = computed(() => props.releases.length > 0 && tab.value === 'features')
+const router = useRouter()
+const route = useRoute()
+const container = inject<Ref<HTMLElement | null>>('adminScrollContainerRef', ref(null))
+const { hint, locate, clear } = useAdminLocate(container)
+let pendingFeature: ReleaseFeature | undefined
+
+watch(() => route.fullPath, clear)
+watch(visible, (open) => {
+  if (open) {
+    clear()
+    pendingFeature = undefined
+    tab.value = props.initialTab
+  }
+})
+
+function selectFeature(feature: ReleaseFeature) {
+  pendingFeature = feature
+  visible.value = false
+}
+
+async function navigateToFeature() {
+  const feature = pendingFeature
+  pendingFeature = undefined
+  if (!feature) return
+  const failure = await router.push({ path: feature.path, query: feature.query })
+  if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+  if (visible.value || route.path !== feature.path) return
+  locate(() => container.value?.querySelector<HTMLElement>(feature.selector), {
+    message: feature.hint,
+  })
+}
 
 const statusKind = computed<UpdateStatusKind>(() => {
   if (!props.info?.versionComparable) return 'incomparable'

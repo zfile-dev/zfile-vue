@@ -37,8 +37,14 @@ declare module 'sortablejs' {
     [key: string]: unknown
   }
 
+  interface SortableInstance {
+    el: HTMLElement
+    destroy(): void
+    option(name: 'disabled', value: boolean): void
+  }
+
   interface SortableStatic {
-    create: (_el: Element, _options?: SortableOptions) => unknown
+    create: (_el: Element, _options?: SortableOptions) => SortableInstance
   }
 
   const Sortable: SortableStatic

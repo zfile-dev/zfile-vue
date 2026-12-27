@@ -81,13 +81,12 @@ $zf-base-theme-vars: (
     zf-shadow-card: (
       0 1px 2px rgb(0 0 0 / 0.04),
       0 2px 6px -1px rgb(0 0 0 / 0.04),
-      0 10px 24px -12px rgb(0 0 0 / 0.1),
     ),
     zf-shadow-card-hover: (
-      0 0 0 1px rgb(15 23 42 / 0.08),
-      0 4px 10px -2px rgb(15 23 42 / 0.06),
-      0 14px 28px -10px rgb(15 23 42 / 0.12),
+      0 1px 3px rgb(15 23 42 / 0.05),
+      0 4px 10px -4px rgb(15 23 42 / 0.11),
     ),
+    zf-shadow-button-hover: 0 2px 4px rgb(0 0 0 / 0.13),
     zf-shadow-frame: (
       0 1px 2px rgb(15 23 42 / 0.04),
     ),
@@ -153,13 +152,12 @@ $zf-base-theme-vars: (
     zf-shadow-card: (
       inset 0 1px 0 rgb(255 255 255 / 0.035),
       0 1px 2px rgb(0 0 0 / 0.45),
-      0 10px 24px -14px rgb(0 0 0 / 0.55),
     ),
     zf-shadow-card-hover: (
-      0 0 0 1px rgb(255 255 255 / 0.11),
       inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 12px 28px -10px rgb(0 0 0 / 0.68),
+      0 3px 9px -3px rgb(0 0 0 / 0.45),
     ),
+    zf-shadow-button-hover: 0 2px 4px rgb(0 0 0 / 0.4),
     zf-shadow-frame: (
       inset 0 1px 0 rgb(255 255 255 / 0.035),
       0 1px 2px rgb(0 0 0 / 0.38),
@@ -345,6 +343,8 @@ $zf-button-vars: (
 );
 
 $zf-file-icon-dark-vars: (
+  zf-file-icon-mount-drawer: #c1802b,
+  zf-file-icon-mount-handle: #ffeab6,
   zf-file-icon-day-display: none,
   zf-file-icon-night-display: inline,
   zf-file-icon-apk-ffffff: #33734c,
@@ -542,6 +542,22 @@ $zf-file-icon-dark-vars: (
   --el-text-color-placeholder: #76787e;
   // 视频舞台恒深：画面需要中性深底衬托，控件在任意画面上可读，不随主题反转
   --zf-video-stage-bg: #0a0a0c;
+}
+
+.zf-icon-preview-light {
+  @each $name, $value in $zf-file-icon-dark-vars {
+    --#{$name}: initial;
+  }
+  --el-text-color-primary: #303133;
+  --el-bg-color: rgb(#{map.get($zf-base-theme-vars, light, zf-surface-rgb)});
+  --el-text-color-secondary: #6b6e75;
+}
+
+.zf-icon-preview-dark {
+  @include zf-emit-vars($zf-file-icon-dark-vars);
+  --el-text-color-primary: #e7e7ea;
+  --el-bg-color: rgb(#{map.get($zf-base-theme-vars, dark, zf-surface-rgb)});
+  --el-text-color-secondary: #b0b0b4;
 }
 
 html.dark {

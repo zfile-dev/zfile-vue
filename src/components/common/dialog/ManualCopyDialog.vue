@@ -5,7 +5,6 @@
     :model-value="visible"
     width="min(90%, 640px)"
     dialog-class="zf-manual-copy-dialog zf-dialog-max-h-80"
-    top="7vh"
     close-on-back
     :show-footer="false"
     @opened="selectContent"

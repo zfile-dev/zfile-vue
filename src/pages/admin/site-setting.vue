@@ -70,7 +70,7 @@ import AdminConfigLoadError from '~/components/admin/shared/AdminConfigLoadError
 import useAdminSettingsForm from '~/composables/admin/useAdminSettingsForm'
 import useSaveValidation, { focusFirstSettingError } from '~/composables/admin/useSaveValidation'
 import { changedFields } from '~/composables/admin/useSnapshotDirty'
-import { getScrollBehavior } from '~/utils/motion'
+import useAdminLocate from '~/composables/admin/useAdminLocate'
 import type { SiteConfigVO } from '~/types/admin-setting'
 import type { SiteAppearanceField, SiteAppearanceScene } from './site-setting/site-fields'
 
@@ -165,21 +165,18 @@ const validation = useSaveValidation<SiteAppearanceField>(() => {
   return errors
 })
 
+const { locate, clear: clearLocation } = useAdminLocate()
 watch(
   [() => route.hash, hasSaved],
-  async ([hash, loaded]) => {
-    if (loaded && hash === '#site-setting-compliance') {
-      if (scene.value === 'admin') {
-        scene.value = 'home'
-        await nextTick()
-      }
-      document.getElementById('site-setting-compliance')?.scrollIntoView({
-        behavior: getScrollBehavior(),
-        block: 'nearest',
-      })
+  ([hash, loaded]) => {
+    if (!loaded || hash !== '#site-setting-compliance') {
+      clearLocation()
+      return
     }
+    if (scene.value === 'admin') scene.value = 'home'
+    locate(() => document.getElementById('site-setting-compliance'))
   },
-  { flush: 'post' }
+  { immediate: true, flush: 'post' }
 )
 
 const serverAddress = ref('')

@@ -42,7 +42,7 @@
         </template>
       </AdminPageHeader>
 
-      <AdminTablePageLayout :show-tools="false">
+      <AdminTablePageLayout :show-tools="false" :show-pagination="showList && total > 0">
         <template #search>
           <AdminTableFilterBar
             :values="searchParam"
@@ -214,10 +214,10 @@
               <template #reference>
                 <button
                   type="button"
-                  class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+                  class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
                   aria-label="删除下载日志"
                 >
-                  <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                  <TrashIcon aria-hidden="true" />删除
                 </button>
               </template>
             </el-popconfirm>
@@ -286,7 +286,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="54" align="right">
+          <el-table-column label="操作" width="88" align="right">
             <template #default="{ row }"><LogActions :row="row" /></template>
           </el-table-column>
           <template #record="{ index, selected, toggle }">
@@ -321,7 +321,7 @@
           </template>
         </ElTablePlus>
 
-        <template v-if="showList" #pagination>
+        <template #pagination>
           <AdminPagination
             v-model:page="searchParam.page"
             v-model:limit="searchParam.limit"
@@ -412,7 +412,7 @@ const tableSkeletonColumns = computed<AdminTableSkeletonColumn[]>(() => [
   { minWidth: 137, type: 'avatar', lines: compact.value ? 3 : 2 },
   ...(compact.value ? [] : [{ minWidth: 104 }, { minWidth: 120 }]),
   { width: 172, lines: compact.value ? 3 : 2 },
-  { width: 54, type: 'actions', align: 'right' },
+  { width: 88, type: 'buttons', align: 'right' },
 ])
 
 interface DownloadTypeMeta {
@@ -580,7 +580,7 @@ const deleteLink = (id: string | number) => {
 }
 
 const { width: logWidth } = useElementSize(useTemplateRef('logPage'))
-const compact = computed(() => logWidth.value < 1000)
+const compact = computed(() => logWidth.value < 1040)
 const [DefineLogIdentity, LogIdentity] = createReusableTemplate<{ row: DownloadLogItem }>()
 const [DefineLogStorage, LogStorage] = createReusableTemplate<{ row: DownloadLogItem }>()
 const [DefineLogResult, LogResult] = createReusableTemplate<{ row: DownloadLogItem }>()

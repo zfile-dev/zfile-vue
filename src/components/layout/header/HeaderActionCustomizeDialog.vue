@@ -4,7 +4,6 @@
     title="自定义操作栏"
     subtitle="拖动调整顺序，点击操作设置位置和显示形式。"
     width="min(90%, 820px)"
-    top="3vh"
     append-to-body
     destroy-on-close
     :form-data="draft"

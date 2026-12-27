@@ -5,7 +5,8 @@ interface HttpErrorPayload {
 
 interface HttpErrorLike {
   data?: HttpErrorPayload | null
-  response?: { data?: HttpErrorPayload | null } | null
+  response?: { status?: number; data?: HttpErrorPayload | null } | null
+  status?: number
   message?: string
 }
 
@@ -21,6 +22,11 @@ export const getErrorCode = (error: unknown): string => {
   const err = asHttpError(error)
   const code = err?.response?.data?.code ?? err?.data?.code
   return code === undefined || code === null ? '' : String(code)
+}
+
+export const getErrorStatus = (error: unknown) => {
+  const err = asHttpError(error)
+  return err?.response?.status ?? err?.status
 }
 
 export const getErrorMessage = (error: unknown, fallback = ''): string => {

@@ -7,7 +7,7 @@ export interface LogFileDescriptor {
 
 export interface LogLevelsResult {
   levels: string[]
-  loggers: Array<{ name: string; level: string }>
+  loggers: LogLogger[]
 }
 
 export interface LogContentResult {
@@ -34,6 +34,8 @@ export interface LogEntry {
 }
 
 export interface LogLogger {
+  expiresAt?: number
+  restoreLevel?: string | null
   name: string
   level: string
 }

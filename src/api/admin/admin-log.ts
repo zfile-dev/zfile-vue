@@ -16,11 +16,15 @@ export const getLogLevelsReq = (): Promise<ApiResponse<LogLevelsResult>> => {
   })
 }
 
-export const setLogLevelReq = (loggerName: string, level: string): Promise<ApiResponse<void>> => {
+export const setLogLevelReq = (
+  loggerName: string,
+  level: string,
+  durationMinutes?: number
+): Promise<ApiResponse<void>> => {
   return axios({
     url: `/api/admin/log/level/${encodeURIComponent(loggerName)}`,
     method: 'post',
-    data: { level },
+    data: { level, durationMinutes },
   })
 }
 

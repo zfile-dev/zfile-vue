@@ -142,13 +142,20 @@ test('地址改回原值后迟到的探测也只属于发起时的配置', async
   assert.equal(probe.testState.value, 'failed')
 })
 
-test('存储源保存成功先更新草稿基准，再跳转新增后的编辑地址', async () => {
+test('新增存储源先更新草稿基准，再进入编辑页，确认配置权限时跳转到该存储源', async () => {
   const events = []
+  let onAction
   const { useStorageEditSubmit } = await load(
     'pages/admin/storage-edit/composables/useStorageEditSubmit.ts',
     {
       '~/api/admin/admin-storage': { saveStorageSettingReq: async () => ({ data: { id: 42 } }) },
-      '~/components/messageBox/messageBox': { default: { confirm: async () => undefined } },
+      '~/components/messageBox/messageBox': {
+        default: {
+          async confirm(_message, _title, options) {
+            onAction = options.callback
+          },
+        },
+      },
     },
     { useToast: () => ({ success() {} }) }
   )
@@ -159,7 +166,7 @@ test('存储源保存成功先更新草稿基准，再跳转新增后的编辑�
     storageItem,
     loading,
     isEditMode: vue.ref(false),
-    router: { replace: (path) => events.push(path) },
+    router: { replace: (path) => events.push(path), push: (path) => events.push(path) },
     handleValidationFailure: () => assert.fail('不应触发校验失败'),
     onSaved: () => {
       assert.equal(storageItem.value.reauthorized, false)
@@ -170,6 +177,8 @@ test('存储源保存成功先更新草稿基准，再跳转新增后的编辑�
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(events, ['saved', '/admin/storage-edit/42'])
   assert.equal(loading.value, false)
+  onAction('confirm')
+  assert.equal(events.at(-1), '/admin/storage-permission/42')
 })
 
 test('账户密码遵循站点最短长度和表单上限，未填写时保留原密码', async () => {
@@ -216,4 +225,37 @@ test('上传设置只提交变动字段，保留其他字段的字节精度和�
     uploadIgnorePatterns: '',
     tusStoragePath: '',
   })
+})
+
+test('重新授权后用当前表单测试，普通编辑按存储源 ID 测试', async (t) => {
+  const calls = []
+  const { useStorageTestConnection } = load(
+    'pages/admin/storage-edit/composables/useStorageTestConnection.ts',
+    {
+      './useStorageProbeRequest': load(
+        'pages/admin/storage-edit/composables/useStorageProbeRequest.ts'
+      ),
+      '~/utils/http-error': load('utils/http-error.ts'),
+      '~/api/admin/admin-storage': {
+        testStorageConnectionByIdReq: async (id) => {
+          calls.push(id)
+          return { data: { success: true } }
+        },
+        testStorageConnectionReq: async (body) => {
+          calls.push(body.type)
+          return { data: { success: true } }
+        },
+      },
+    },
+    { useToast: () => ({}) }
+  )
+  const scope = vue.effectScope()
+  t.after(() => scope.stop())
+  const item = vue.ref({ id: 8, type: 'open115', storageSourceAllParam: {} })
+  const probe = scope.run(() => useStorageTestConnection(item))
+  await probe.testConnection()
+  item.value.reauthorized = true
+  assert.equal(probe.testState.value, 'changed')
+  await probe.testConnection()
+  assert.deepEqual(calls, [8, 'open115'])
 })

@@ -2,6 +2,7 @@ import { computed, inject, onMounted, ref, watch } from 'vue'
 import { checkLoginReq, logoutReq } from '~/api/home/user'
 import { getPasskeyEnabledReq } from '~/api/home/passkey'
 import { get2FASystemEnabledReq } from '~/api/home/user-2fa'
+import { isPreviewPage } from '~/utils/preview-page'
 import useFileData from '~/composables/file/useFileData'
 import useFileOperator from '~/composables/file/useFileOperator'
 import useGalleryViewMode from '~/composables/file/useGalleryViewMode'
@@ -65,7 +66,7 @@ export default function useHeaderController(dialogActions: HeaderDialogActions) 
   const isSharePage = computed(() => route.meta?.guestScene === 'share')
   const clickBreadcrumb = (item: BreadcrumbItem) => {
     if (!item.href) return
-    const isCurrentPath = router.resolve(item.href).path === route.path
+    const isCurrentPath = !isPreviewPage(route) && router.resolve(item.href).path === route.path
     resetSearch()
     void router.push(item.href)
     if (isCurrentPath && !isSharePage.value) loadFile(undefined)

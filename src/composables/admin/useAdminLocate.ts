@@ -1,5 +1,20 @@
 import { inject, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
+import { useEventBus } from '@vueuse/core'
+import { getElementPlusFormItem } from '~/utils/element-plus-form'
 import { getScrollBehavior } from '~/utils/motion'
+
+const resetLocation = Symbol('admin-locate-reset')
+
+function fieldContainer(element: HTMLElement) {
+  if (element.matches('input, textarea, select, [data-storage-field-control]')) {
+    return (
+      getElementPlusFormItem(element) ??
+      element.closest<HTMLElement>('[data-setting-item], [data-admin-search-field]') ??
+      element
+    )
+  }
+  return element
+}
 
 const LOCATE_TIMEOUT_MS = 3000
 const HIGHLIGHT_MS = 3600
@@ -19,6 +34,7 @@ function scrollToTarget(container: HTMLElement, target: HTMLElement) {
 export default function useAdminLocate(
   container = inject<Ref<HTMLElement | null>>('adminScrollContainerRef', ref(null))
 ) {
+  const { on, emit: reset } = useEventBus<void>(resetLocation)
   let frame = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   const hint = shallowRef<{ target: HTMLElement; message?: string }>()
@@ -27,33 +43,43 @@ export default function useAdminLocate(
     cancelAnimationFrame(frame)
     clearTimeout(timer)
     hint.value?.target.removeAttribute('data-admin-located')
-    hint.value?.target.removeAttribute('data-admin-control-located')
     hint.value = undefined
+  }
+
+  // 同一页面的搜索、路由和分组导航各有定位实例，新的定位需取消上一个实例的计时器。
+  on(clear)
+  onScopeDispose(clear)
+
+  const mark = (target: HTMLElement, message?: string, persistent = false) => {
+    target.setAttribute('data-admin-located', '')
+    hint.value = { target, message }
+    if (!persistent)
+      timer = setTimeout(() => target.removeAttribute('data-admin-located'), HIGHLIGHT_MS)
+  }
+
+  const outline = (element: HTMLElement) => {
+    reset()
+    mark(fieldContainer(element))
   }
 
   const locate = (
     resolve: () => HTMLElement | null | undefined,
-    options: { message?: string; control?: boolean } = {}
+    options: { message?: string; persistent?: boolean } = {}
   ) => {
-    clear()
+    reset()
     const deadline = performance.now() + LOCATE_TIMEOUT_MS
     let previous: HTMLElement | undefined
     let previousTop = 0
     const check = () => {
       const root = container.value
-      const target = resolve()
+      const element = resolve()
+      const target = element && fieldContainer(element)
       if (root && target && root.contains(target) && target.getClientRects().length) {
         const top = target.getBoundingClientRect().top
         // 异步组件和切页动画可能替换节点，等布局稳定后只滚动一次。
         if (previous === target && Math.abs(previousTop - top) < 1) {
           scrollToTarget(root, target)
-          hint.value = { target, message: options.message }
-          if (options.control) {
-            target.setAttribute('data-admin-control-located', '')
-          } else {
-            target.setAttribute('data-admin-located', '')
-            timer = setTimeout(() => target.removeAttribute('data-admin-located'), HIGHLIGHT_MS)
-          }
+          mark(target, options.message, options.persistent)
           return
         }
         previous = target
@@ -66,6 +92,18 @@ export default function useAdminLocate(
     frame = requestAnimationFrame(check)
   }
 
-  onScopeDispose(clear)
-  return { locate, clear, hint }
+  return { locate, outline, clear, hint }
+}
+
+export function useAdminSettingAnchor(id: string) {
+  const route = useRoute()
+  const { locate, clear } = useAdminLocate()
+  watch(
+    () => route.hash,
+    (hash) => {
+      if (hash === '#' + id) locate(() => document.getElementById(id))
+      else clear()
+    },
+    { immediate: true, flush: 'post' }
+  )
 }

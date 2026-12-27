@@ -197,7 +197,9 @@ const measureTable = (laneLeft: number, laneRight: number): BootShellTableMetric
   const name = cellOf('zf-file-table__col-name')?.getBoundingClientRect()
   const time = cellOf('zf-file-table__col-time')?.getBoundingClientRect()
   const sizeCell = cellOf('zf-file-table__col-size')
-  const sizeInner = sizeCell?.querySelector('.cell')
+  const sizeInner =
+    table.querySelector('.el-table__body .zf-file-table__col-size .cell') ??
+    sizeCell?.querySelector('.cell')
   const sizePadding = sizeInner ? parseFloat(getComputedStyle(sizeInner).paddingRight) || 0 : 0
   return {
     head: round(headerRect?.height || 41),

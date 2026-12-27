@@ -30,8 +30,8 @@
         </p>
       </div>
 
-      <div class="proxy-test-setting-list">
-        <div class="proxy-test-setting-row proxy-test-setting-row--url">
+      <div class="space-y-4">
+        <div>
           <div class="text-sm font-medium text-primary">测试目标地址</div>
           <p class="mt-0.5 text-xs leading-5 text-secondary">
             使用稳定、无需登录的 HTTPS 地址，请勿包含敏感参数。
@@ -48,7 +48,7 @@
           />
         </div>
 
-        <div class="proxy-test-setting-row">
+        <div class="flex items-center justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="text-sm font-medium text-primary">连接超时</div>
             <p class="mt-0.5 text-xs text-secondary">等待代理建立连接的最长时间</p>
@@ -68,7 +68,7 @@
           </el-input-number>
         </div>
 
-        <div class="proxy-test-setting-row">
+        <div class="flex items-center justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="text-sm font-medium text-primary">响应超时</div>
             <p class="mt-0.5 text-xs text-secondary">连接成功后等待目标响应的最长时间</p>
@@ -174,23 +174,9 @@ const onSave = () => {
 </script>
 
 <style scoped lang="scss">
-@use '../storage/setting-dropdown' as sd;
-
 .proxy-test-target-trigger {
   .proxy-test-target-trigger__dot {
     @apply ml-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-zp;
   }
-}
-
-.proxy-test-setting-list {
-  @include sd.list;
-}
-
-.proxy-test-setting-row {
-  @include sd.row;
-}
-
-.proxy-test-setting-row--url {
-  @apply block;
 }
 </style>

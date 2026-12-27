@@ -20,14 +20,11 @@
         </el-button>
       </template>
 
-      <div class="zf-admin-setting-pad space-y-4">
+      <div class="zf-admin-setting-pad">
         <AdminRadioCardGroup
           :model-value="diagnostics.backendMode"
           :options="addressStrategies"
           :label="diagnostics.isSeparated ? '后端服务地址策略' : '服务地址策略'"
-          :selected-class="
-            (option) => (option.value === 'auto' ? autoCardActiveClass : manualCardActiveClass)
-          "
           class="gap-3 lg:grid-cols-2"
           card-class="gap-2 rounded-zf-lg p-4"
           data-admin-search-field="后端服务地址"
@@ -83,7 +80,7 @@
 
               <div
                 v-else-if="diagnostics.proxyComparison"
-                class="space-y-2 rounded-zf-md border border-warning/35 bg-warning-soft p-2.5 text-xs"
+                class="space-y-2 rounded-zf-md bg-warning-soft p-2.5 text-xs"
                 @click.stop
               >
                 <div class="flex items-center justify-between gap-2">
@@ -98,7 +95,7 @@
                     怎么修
                   </button>
                 </div>
-                <div class="space-y-1 font-mono text-[11px]">
+                <div class="space-y-1 font-mono text-xs">
                   <div class="flex items-center gap-2">
                     <span class="w-12 shrink-0 font-sans text-secondary">当前访问</span>
                     <span class="min-w-0 truncate text-primary">
@@ -136,7 +133,7 @@
                     class="text-xs font-medium text-zp hover:underline"
                     @click="handleAction('apply-backend-manual')"
                   >
-                    无法改反代？切换右侧手动指定 →
+                    切换到手动指定
                   </button>
                 </div>
               </div>
@@ -157,13 +154,13 @@
                 <div
                   v-for="issue in diagnostics.backendIssues"
                   :key="issue.id"
-                  class="flex flex-wrap items-center justify-between gap-2 rounded-zf-md border px-2.5 py-1.5 text-xs"
+                  class="flex flex-wrap items-center justify-between gap-2 rounded-zf-md px-2.5 py-1.5 text-xs"
                   :class="
                     issue.severity === 'danger'
-                      ? 'border-danger/30 bg-danger-soft text-danger'
+                      ? 'bg-danger-soft text-danger'
                       : issue.severity === 'warning'
-                        ? 'border-warning/35 bg-warning-soft text-warning'
-                        : 'border-border-light bg-zf-tile text-secondary'
+                        ? 'bg-warning-soft text-warning'
+                        : 'bg-zf-tile text-secondary'
                   "
                   role="alert"
                 >
@@ -207,89 +204,69 @@
             </div>
           </template>
         </AdminRadioCardGroup>
+      </div>
 
-        <!-- 分离部署：前端页面地址（桌面端左右双列对齐上方卡片） -->
-        <div
-          v-if="diagnostics.isSeparated"
-          class="rounded-zf-lg border p-4"
-          :class="frontCardBorderClass"
-          data-admin-search-field="前端页面地址"
-          data-admin-search-keywords="站点域名 frontDomain 前端域名 Passkey SSO"
+      <AdminSettingRow
+        v-if="diagnostics.isSeparated"
+        title="前端页面地址"
+        label-for="frontDomain"
+        description="用于 SSO 登录后跳回、Passkey 域名校验与错误页跳转。"
+        data-admin-search-field="前端页面地址"
+        data-admin-search-keywords="站点域名 frontDomain 前端域名 Passkey SSO"
+      >
+        <template #action>
+          <ZStatusBadge size="sm" :type="frontBadgeType" dot>{{ frontBadgeLabel }}</ZStatusBadge>
+        </template>
+        <el-form-item prop="frontDomain" label="" class="mb-0 min-w-[min(14rem,100%)] flex-1">
+          <el-input
+            id="frontDomain"
+            v-model="config.frontDomain"
+            placeholder="例如：https://pan.example.com"
+            clearable
+          >
+            <template #prefix>
+              <GlobeAltIcon class="h-4 w-4 text-placeholder" aria-hidden="true" />
+            </template>
+          </el-input>
+        </el-form-item>
+        <el-button
+          v-if="frontOrigin && normalizeBaseUrl(config.frontDomain) !== frontOrigin"
+          size="default"
+          type="primary"
+          plain
+          class="shrink-0"
+          @click="handleAction('apply-front-origin')"
         >
-          <div class="grid gap-3 lg:grid-cols-2 lg:items-start">
-            <div class="min-w-0 space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <label for="frontDomain" class="text-sm font-semibold text-primary">
-                  前端页面地址
-                </label>
-                <ZStatusBadge size="sm" :type="frontBadgeType" dot>{{
-                  frontBadgeLabel
-                }}</ZStatusBadge>
-              </div>
-              <p class="text-xs leading-5 text-secondary">
-                用于 SSO 登录后跳回、Passkey 域名校验与错误页跳转。
-              </p>
-            </div>
-
-            <div class="min-w-0 space-y-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <el-form-item
-                  prop="frontDomain"
-                  label=""
-                  class="mb-0 min-w-[min(14rem,100%)] flex-1"
-                >
-                  <el-input
-                    id="frontDomain"
-                    v-model="config.frontDomain"
-                    placeholder="例如：https://pan.example.com"
-                    clearable
-                  >
-                    <template #prefix>
-                      <GlobeAltIcon class="h-4 w-4 text-placeholder" aria-hidden="true" />
-                    </template>
-                  </el-input>
-                </el-form-item>
-                <el-button
-                  v-if="frontOrigin && normalizeBaseUrl(config.frontDomain) !== frontOrigin"
-                  size="default"
-                  type="primary"
-                  plain
-                  class="shrink-0"
-                  @click="handleAction('apply-front-origin')"
-                >
-                  填入当前域名
-                </el-button>
-              </div>
-
-              <div
-                v-for="issue in diagnostics.frontendIssues"
-                :key="issue.id"
-                class="flex flex-wrap items-center justify-between gap-2 rounded-zf-md border px-3 py-1.5 text-xs"
-                :class="
-                  issue.severity === 'danger'
-                    ? 'border-danger/30 bg-danger-soft text-danger'
-                    : 'border-warning/35 bg-warning-soft text-warning'
-                "
-                role="alert"
-              >
-                <span>{{ issue.description }}</span>
-                <button
-                  v-if="issue.primaryAction"
-                  type="button"
-                  class="shrink-0 font-medium underline"
-                  @click="handleAction(issue.primaryAction.id)"
-                >
-                  {{ issue.primaryAction.label }}
-                </button>
-              </div>
-            </div>
+          填入当前域名
+        </el-button>
+        <template v-if="diagnostics.frontendIssues.length" #extra>
+          <div
+            v-for="issue in diagnostics.frontendIssues"
+            :key="issue.id"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-zf-md px-3 py-1.5 text-xs"
+            :class="
+              issue.severity === 'danger'
+                ? 'bg-danger-soft text-danger'
+                : 'bg-warning-soft text-warning'
+            "
+            role="alert"
+          >
+            <span>{{ issue.description }}</span>
+            <button
+              v-if="issue.primaryAction && issue.primaryAction.id !== 'apply-front-origin'"
+              type="button"
+              class="shrink-0 font-medium underline"
+              @click="handleAction(issue.primaryAction.id)"
+            >
+              {{ issue.primaryAction.label }}
+            </button>
           </div>
-        </div>
-
-        <!-- 合并部署存在残留前端域名时显示清理条 -->
+        </template>
+      </AdminSettingRow>
+      <div v-else class="zf-admin-setting-pad">
         <div
-          v-else-if="config.frontDomain"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-zf-lg border border-warning/35 bg-warning-soft px-3.5 py-2.5 text-xs"
+          v-if="config.frontDomain"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-zf-md bg-warning-soft px-3.5 py-2.5 text-xs"
         >
           <div class="min-w-0 flex-1 text-regular">
             <span class="font-medium text-warning">合并部署无需前端地址：</span>
@@ -326,6 +303,7 @@
 <script setup lang="ts">
 import AdminRadioCardGroup from '~/components/admin/shared/AdminRadioCardGroup.vue'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
+import AdminSettingRow from '~/components/admin/shared/AdminSettingRow.vue'
 import ZStatusBadge from '~/components/ZStatusBadge.vue'
 import ZCopyButton from '~/components/ZCopyButton.vue'
 import NetworkHeadersDialog from './NetworkHeadersDialog.vue'
@@ -469,30 +447,6 @@ const overallBadgeType = computed(() => {
     default:
       return 'info'
   }
-})
-
-const autoCardActiveClass = computed(() => {
-  if (!diagnostics.value.proxyConsistent || diagnostics.value.proxyIssue?.id === 'probe-failed') {
-    return 'border-warning/50 bg-warning/5'
-  }
-  return 'border-zp bg-zp/5'
-})
-
-const manualCardActiveClass = computed(() => {
-  if (diagnostics.value.backendIssues.some((i) => i.severity === 'danger')) {
-    return 'border-danger/50 bg-danger/5'
-  }
-  return 'border-zp bg-zp/5'
-})
-
-const frontCardBorderClass = computed(() => {
-  if (diagnostics.value.frontendIssues.some((i) => i.severity === 'danger')) {
-    return 'border-danger/40 bg-danger/5'
-  }
-  if (diagnostics.value.frontendIssues.some((i) => i.severity === 'warning')) {
-    return 'border-warning/45 bg-warning/5'
-  }
-  return 'border-border-light bg-surface'
 })
 
 const frontBadgeType = computed(() => {

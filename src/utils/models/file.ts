@@ -30,19 +30,28 @@ export const fileSizeFilter = (
   return fileSizeFormat(bytes)
 }
 
-export const getFileIconName = (file: { type: string; name: string }): string => {
+export const getFileIconName = (file: {
+  type: string
+  name: string
+  displayName?: string
+  fileType?: string
+}): string => {
   if (file.type === 'BACK' || file.type === 'FOLDER' || file.type === 'ROOT') {
     return file.type.toLowerCase()
   }
 
-  const fileSuffix = getFileSuffix(file.name)
+  const effectiveName = file.displayName || file.name
+  const fileSuffix = getFileSuffix(effectiveName)
 
   const suffixIcon = constant.getFileIconName(fileSuffix)
   if (suffixIcon) {
     return suffixIcon
   }
 
-  const fileType = getFileType(file.name)
+  const previewIcon = file.fileType ? constant.getFileIconName(file.fileType) : null
+  if (previewIcon) return previewIcon
+
+  const fileType = getFileType(effectiveName)
   const categoryIcon = fileType ? constant.getFileIconName(fileType) : null
   if (categoryIcon) {
     return categoryIcon

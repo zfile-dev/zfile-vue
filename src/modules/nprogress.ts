@@ -1,9 +1,10 @@
 import NProgress from 'nprogress'
 import { router } from './router'
+import { prefersReducedMotion } from '~/utils/motion'
 
 export default () => {
   router.beforeEach(() => {
-    NProgress.start()
+    if (!prefersReducedMotion()) NProgress.start()
   })
   router.afterEach(() => {
     NProgress.done()

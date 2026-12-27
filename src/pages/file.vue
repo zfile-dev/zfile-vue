@@ -1,5 +1,14 @@
 <template>
+  <FilePreviewPage
+    v-if="previewPage"
+    :from-search="fromPreviewSearch"
+    :pending="refreshingSources || (!errorState && (loading || directoryConfigState === 'pending'))"
+    :failure="previewFailure"
+    :ready="directoryConfigState === 'ready'"
+    @retry="retryPreview"
+  />
   <div
+    v-else
     :class="[pageBodyClass, { 'is-loading': initialLoading || skeletonLoading }]"
     :style="fileGutterStyle"
     data-file-surface
@@ -36,7 +45,7 @@
         </AdminNoticeBanner>
         <CardReadme display-mode="top" />
 
-        <FileListSummary>
+        <FileListSummary :aligned="tableView">
           <template #leading>
             <FileTreeTrigger
               v-if="tree?.ready && !tree.open"
@@ -47,6 +56,14 @@
               @click="tree.expand"
             />
             <DialogReadme />
+            <span
+              v-if="tableView"
+              class="zf-file-index__summary-icon flex size-8 shrink-0 items-center justify-center text-regular"
+              aria-hidden="true"
+            >
+              <i-lucide-folder v-if="currentStorageKey" class="size-4" />
+              <i-lucide-hard-drive v-else class="size-4" />
+            </span>
           </template>
         </FileListSummary>
         <div
@@ -58,7 +75,7 @@
 
         <Transition name="zf-view-fade" @before-leave="markViewLeaving">
           <TableFileView
-            v-if="!fileDataStore.imgMode && zfileSettingCache.view.type === 'table'"
+            v-if="tableView"
             class="zf-file-view"
             data-file-view
             :gutter="fileGutterPx"
@@ -106,6 +123,12 @@
 </template>
 
 <script setup lang="ts">
+import { isPreviewPage, previewErrors } from '~/utils/preview-page'
+import useFileSearch from '~/composables/file/useFileSearch'
+import usePreviewReturn from '~/composables/file/usePreviewReturn'
+const FilePreviewPage = defineAsyncComponent(
+  () => import('~/components/file/preview/FilePreviewPage.vue')
+)
 import AdminNoticeBanner from '~/components/admin/shared/AdminNoticeBanner.vue'
 import FilePreviewDialogs from '~/components/file/preview/FilePreviewDialogs.vue'
 import { normalizeAbsolutePath } from '~/utils'
@@ -141,7 +164,7 @@ import useFileLongPressEvent from '~/composables/file/useFileLongPressEvent'
 useFileLongPressEvent(fileIndexBodyRef)
 
 import useFileData from '~/composables/file/useFileData'
-const { loadFile, cancelDirectoryLoad, configFailure } = useFileData()
+const { loadFile, cancelDirectoryLoad, directoryConfigState, configFailure } = useFileData()
 import useFilePwd from '~/composables/file/useFilePwd'
 const { hasSavedPassword } = useFilePwd()
 import useFileLoading from '~/composables/file/useFileLoading'
@@ -166,7 +189,8 @@ import useRouterData from '~/composables/useRouterData'
 const { storageKey: currentStorageKey, currentPath } = useRouterData()
 import useHeaderStorageList from '~/composables/header/useHeaderStorageList'
 import { shouldShowStorageRoot } from '~/utils/root-view'
-const { storageList, storageListLoaded } = useHeaderStorageList()
+const { storageList, storageListLoaded, mountTree, findStorageByKey, loadStorageSourceList } =
+  useHeaderStorageList()
 
 import useFileUpload from '~/composables/file/upload/useFileUpload'
 import { getExtension } from '~/extensions/registry'
@@ -174,6 +198,9 @@ const { onUploadBatchFinished } = useFileUpload()
 
 import useSetting from '~/composables/header/useSetting'
 const { zfileSettingCache } = useSetting()
+const tableView = computed(
+  () => !fileDataStore.imgMode && zfileSettingCache.value.view.type === 'table'
+)
 
 import useFileInteractionConfig from '~/composables/file/useFileInteractionConfig'
 const { toolbarEnabled } = useFileInteractionConfig()
@@ -235,6 +262,7 @@ const MobileActionBar = defineAsyncComponent(() => import('~/components/file/Mob
 import useFileShare from '~/composables/file/useFileShare'
 const { setCreateShareDialogRef } = useFileShare()
 const createShareDialogRef = ref()
+watch(createShareDialogRef, () => setCreateShareDialogRef(createShareDialogRef))
 
 const isPathSelfOrDescendant = (
   base: string | null | undefined,
@@ -252,12 +280,14 @@ const isPathSelfOrDescendant = (
   return normalizedTarget.startsWith(prefix)
 }
 
+let refreshAfterPreview = false
 let disposeUploadBatchFinishedListener: (() => void) | undefined
 
 onBeforeMount(() => {
   if (!currentStorageKey.value && storageListLoaded.value) {
     const waitingForFirstStorage =
       storageList.value.length > 0 &&
+      !mountTree.value.enabled &&
       !shouldShowStorageRoot(storageConfigStore.globalConfig.rootViewMode, storageList.value.length)
     loading.value = waitingForFirstStorage
     return
@@ -276,7 +306,6 @@ onBeforeMount(() => {
 
 onMounted(() => {
   nextTick(() => requestAnimationFrame(removeBootShell))
-  setCreateShareDialogRef(createShareDialogRef)
   disposeUploadBatchFinishedListener = onUploadBatchFinished((payload) => {
     const targets = payload?.successTargets ?? []
     const beforeReload = getExtension('fileUploadFinished')?.(targets) ?? Promise.resolve()
@@ -296,7 +325,9 @@ onMounted(() => {
         })
 
         if (shouldRefreshCurrentDir) {
-          loadFile()
+          // 后台上传完成时不能卸载仍在编辑的文件或打断播放。
+          if (previewPage.value) refreshAfterPreview = true
+          else loadFile()
         }
       })
   })
@@ -305,10 +336,41 @@ onMounted(() => {
 onBeforeUnmount(() => {
   rootRequest?.abort()
   cancelDirectoryLoad()
+  setCreateShareDialogRef(null)
   disposeUploadBatchFinishedListener?.()
 })
 
 const route = useRoute()
+const previewPage = computed(() => isPreviewPage(route))
+const previewFailure = computed(() => {
+  const mode = errorState.value?.mode ?? configFailure.value?.mode
+  return mode && previewErrors[mode]
+})
+const refreshingSources = ref(false)
+const retryPreview = async () => {
+  if (refreshingSources.value) return
+  // 存储源未获授权时 loadFile 会跳过请求，需要先刷新可用存储源列表。
+  if (storageListLoaded.value && !findStorageByKey(currentStorageKey.value)) {
+    const path = route.fullPath
+    refreshingSources.value = true
+    try {
+      await loadStorageSourceList()
+    } finally {
+      refreshingSources.value = false
+    }
+    if (route.fullPath !== path) return
+  }
+  loadFile()
+}
+const search = useFileSearch()
+const { showSearchResult, suspendSearch } = search
+const fromPreviewSearch = usePreviewReturn(
+  fileIndexBodyRef,
+  computed(
+    () => !fileListPending.value && !errorState.value && directoryConfigState.value === 'ready'
+  ),
+  search
+)
 let rootRequest: AbortController | undefined
 let resolvedSource: string | undefined
 
@@ -338,7 +400,13 @@ const loadInitialDirectory = async () => {
   loadFile({ init: true })
 }
 
-watch([currentStorageKey, currentPath], () => void loadInitialDirectory())
+watch([currentStorageKey, currentPath, previewPage], ([key, path, preview], [oldKey, oldPath]) => {
+  const fromSearch = preview && showSearchResult.value
+  if (fromSearch) suspendSearch()
+  if (key !== oldKey || path !== oldPath) void loadInitialDirectory()
+  else if (fromSearch || (!preview && refreshAfterPreview)) loadFile()
+  refreshAfterPreview = false
+})
 
 watch(
   () => [route.query.locate, route.query.locateType],
@@ -398,6 +466,10 @@ watch(fileListPending, (val, oldVal) => {
 
 <style lang="scss" scoped>
 @use '../components/file/file-page-layout.scss';
+
+:deep(.file-readme-dialog-wrapper) + .zf-file-index__summary-icon {
+  display: none;
+}
 
 .zf-file-index__content--natural-flow {
   @apply min-h-0;

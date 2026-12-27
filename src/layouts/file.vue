@@ -1,12 +1,12 @@
 <template>
   <el-container v-if="loadedConfig">
-    <el-header>
+    <el-header v-show="!previewFullscreen">
       <FileHeader />
     </el-header>
     <el-main :class="'el-main-' + activeLayout">
       <router-view />
     </el-main>
-    <el-footer>
+    <el-footer v-show="!previewFullscreen">
       <FileFooter />
     </el-footer>
     <DownloadTaskPanel v-if="downloadTaskPanelMounted" />
@@ -15,6 +15,7 @@
 
 <script setup lang="ts">
 import { stripTrailingSlash } from '~/utils'
+import { previewFullscreenKey } from '~/composables/file/usePreviewPage'
 import { useActiveFileLayout } from '~/composables/file/useFilePageLayout'
 import FileFooter from '~/components/layout/FileFooter.vue'
 import FileHeader from '~/components/layout/FileHeader.vue'
@@ -60,6 +61,8 @@ onBeforeMount(() => {
 
 let router = useRouter()
 let route = useRoute()
+const previewFullscreen = ref(false)
+provide(previewFullscreenKey, previewFullscreen)
 
 let loadedConfig = ref(false)
 
