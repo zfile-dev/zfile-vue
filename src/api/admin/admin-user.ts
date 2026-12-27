@@ -46,10 +46,13 @@ export const updateUserEnableReq = (id: UserId, enable: boolean): Promise<ApiRes
   })
 }
 
-export const saveOrUpdateUserReq = async (data?: RequestData): Promise<ApiResponse<UserDetail>> => {
+export const saveOrUpdateUserReq = async (
+  data: RequestData,
+  editId?: UserId
+): Promise<ApiResponse<UserDetail>> => {
   return requestWithEncryptedPasswords(
     {
-      url: '/api/admin/user/saveOrUpdate',
+      url: editId === undefined ? '/api/admin/user/saveOrUpdate' : `/api/admin/user/${editId}/edit`,
       method: 'post',
       data,
     },

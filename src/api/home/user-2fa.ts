@@ -15,6 +15,7 @@ export const get2FAStatusReq = (): Promise<ApiResponse<TwoFactorStatus>> => {
 export const setup2FAReq = (): Promise<ApiResponse<TwoFactorSetupResult>> => {
   return axios({
     url: '/user/2fa/setup',
+    config: { showDefaultMsg: false },
     method: 'get',
   })
 }
@@ -22,6 +23,7 @@ export const setup2FAReq = (): Promise<ApiResponse<TwoFactorSetupResult>> => {
 export const verify2FAReq = (data: TwoFactorVerifyPayload): Promise<ApiResponse<void>> => {
   return axios({
     url: '/user/2fa/verify',
+    config: { showDefaultMsg: false },
     method: 'post',
     data,
   })

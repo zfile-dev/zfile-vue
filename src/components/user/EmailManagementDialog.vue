@@ -7,7 +7,6 @@
     class="zf-dialog--mobile-90"
     dialog-class="zf-email-manage-dialog"
     size="sm"
-    top="7vh"
     :loading="submitting"
     :show-footer="false"
     title="邮箱管理"
@@ -20,6 +19,14 @@
       <el-skeleton :rows="2" animated />
     </section>
 
+    <div
+      v-else-if="loadFailed"
+      class="mb-4 flex items-center gap-2 text-sm text-secondary"
+      role="alert"
+    >
+      邮箱状态加载失败
+      <el-button link type="primary" @click="loadEmail">重试</el-button>
+    </div>
     <section v-else-if="currentEmail" class="zf-email-manage-dialog__current">
       <span class="zf-email-manage-dialog__current-icon">
         <i-heroicons-check-badge v-if="emailVerified" class="h-5 w-5" />
@@ -44,6 +51,7 @@
 
     <el-form
       ref="formRef"
+      :disabled="emailLoading || loadFailed"
       :model="form"
       :rules="rules"
       label-position="top"
@@ -98,7 +106,13 @@
     <template #footer="{ close }">
       <div class="flex justify-end gap-3">
         <el-button class="min-w-24" :disabled="submitting" @click="close">取消</el-button>
-        <el-button type="primary" class="min-w-24" :loading="submitting" @click="submit">
+        <el-button
+          type="primary"
+          class="min-w-24"
+          :disabled="emailLoading || loadFailed"
+          :loading="submitting"
+          @click="submit"
+        >
           保存邮箱
         </el-button>
       </div>
@@ -117,6 +131,7 @@ import { bindEmailReq, getCurrentUserEmailReq, sendBindEmailCodeReq } from '~/ap
 import { useCodeCountdown } from '~/composables/auth/useCodeCountdown'
 import EnvelopeIcon from '~icons/heroicons/envelope'
 
+const emit = defineEmits<{ change: [] }>()
 const toast = useToast()
 const formRef = ref()
 const { visible, closeDialog, openDialog } = useDialogFn(formRef)
@@ -130,6 +145,7 @@ const pendingEmail = ref('')
 const emailVerified = ref(false)
 const hasPassword = ref(false)
 const emailLoading = ref(true)
+const loadFailed = ref(false)
 const sending = ref(false)
 const submitting = ref(false)
 const { countdown, startCountdown } = useCodeCountdown()
@@ -156,6 +172,7 @@ const rules: FormRules = {
 }
 
 const loadEmail = async () => {
+  loadFailed.value = false
   const previousFocus = document.activeElement
   emailLoading.value = true
   try {
@@ -165,6 +182,8 @@ const loadEmail = async () => {
     emailVerified.value = res.data?.emailVerified === true
     hasPassword.value = res.data?.hasPassword === true
     form.email = pendingEmail.value || currentEmail.value
+  } catch {
+    loadFailed.value = true
   } finally {
     emailLoading.value = false
   }
@@ -207,12 +226,14 @@ const submit = async () => {
     await bindEmailReq({ ...form })
     toast.success('邮箱绑定成功')
     closeDialog()
+    emit('change')
   } finally {
     submitting.value = false
   }
 }
 
 const isCurrentEmail = () =>
+  emailVerified.value &&
   Boolean(currentEmail.value) &&
   form.email.trim().toLowerCase() === currentEmail.value.toLowerCase()
 

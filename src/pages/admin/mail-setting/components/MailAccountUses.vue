@@ -8,6 +8,7 @@
     :changed-count="changes.sectionChanged('mail-account-uses')"
   >
     <AdminSettingRow
+      id="mail-email-login"
       title="邮箱验证码登录"
       :label-for="loginId"
       control-width="auto"
@@ -71,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAdminSettingAnchor } from '~/composables/admin/useAdminLocate'
 import { useId } from 'vue'
 import UserCircleIcon from '~icons/heroicons/user-circle'
 import AdminSettingGroup from '~/components/admin/shared/AdminSettingGroup.vue'
@@ -91,4 +93,6 @@ const registrationLinkLabel = computed(() =>
       ? '未启用注册，前往开放注册功能'
       : '前往注册设置'
 )
+
+useAdminSettingAnchor('mail-email-login')
 </script>

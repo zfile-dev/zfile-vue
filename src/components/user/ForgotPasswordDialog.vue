@@ -6,7 +6,6 @@
     class="zf-dialog--mobile-90"
     dialog-class="zf-forgot-password-dialog zf-dialog-max-h-80"
     size="sm"
-    top="5vh"
     title="找回密码"
     subtitle="验证账号邮箱后重新设置登录密码"
     :icon="KeyIcon"

@@ -2,7 +2,6 @@
   <ZDialog
     show-full-btn
     :model-value="modelValue"
-    top="5vh"
     width="75%"
     dialog-class="zf-user-link-manager-dialog zf-dialog-fill"
     :show-footer="false"

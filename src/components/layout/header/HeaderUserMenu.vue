@@ -16,6 +16,7 @@
           <i-lucide-user-cog class="h-4 w-4 shrink-0" aria-hidden="true" />
           前往后台
         </el-dropdown-item>
+        <ExtensionSlot v-if="!isAdmin" name="mcp.personal" />
         <template v-if="!ldapManaged">
           <el-dropdown-item
             v-if="passwordEnabled !== false && allowsLogin(loginPolicy, 'password')"
@@ -60,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import ExtensionSlot from '~/components/common/ExtensionSlot.vue'
 import { allowsLogin } from '~/utils/login-policy'
 const props = defineProps<{
   passwordEnabled?: boolean

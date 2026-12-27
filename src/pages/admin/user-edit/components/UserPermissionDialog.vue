@@ -4,7 +4,6 @@
     show-full-btn
     :form-data="formData"
     append-to-body
-    top="5vh"
     :size="target === 'row' && rows.length > 1 ? 'xl' : 'lg'"
     dialog-class="zf-user-permission-dialog-panel zf-dialog-max-w-95 zf-dialog-content-flex-col"
   >

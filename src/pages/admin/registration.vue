@@ -117,6 +117,7 @@
         <AdminSettingRow
           v-if="config.registrationTurnstileEnabled && showGuardRows"
           title="Cloudflare Turnstile"
+          class="zf-admin-turnstile-row"
           data-admin-search-anchor="注册时要求"
           block
         >
@@ -135,7 +136,7 @@
               >在 Cloudflare 控制台创建 Turnstile 站点后获得。</span
             >
           </template>
-          <div class="pl-8">
+          <div class="min-[400px]:pl-8">
             <AdminSettingFieldRow class="!py-0">
               <AdminSettingField
                 label="Site Key"
@@ -178,27 +179,25 @@
                   "
                 />
               </AdminSettingField>
+              <AdminSettingField
+                v-if="isTurnstileVerificationRequired"
+                label="配置验证"
+                required
+                hint="配置有变动，保存前需完成一次验证。"
+                :error="validation.errorOf('turnstileVerify')"
+              >
+                <div class="flex flex-col items-start gap-1">
+                  <div v-if="turnstileError" class="text-sm text-danger" role="alert">
+                    {{ turnstileError }}
+                    <el-button link type="primary" @click="retryTurnstile">重试</el-button>
+                  </div>
+                  <div ref="turnstileContainerRef" class="min-h-16 w-full min-w-0" />
+                  <div v-if="turnstileLoading" class="text-sm text-secondary">
+                    正在加载 Turnstile…
+                  </div>
+                </div>
+              </AdminSettingField>
             </AdminSettingFieldRow>
-
-            <AdminSettingField
-              v-if="isTurnstileVerificationRequired"
-              label="配置验证"
-              required
-              hint="配置有变动，保存前需完成一次验证。"
-              :error="validation.errorOf('turnstileVerify')"
-              class="mt-4"
-            >
-              <div class="flex flex-col items-start gap-1">
-                <div v-if="turnstileError" class="text-sm text-danger" role="alert">
-                  {{ turnstileError }}
-                  <el-button link type="primary" @click="retryTurnstile">重试</el-button>
-                </div>
-                <div ref="turnstileContainerRef" class="min-h-16 min-w-[300px] max-w-full" />
-                <div v-if="turnstileLoading" class="text-sm text-secondary">
-                  正在加载 Turnstile…
-                </div>
-              </div>
-            </AdminSettingField>
           </div>
         </AdminSettingRow>
 

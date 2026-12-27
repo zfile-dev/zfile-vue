@@ -1,49 +1,47 @@
 <template>
   <ZDialog
     v-model="visible"
-    :form-data="showCreateForm ? newBatchForm : undefined"
+    :form-data="newBatchForm"
     :title="dialogTitle"
+    :icon="TicketIcon"
+    :before-close="
+      (done) => {
+        if (!generating) done()
+      }
+    "
     size="xxl"
+    layout="flush"
     append-to-body
-    dialog-class="zf-dialog-max-w-95"
+    dialog-class="zf-dialog-max-w-95 zf-dialog-max-h-90"
     :show-footer="false"
   >
-    <div v-if="!activeBatch" class="space-y-4">
-      <ZSettingItem compact class="flex-wrap">
-        <template #description>
-          当前共
-          <strong class="font-mono text-primary">{{ batchesReady ? batches.length : '—' }}</strong>
-          个批次， 剩余可注册次数
-          <strong class="font-mono text-warning">{{ availableUses ?? '—' }}</strong> 次
-        </template>
-        <el-button
-          type="primary"
-          :icon="showCreateForm ? ChevronUpIcon : PlusIcon"
-          @click="showCreateForm = !showCreateForm"
-        >
-          {{ showCreateForm ? '收起表单' : '新建批次' }}
-        </el-button>
-      </ZSettingItem>
-
+    <div v-if="!activeBatch" class="zf-invite-manager">
       <transition name="el-zoom-in-top" @after-enter="focusFirstInput">
-        <div v-if="showCreateForm" class="space-y-3 rounded-zf-md border border-zp/30 bg-zp/5 p-4">
-          <div class="flex items-center justify-between text-xs font-bold text-zp">
-            <span>新建邀请码批次</span>
-            <el-button size="small" text @click="showCreateForm = false">取消</el-button>
+        <section v-if="showCreateForm" class="px-5 py-5 sm:px-8 sm:py-6">
+          <div class="mb-4 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-primary">新建批次</h3>
+            <el-button link :disabled="generating" @click="collapseForm">
+              收起<ChevronUpIcon class="ml-1 size-4" aria-hidden="true" />
+            </el-button>
           </div>
           <el-form
             ref="createFormRef"
             :model="newBatchForm"
             :rules="createRules"
+            :disabled="generating"
+            size="large"
             label-position="top"
+            require-asterisk-position="right"
+            scroll-to-error
             class="zf-dialog-form"
+            @submit.prevent="confirmCreateBatch"
           >
-            <div class="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-3">
+            <div class="zf-invite-fields">
               <el-form-item label="批次名称" prop="name">
                 <el-input
                   ref="nameInputRef"
                   v-model.trim="newBatchForm.name"
-                  placeholder="如：2026 夏季活动"
+                  placeholder="如：夏季活动"
                 />
               </el-form-item>
               <el-form-item label="生成数量" prop="count">
@@ -51,173 +49,134 @@
                   v-model="newBatchForm.count"
                   :min="1"
                   :max="1000"
+                  :precision="0"
                   :controls="false"
                   align="left"
                   class="!w-full"
-                />
+                >
+                  <template #suffix>个</template>
+                </el-input-number>
               </el-form-item>
               <el-form-item label="单码使用次数" prop="maxUsesPerCode">
                 <el-input-number
                   v-model="newBatchForm.maxUsesPerCode"
                   :min="1"
                   :max="100"
+                  :precision="0"
                   :controls="false"
                   align="left"
                   class="!w-full"
-                />
+                >
+                  <template #suffix>次</template>
+                </el-input-number>
               </el-form-item>
-            </div>
-            <div class="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2">
               <el-form-item label="到期时间" prop="expiresAt">
                 <el-date-picker
                   v-model="newBatchForm.expiresAt"
                   type="datetime"
                   :disabled-date="disablePastDate"
-                  placeholder="留空表示永不过期"
+                  :popper-options="{
+                    modifiers: [
+                      {
+                        name: 'preventOverflow',
+                        options: { padding: 8, altAxis: true, tether: false },
+                      },
+                    ],
+                  }"
+                  :popper-style="{
+                    maxHeight: 'calc(100dvh - 16px)',
+                    maxWidth: 'calc(100vw - 16px)',
+                    overflow: 'auto',
+                  }"
+                  placeholder="留空则永不过期"
                   class="[--el-date-editor-width:100%]"
                 />
               </el-form-item>
-              <el-form-item label="备注说明" prop="remark">
-                <el-input
-                  v-model="newBatchForm.remark"
-                  placeholder="用于管理员标记此批次用途（选填）"
-                />
+              <el-form-item label="备注" prop="remark">
+                <el-input v-model="newBatchForm.remark" placeholder="选填" />
               </el-form-item>
             </div>
-            <div class="flex justify-end">
-              <el-button type="primary" :loading="generating" @click="confirmCreateBatch">
-                立即生成
-              </el-button>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-sm text-secondary" aria-live="polite">
+                <UserGroupIcon class="size-5 text-zp" aria-hidden="true" />
+                本批次最多可注册
+                <strong class="text-lg font-semibold tabular-nums text-zp">{{
+                  batchCapacity
+                }}</strong>
+                次
+              </div>
+              <div class="zf-btn-row ml-auto flex items-center gap-2">
+                <el-button text @click="cancelCreate">取消</el-button>
+                <el-button
+                  type="primary"
+                  native-type="submit"
+                  :icon="PlusIcon"
+                  :loading="generating"
+                  >生成邀请码</el-button
+                >
+              </div>
             </div>
           </el-form>
-        </div>
+        </section>
       </transition>
 
-      <DefineBatchStatus v-slot="{ row }">
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <ZStatusBadge v-if="row.exhausted" size="sm">已耗尽</ZStatusBadge>
-          <el-switch
-            v-else
-            v-model="row.enabled"
-            :disabled="!!batchError"
-            size="small"
-            :aria-label="`启用批次 ${row.name}`"
-            @change="changeBatchEnabled(row)"
-          />
-          <ZStatusBadge v-if="isInviteBatchExpired(row, now.getTime())" size="sm" type="danger"
-            >已过期</ZStatusBadge
+      <div
+        class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-light px-5 py-3 sm:px-8"
+        :class="showCreateForm && 'border-t bg-zf-tile sm:py-4'"
+      >
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-semibold text-primary">批次列表</h3>
+          <span
+            class="rounded-zf-sm bg-border-light px-2 py-0.5 text-xs font-semibold text-regular"
+            >{{ batchesReady ? batches.length : '—' }}</span
           >
         </div>
-      </DefineBatchStatus>
-      <DefineBatchActions v-slot="{ row }">
-        <el-button link type="primary" size="small" :icon="EyeIcon" @click="activeBatch = row">
-          查看码
-        </el-button>
-        <el-popconfirm
-          :title="`确定删除批次「${row.name}」（#${row.id}）？其中邀请码与使用记录将一并删除。`"
-          confirm-button-text="删除"
-          confirm-button-type="danger"
-          cancel-button-text="取消"
-          width="240"
-          @confirm="deleteBatch(row)"
+        <el-button
+          v-if="!showCreateForm"
+          ref="createButton"
+          class="order-last ml-auto max-sm:order-none"
+          type="primary"
+          :icon="PlusIcon"
+          :loading="generating"
+          @click="showCreateForm = true"
+          >新建批次</el-button
         >
-          <template #reference>
-            <el-button :disabled="!!batchError" link type="danger" size="small" :icon="TrashIcon"
-              >删除</el-button
-            >
-          </template>
-        </el-popconfirm>
-      </DefineBatchActions>
+        <div
+          class="flex items-center gap-1.5 text-sm text-secondary"
+          :class="showCreateForm ? 'ml-auto' : 'max-sm:w-full'"
+        >
+          剩余可注册
+          <strong class="text-lg font-semibold tabular-nums text-zp">{{
+            availableUses ?? '—'
+          }}</strong>
+          次
+        </div>
+      </div>
       <ListLoadError
         v-if="batchError"
+        class="mx-5 my-4 sm:mx-8"
         :message="batchError"
         :has-data="batches.length > 0"
         :retrying="loadingBatches"
         @retry="loadBatches"
       />
-      <ElTablePlus
+      <InviteBatchTable
         v-if="!batchError || batches.length"
-        v-loading="loadingBatches"
-        :card-below="1030"
-        :data="batches"
-        border
-        size="small"
-        max-height="450"
-      >
-        <InviteBatchColumn prop="name" label="批次名称" min-width="170" />
-        <InviteBatchColumn prop="remark" label="备注" min-width="130" show-overflow-tooltip />
-        <InviteBatchColumn label="消耗进度" width="150">
-          <template #default="{ row }">
-            <div class="space-y-1">
-              <div class="flex justify-between text-xs">
-                <span>已用 {{ row.usedCount }}</span>
-                <span class="text-secondary">总 {{ row.maxUseCount }}</span>
-              </div>
-              <el-progress
-                :percentage="
-                  row.maxUseCount > 0
-                    ? Math.min(100, Math.round((row.usedCount / row.maxUseCount) * 100))
-                    : 0
-                "
-                :show-text="false"
-                :status="row.usedCount >= row.maxUseCount ? 'exception' : undefined"
-              />
-            </div>
-          </template>
-        </InviteBatchColumn>
-        <InviteBatchColumn label="单码使用次数" prop="maxUsesPerCode" width="110" align="center" />
-        <InviteBatchColumn label="到期时间" width="160">
-          <template #default="{ row }">
-            <span v-if="row.expiresAt" class="font-mono text-xs">{{
-              serverTimeToLocal(row.expiresAt)
-            }}</span>
-            <ZStatusBadge v-else size="sm">永不过期</ZStatusBadge>
-          </template>
-        </InviteBatchColumn>
-        <InviteBatchColumn label="状态" width="160" align="center">
-          <template #default="{ row }"><BatchStatus :row="row" /> </template>
-        </InviteBatchColumn>
-        <InviteBatchColumn label="操作" width="150" align="center" fixed="right">
-          <template #default="{ row }"><BatchActions :row="row" /> </template>
-        </InviteBatchColumn>
-
-        <template #record="{ index }">
-          <div class="space-y-2 text-sm">
-            <div class="flex items-start justify-between gap-3">
-              <span class="min-w-0 break-all font-medium text-primary">{{
-                batches[index].name
-              }}</span>
-              <BatchStatus :row="batches[index]" />
-            </div>
-            <p v-if="batches[index].remark" class="break-all text-xs text-secondary">
-              {{ batches[index].remark }}
-            </p>
-            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-regular">
-              <span>已用 {{ batches[index].usedCount }} / {{ batches[index].maxUseCount }} 次</span>
-              <span>单码 {{ batches[index].maxUsesPerCode }} 次</span>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs text-secondary">{{
-                batches[index].expiresAt
-                  ? serverTimeToLocal(batches[index].expiresAt) + ' 到期'
-                  : '永不过期'
-              }}</span>
-              <div class="flex gap-3"><BatchActions :row="batches[index]" /></div>
-            </div>
-          </div>
-        </template>
-        <template #empty>{{ loadingBatches ? '正在加载邀请码批次…' : '暂无邀请码批次' }}</template>
-      </ElTablePlus>
+        :batches="batches"
+        :loading="loadingBatches"
+        :disabled="!!batchError || generating"
+        :pending="pendingBatches"
+        :now="now.getTime()"
+        @toggle="changeBatchEnabled"
+        @view="activeBatch = $event"
+        @remove="deleteBatch"
+      />
     </div>
 
-    <div v-else class="space-y-4">
+    <div v-else class="space-y-4 px-5 py-5 sm:px-8">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div class="flex items-center gap-2">
-          <el-button :icon="ArrowLeftIcon" @click="activeBatch = null"> 返回批次列表 </el-button>
-          <span class="text-secondary">/</span>
-          <span class="text-sm font-bold text-primary"> {{ activeBatch.name }} · 邀请码明细 </span>
-        </div>
-        <div class="flex items-center gap-2">
+        <el-button :icon="ArrowLeftIcon" @click="activeBatch = null">返回批次列表</el-button>
+        <div class="zf-btn-row flex items-center gap-2">
           <el-button :disabled="!codes.length" @click="copyAllCodes">复制全部</el-button>
           <el-button :disabled="!codes.length" @click="downloadCsv">导出 CSV</el-button>
         </div>
@@ -234,14 +193,13 @@
         v-loading="loadingCodes"
         :data="codes"
         :empty-text="loadingCodes ? '正在加载邀请码…' : '暂无邀请码'"
-        border
-        size="small"
+        size="default"
         max-height="450"
       >
         <InviteCodeColumn label="邀请码" min-width="220">
           <template #default="{ row }">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-xs">{{ row.code || row.maskedCode }}</span>
+            <div class="flex items-center gap-2">
+              <span class="break-all font-mono text-sm">{{ row.code || row.maskedCode }}</span>
               <ZCopyButton :text="row.code || row.maskedCode" label="邀请码" />
             </div>
           </template>
@@ -292,7 +250,7 @@
             <span class="text-xs">{{ row.lastUsedAt || '未使用' }}</span>
           </template>
         </InviteCodeColumn>
-        <InviteCodeColumn label="操作" width="90" align="center" fixed="right">
+        <InviteCodeColumn label="操作" width="88" align="right" fixed="right">
           <template #default="{ row }">
             <el-popconfirm
               title="确定删除该邀请码？相关使用记录将一并删除。"
@@ -303,7 +261,12 @@
               @confirm="deleteCode(row)"
             >
               <template #reference>
-                <el-button link type="danger" size="small" :icon="TrashIcon">删除</el-button>
+                <button
+                  type="button"
+                  class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
+                >
+                  <TrashIcon aria-hidden="true" />删除
+                </button>
               </template>
             </el-popconfirm>
           </template>
@@ -376,7 +339,7 @@
 import ListLoadError from '~/components/common/ListLoadError.vue'
 import { getErrorMessage } from '~/utils/http-error'
 import { ElTableColumn as TableColumn } from 'element-plus'
-import type { InputInstance } from 'element-plus'
+import type { ButtonInstance, FormInstance, InputInstance } from 'element-plus'
 import { useInputAutofocus } from '~/composables/useInputAutofocus'
 import ZInfoCard from '~/components/ZInfoCard.vue'
 import ZDrawer from '~/components/common/dialog/ZDrawer.vue'
@@ -396,7 +359,7 @@ import {
 import { copyToClipboard } from '~/utils'
 import { formatServerTime, serverTimeToLocal } from '~/utils/server-time'
 import { useInviteRows } from './useInviteRows'
-import { createReusableTemplate, useNow } from '@vueuse/core'
+import { useNow } from '@vueuse/core'
 import {
   countAvailableInviteUses,
   isInviteBatchExpired,
@@ -404,11 +367,12 @@ import {
 } from '~/utils/registration-invite'
 import ZCopyButton from '~/components/ZCopyButton.vue'
 import { buildCsvBlob, downloadBlob } from '~/utils/download'
-import ZSettingItem from '~/components/ZSettingItem.vue'
+import InviteBatchTable from './InviteBatchTable.vue'
 import ZStatusBadge from '~/components/ZStatusBadge.vue'
 import PlusIcon from '~icons/heroicons/plus'
 import ChevronUpIcon from '~icons/heroicons/chevron-up'
-import EyeIcon from '~icons/heroicons/eye'
+import TicketIcon from '~icons/heroicons/ticket'
+import UserGroupIcon from '~icons/heroicons/user-group'
 import TrashIcon from '~icons/heroicons/trash'
 import ArrowLeftIcon from '~icons/heroicons/arrow-left'
 
@@ -437,7 +401,9 @@ onScopeDispose(() => {
   batchRequest++
 })
 const generating = ref(false)
-const createFormRef = ref()
+const createFormRef = ref<FormInstance>()
+const createButton = ref<ButtonInstance>()
+const pendingBatches = reactive(new Set<number>())
 
 const {
   rows: codes,
@@ -470,13 +436,31 @@ watch(
   { flush: 'sync' }
 )
 
-const newBatchForm = reactive({
-  name: '',
+const defaultBatch = () => ({
+  name: `邀请码批次 ${new Date().toLocaleDateString()}`,
   count: 10,
   maxUsesPerCode: 1,
   expiresAt: null as Date | null,
   remark: '',
 })
+
+const newBatchForm = reactive(defaultBatch())
+const batchCapacity = computed(() =>
+  newBatchForm.count && newBatchForm.maxUsesPerCode
+    ? newBatchForm.count * newBatchForm.maxUsesPerCode
+    : '—'
+)
+
+const collapseForm = async () => {
+  showCreateForm.value = false
+  await nextTick()
+  createButton.value?.ref?.focus()
+}
+
+const cancelCreate = () => {
+  Object.assign(newBatchForm, defaultBatch())
+  collapseForm()
+}
 
 const disablePastDate = (date: Date) => date.getTime() < new Date().setHours(0, 0, 0, 0)
 
@@ -505,7 +489,7 @@ watch(availableUses, (count) => emit('batchesUpdated', count))
 
 const dialogTitle = computed(() => {
   if (activeBatch.value) {
-    return `${activeBatch.value?.name || '邀请码'} · 明细列表`
+    return `${activeBatch.value?.name || '邀请码'} · 邀请码明细`
   }
   return '邀请码管理'
 })
@@ -529,16 +513,23 @@ const loadBatches = async () => {
 }
 
 const changeBatchEnabled = async (batch: InviteBatchVO) => {
+  if (pendingBatches.has(batch.id)) return
+  pendingBatches.add(batch.id)
+  const enabled = !batch.enabled
   try {
-    await updateInviteBatchEnabledReq(batch.id, batch.enabled)
-    toast.success(batch.enabled ? '批次已启用' : '批次已停用')
+    await updateInviteBatchEnabledReq(batch.id, enabled)
+    const current = batches.value.find((item) => item.id === batch.id)
+    if (current) current.enabled = enabled
+    toast.success(enabled ? '批次已启用' : '批次已停用')
   } catch {
-    batch.enabled = !batch.enabled
+    // 请求层已提示失败，开关继续显示已保存的状态。
+  } finally {
+    pendingBatches.delete(batch.id)
   }
 }
 
 const confirmCreateBatch = async () => {
-  if (!(await createFormRef.value?.validate().catch(() => false))) return
+  if (!(await createFormRef.value?.validate().catch(() => false)) || generating.value) return
   generating.value = true
   try {
     const res = await generateInviteBatchReq({
@@ -549,9 +540,10 @@ const confirmCreateBatch = async () => {
     showCreateForm.value = false
     plainCodesVisible.value = true
     toast.success(`成功生成批次「${newBatchForm.name}」`)
+    Object.assign(newBatchForm, defaultBatch())
     await loadBatches()
-  } catch (err) {
-    console.error('[InviteAssetDialog] 生成邀请码批次失败:', err)
+  } catch {
+    // 请求层已提示失败，保留输入以便重试。
   } finally {
     generating.value = false
   }
@@ -639,11 +631,7 @@ watch(visible, (val) => {
   activeBatch.value = null
   if (val) {
     showCreateForm.value = false
-    newBatchForm.name = `邀请码批次 ${new Date().toLocaleDateString()}`
-    newBatchForm.count = 10
-    newBatchForm.maxUsesPerCode = 1
-    newBatchForm.expiresAt = null
-    newBatchForm.remark = ''
+    Object.assign(newBatchForm, defaultBatch())
     loadBatches()
   }
 })
@@ -652,9 +640,45 @@ onMounted(() => {
   loadBatches()
 })
 
-const [DefineBatchStatus, BatchStatus] = createReusableTemplate<{ row: InviteBatchVO }>()
-const [DefineBatchActions, BatchActions] = createReusableTemplate<{ row: InviteBatchVO }>()
-const InviteBatchColumn = TableColumn<InviteBatchVO>
 const InviteCodeColumn = TableColumn<InviteCodeVO>
 const InviteUsageColumn = TableColumn<InviteUsageVO>
 </script>
+
+<style scoped>
+.zf-invite-manager {
+  container: invite / inline-size;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.zf-invite-fields {
+  @apply grid grid-cols-2 gap-x-4 gap-y-6;
+}
+
+.zf-invite-fields > :is(:first-child, :nth-child(4), :last-child) {
+  grid-column: 1 / -1;
+}
+
+@container invite (min-width: 640px) {
+  .zf-invite-fields {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+
+  .zf-invite-fields > :is(:first-child, :nth-child(4)) {
+    grid-column: auto;
+  }
+
+  .zf-invite-fields > :last-child {
+    grid-column: span 2;
+  }
+}
+
+@container invite (min-width: 1040px) {
+  .zf-invite-fields {
+    grid-template-columns: 1.06fr 9rem 9.5rem 15rem 1fr;
+  }
+
+  .zf-invite-fields > :last-child {
+    grid-column: auto;
+  }
+}
+</style>

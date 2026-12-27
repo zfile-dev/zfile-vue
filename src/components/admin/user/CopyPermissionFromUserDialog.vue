@@ -9,7 +9,6 @@
     icon-tone="success"
     :size="mode === 'storage' ? 'lg' : 'sm'"
     dialog-class="zf-dialog-max-w-95"
-    top="5vh"
   >
     <div class="space-y-5">
       <section>

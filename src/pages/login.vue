@@ -292,6 +292,7 @@
   <AuthSecondFactorDialog
     v-model="otpOpen"
     :busy="loading"
+    :feedback="otpFeedback"
     :error="otpError"
     @verify="confirmOtp"
   />
@@ -457,6 +458,11 @@ const rememberedLoginSnapshot = {
 }
 
 const loading = ref(false)
+const otpVerified = ref(false)
+const otpFeedback = computed(() => {
+  if (otpVerified.value) return 'verified'
+  return otpOpen.value && loading.value ? 'verifying' : undefined
+})
 const loginFormRef = ref()
 
 const usernameInputRef = ref()
@@ -757,6 +763,7 @@ const handleLoginSuccess = ({
   adminLoginRedirect?: string
   passwordExpired?: boolean
 }) => {
+  otpVerified.value = otpOpen.value && Boolean(formData.value.twoFactorCode)
   otpOpen.value = false
   setToken(token as string, selectOnlyThisOption.value)
 
@@ -862,7 +869,9 @@ const confirmOtp = (code: string) => {
   submitForm()
 }
 watch(otpOpen, (open) => {
-  if (!open) {
+  if (open) {
+    otpVerified.value = false
+  } else {
     formData.value.twoFactorCode = ''
     otpError.value = ''
   }

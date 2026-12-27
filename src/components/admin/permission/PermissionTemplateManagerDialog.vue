@@ -2,7 +2,6 @@
   <ZDialog
     v-model="visible"
     show-full-btn
-    top="5vh"
     size="xl"
     title="权限模板"
     subtitle="常用的权限组合，可在编辑权限和批量设置时一键套用"

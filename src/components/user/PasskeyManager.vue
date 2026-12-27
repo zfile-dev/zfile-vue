@@ -1,7 +1,19 @@
 <template>
   <div v-if="enabled" class="w-full">
+    <slot
+      v-if="$slots.summary"
+      name="summary"
+      :devices="passkeyList"
+      :add="handleAddPasskey"
+      :registering="passkeyRegistering"
+      :available="webAuthnEnvironment.available"
+      :hint="registrationHint"
+      :loading="listLoading"
+      :error="listError"
+      :retry="loadPasskeyList"
+    />
     <ZEmptyState
-      v-if="passkeyList.length === 0"
+      v-else-if="passkeyList.length === 0"
       illustration="auth"
       compact
       :label="webAuthnEnvironment.available ? '暂未绑定任何 Passkey' : '当前环境无法添加 Passkey'"
@@ -19,11 +31,14 @@
       </el-button>
     </ZEmptyState>
 
-    <template v-else>
-      <p v-if="!webAuthnEnvironment.available" class="mb-3 text-sm text-warning">
+    <template v-if="passkeyList.length">
+      <p v-if="!$slots.summary && !webAuthnEnvironment.available" class="mb-3 text-sm text-warning">
         {{ registrationHint }}
       </p>
-      <div class="mb-3 divide-y divide-border-light">
+      <div
+        class="divide-y divide-border-light"
+        :class="$slots.summary ? 'ml-9 break-words border-t border-border-light' : 'mb-3'"
+      >
         <ZSettingItem v-for="passkey in passkeyList" :key="passkey.credentialId">
           <template #icon>
             <i-heroicons-finger-print class="h-5 w-5 text-zp" />
@@ -50,7 +65,7 @@
       </div>
 
       <el-button
-        v-if="webAuthnEnvironment.available"
+        v-if="!$slots.summary && webAuthnEnvironment.available"
         type="primary"
         :icon="PlusIcon"
         :loading="passkeyRegistering"
@@ -104,13 +119,23 @@ const registrationHint =
 const passkeyList = ref<PasskeyCredentialItem[]>([])
 const passkeyRegistering = ref(false)
 
+const emit = defineEmits<{ availability: [boolean] }>()
+const listLoading = ref(false)
+const listError = ref(false)
 const loadPasskeyList = () => {
+  listLoading.value = true
+  listError.value = false
   listPasskeysReq()
     .then((res) => {
       passkeyList.value = res.data || []
     })
     .catch(() => {
       passkeyList.value = []
+      listError.value = true
+    })
+    .finally(() => {
+      listLoading.value = false
+      emit('availability', webAuthnEnvironment.available && passkeyList.value.length > 0)
     })
 }
 

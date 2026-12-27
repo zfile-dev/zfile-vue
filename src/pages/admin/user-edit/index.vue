@@ -188,15 +188,26 @@
               <AdminSettingRow
                 v-if="allowsLogin(userForm.loginPolicy, 'password')"
                 title="密码"
-                :description="credentialReadonlyTip"
+                :required="passwordRequired"
+                :description="passwordTip"
                 control-width="lg"
                 label-for="user-edit-password"
                 v-bind="rowBinding('password')"
               >
-                <el-form-item prop="password" label="" class="mb-0 w-full">
+                <el-form-item
+                  prop="password"
+                  label=""
+                  class="mb-0 w-full"
+                  :rules="
+                    passwordRequired
+                      ? { required: true, whitespace: true, message: '请输入密码' }
+                      : []
+                  "
+                >
                   <el-input
                     id="user-edit-password"
                     v-model="userForm.password"
+                    :aria-required="passwordRequired"
                     :disabled="isCredentialReadonly"
                     autocomplete="new-password"
                     type="password"
@@ -232,19 +243,21 @@
                 </template>
               </template>
               <template #action>
-                <el-button link type="primary" @click="openCopyStoragePermissionDialog">
-                  <i-heroicons-document-duplicate class="mr-1 h-4 w-4" />
-                  从其他用户复制
-                </el-button>
-                <el-button link type="primary" @click="openTemplateManager">
-                  <i-mdi-view-grid-outline class="mr-1" />
-                  权限模板
-                </el-button>
+                <div class="zf-btn-row flex items-center gap-2">
+                  <el-button link type="primary" @click="openCopyStoragePermissionDialog">
+                    <i-heroicons-document-duplicate class="mr-1 h-4 w-4" />
+                    从其他用户复制
+                  </el-button>
+                  <el-button link type="primary" @click="openTemplateManager">
+                    <i-mdi-view-grid-outline class="mr-1" />
+                    权限模板
+                  </el-button>
+                </div>
               </template>
 
               <div>
                 <div
-                  class="zf-user-storage-toolbar"
+                  class="zf-user-storage-toolbar zf-btn-row"
                   :class="{ 'zf-user-storage-toolbar--selected': selectedRows.length > 0 }"
                 >
                   <template v-if="selectedRows.length > 0">
@@ -827,9 +840,17 @@ const isIdentityReadonly = computed(() => {
   return false
 })
 const isCredentialReadonly = isIdentityReadonly
-const credentialReadonlyTip = computed(() => {
+const passwordRequired = computed(() => {
+  if (currentUserId) return false
+  const policy = userForm.value.loginPolicy
+  return policy == null || policy === 'inherit'
+    ? storageConfigStore.globalConfig.passwordLoginEnable !== false
+    : allowsLogin(policy, 'password')
+})
+const passwordTip = computed(() => {
   if (isAnonymousUser.value) return '匿名访问权限不支持设置或修改密码'
   if (userProfile.value.credentialTip) return userProfile.value.credentialTip
+  if (passwordRequired.value) return `至少 ${minLength.value} 位`
   const tip = currentUserId ? '留空则不修改' : '留空则不设置密码'
   return `${tip}，至少 ${minLength.value} 位`
 })
@@ -1205,7 +1226,10 @@ const saveAction = async () => {
   }
   saveLoading.value = true
   try {
-    for (const [index, item] of userForm.value.userStorageSourceList.entries()) {
+    const grants = currentUserId
+      ? userForm.value.userStorageSourceList.filter(isRowChanged)
+      : userForm.value.userStorageSourceList
+    for (const [index, item] of grants.entries()) {
       const error = validateRootPathTemplate(
         item.rootPath,
         userForm.value.username,
@@ -1216,24 +1240,16 @@ const saveAction = async () => {
         return
       }
     }
-    await submitUser()
+    await submitUser(grants)
   } finally {
     saveLoading.value = false
   }
 }
 
-const submitUser = async () => {
+const submitUser = async (grants: UserStorageSourceRow[]) => {
   if (isCredentialReadonly.value) {
     userForm.value.password = ''
   }
-  userForm.value.userStorageSourceList.forEach((item) => {
-    if (!canConfigProxyLimit(item)) {
-      item.proxyLimitSpeed = null
-    }
-    if (!canConfigProxyUploadLimit(item)) {
-      item.proxyUploadLimitSpeed = null
-    }
-  })
   const valid = await adminUserFormRef.value?.validate().catch(() => false)
   if (!valid) return
   if (userForm.value.loginPolicy === '') return toast.warning('请至少选择一种登录方式')
@@ -1244,18 +1260,19 @@ const submitUser = async () => {
         ? undefined
         : userForm.value.loginPolicy,
     password: allowsLogin(userForm.value.loginPolicy, 'password') ? userForm.value.password : '',
-    userStorageSourceList: userForm.value.userStorageSourceList.map(
-      ({
-        storageProxyLimitSpeed: _storageProxyLimitSpeed,
-        storageProxyUploadLimitSpeed: _storageProxyUploadLimitSpeed,
-        storageTypeName: _storageTypeName,
-        storageSourceEnable: _storageSourceEnable,
-        storageSearchEnable: _storageSearchEnable,
-        ...item
-      }) => item
-    ),
+    userStorageSourceList:
+      currentUserId && !grants.length
+        ? undefined
+        : grants.map((row) => ({
+            storageSourceId: row.storageSourceId,
+            rootPath: row.rootPath,
+            enable: row.enable,
+            permissions: row.permissions,
+            proxyLimitSpeed: row.proxyLimitSpeed,
+            proxyUploadLimitSpeed: row.proxyUploadLimitSpeed,
+          })),
   }
-  const res = await saveOrUpdateUserReq(payload)
+  const res = await saveOrUpdateUserReq(payload, currentUserId || undefined)
   toast.success('保存成功')
   const userId = res.data.id
   if (String(userId) !== currentUserId) {

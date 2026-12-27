@@ -201,7 +201,7 @@
             </div>
           </template>
           <ElTableColumnPlus type="selection" width="42" :selectable="canGrant" />
-          <ElTableColumnPlus sortable="custom" min-width="224" prop="username" label="用户">
+          <ElTableColumnPlus sortable="custom" min-width="156" prop="username" label="用户">
             <template #default="{ row }">
               <AdminUserCell :name="row.nickname || row.username" size="lg" strong>
                 <template #tags>
@@ -224,7 +224,7 @@
               </AdminUserCell>
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus sortable="custom" width="96" prop="enable" label="启用">
+          <ElTableColumnPlus sortable="custom" width="84" prop="enable" label="启用">
             <template #default="scope">
               <el-switch
                 v-model="scope.row.enable"
@@ -233,7 +233,7 @@
               />
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus min-width="228" label="存储源">
+          <ElTableColumnPlus min-width="152" label="存储源">
             <template #default="{ row }">
               <el-popover
                 v-if="row.userStorageSourceList.length"
@@ -248,7 +248,7 @@
                     <span
                       v-for="item in row.userStorageSourceList.slice(0, 2)"
                       :key="item.id"
-                      class="zf-user-list__storage-chip"
+                      class="zf-user-list__storage-chip grow basis-20"
                     >
                       <AdminStorageTypeIcon
                         :type="item.storageSourceType?.key"
@@ -293,13 +293,13 @@
               <span v-else class="text-placeholder">—</span>
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus min-width="190" label="登录方式">
+          <ElTableColumnPlus min-width="116" label="登录方式">
             <template #header><span class="hidden xl:inline">允许的</span>登录方式</template>
             <template #default="{ row }">
               <UserLoginMethods :user="row" :app-names="appNames" />
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus min-width="196" label="账号安全">
+          <ElTableColumnPlus min-width="116" label="账号安全">
             <template #default="{ row }">
               <div class="flex flex-wrap items-center gap-1">
                 <span v-if="row.twoFaEnabled" class="zf-user-list__sec zf-user-list__sec--ok">
@@ -347,33 +347,26 @@
               }}</span>
             </template>
           </ElTableColumnPlus>
-          <ElTableColumnPlus label="操作" width="145" align="right">
+          <ElTableColumnPlus label="操作" :width="hasDeleteAction ? 204 : 148" align="right">
             <template #default="scope">
-              <div class="zf-admin-row-actions gap-3">
+              <div class="zf-admin-row-actions flex-wrap gap-1 max-sm:-ml-2">
                 <router-link
-                  v-slot="{ href, navigate }"
                   :to="`/admin/user-edit/${scope.row.id}`"
-                  custom
+                  class="zf-btn-action zf-admin-row-action zf-admin-row-action--primary"
+                  title="编辑用户"
+                  aria-label="编辑用户"
                 >
-                  <a
-                    :href="href"
-                    class="link inline-flex items-center gap-1 text-sm"
-                    title="编辑用户"
-                    aria-label="编辑用户"
-                    @click="navigate"
-                  >
-                    <RenameIcon class="h-4 w-4 md:hidden" aria-hidden="true" />编辑
-                  </a>
+                  <PencilSquareIcon aria-hidden="true" />编辑
                 </router-link>
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1 text-sm text-regular hover:text-zp disabled:opacity-50"
+                  class="zf-btn-action zf-admin-row-action"
                   :disabled="isUserLimitReached"
                   :title="isUserLimitReached ? copyUserLimitTooltip : '复制用户'"
                   :aria-label="isUserLimitReached ? copyUserLimitTooltip : '复制用户'"
                   @click="handleCopyUser(scope.row)"
                 >
-                  <ClipboardDocumentIcon class="h-4 w-4 md:hidden" aria-hidden="true" />复制
+                  <DocumentDuplicateIcon aria-hidden="true" />复制
                 </button>
                 <el-popconfirm
                   v-if="scope.row.id > guestId"
@@ -386,15 +379,19 @@
                   <template #reference>
                     <button
                       type="button"
-                      class="zf-icon-btn zf-icon-btn--sm zf-icon-btn--danger"
+                      class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
                       title="删除用户"
                       aria-label="删除用户"
                     >
-                      <TrashIcon class="h-4 w-4" aria-hidden="true" />
+                      <TrashIcon aria-hidden="true" />删除
                     </button>
                   </template>
                 </el-popconfirm>
-                <span v-else aria-hidden="true" class="w-7 shrink-0" />
+                <span
+                  v-else-if="hasDeleteAction"
+                  class="hidden w-[54px] shrink-0 [td_&]:block"
+                  aria-hidden="true"
+                />
               </div>
             </template>
           </ElTableColumnPlus>
@@ -479,26 +476,26 @@ import {
 
 import useGlobalConfigStore from '~/stores/global-config'
 
-const cardBelow = 964
+const cardBelow = 992
 const toast = useToast()
 const globalConfigStore = useGlobalConfigStore()
 
 const userTableSkeletonColumns: AdminTableSkeletonColumn[] = [
   { width: 42, type: 'checkbox' },
-  { minWidth: 224, type: 'avatar', lines: 2 },
-  { width: 96, type: 'switch' },
-  { minWidth: 228 },
-  { minWidth: 190, type: 'badge' },
-  { minWidth: 196, type: 'badge' },
+  { minWidth: 156, type: 'avatar', lines: 2 },
+  { width: 84, type: 'switch' },
+  { minWidth: 152 },
+  { minWidth: 116, type: 'badge' },
+  { minWidth: 116, type: 'badge' },
   { width: 120 },
-  { width: 145, type: 'actions', actionCount: 3, align: 'right' },
+  { width: 204, type: 'buttons', actionCount: 3, align: 'right' },
 ]
 
 import useUserCopy from '~/composables/admin/user/user-copy'
 import ChevronDownIcon from '~icons/heroicons/chevron-down'
-import ClipboardDocumentIcon from '~icons/heroicons/clipboard-document'
+import DocumentDuplicateIcon from '~icons/heroicons/document-duplicate'
 import CheckCircleIcon from '~icons/heroicons/check-circle'
-import RenameIcon from '~icons/mdi/rename-outline'
+import PencilSquareIcon from '~icons/heroicons/pencil-square'
 import TrashIcon from '~icons/heroicons/trash'
 import EyeIcon from '~icons/heroicons/eye'
 import PlusIcon from '~icons/heroicons/plus'
@@ -644,6 +641,7 @@ const {
   })
 })
 
+const hasDeleteAction = computed(() => userListData.value.some((user) => user.id > guestId))
 const tableRef = useTemplateRef('tableRef')
 const batchDialog = useTemplateRef('batchDialog')
 const selected = ref<UserDetail[]>([])
@@ -763,7 +761,7 @@ meta:
 }
 
 .zf-user-list__storages {
-  @apply flex min-w-0 max-w-full cursor-default items-center gap-1;
+  @apply flex min-w-0 max-w-full cursor-default flex-wrap items-center gap-1;
 }
 
 .zf-user-list__storage-chip {

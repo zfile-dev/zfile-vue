@@ -1,5 +1,10 @@
 <template>
-  <el-input v-model="rootPath" size="small" :placeholder="placeholder">
+  <el-input
+    v-model="rootPath"
+    size="default"
+    :placeholder="placeholder"
+    class="[--el-input-bg-color:var(--el-bg-color)]"
+  >
     <template #suffix>
       <RootPathVariableDialog v-if="allowVariables" v-model="rootPath" />
       <button

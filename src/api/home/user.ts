@@ -128,6 +128,14 @@ export const bindEmailReq = (data: {
     'currentPassword',
   ]) as Promise<ApiResponse<void>>
 
+export const unbindEmailReq = (data: {
+  email: string
+  currentPassword?: string
+}): Promise<ApiResponse<void>> =>
+  requestWithEncryptedPasswords({ url: '/user/email/unbind', method: 'post', data }, [
+    'currentPassword',
+  ]) as Promise<ApiResponse<void>>
+
 export const requestPasswordResetCodeReq = (data: {
   identifier: string
   entry?: string

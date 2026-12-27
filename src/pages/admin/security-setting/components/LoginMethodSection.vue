@@ -35,6 +35,7 @@
     </AdminSettingRow>
 
     <AdminSettingRow
+      id="security-passkey"
       title="Passkey 免密登录"
       data-admin-search-keywords="通行密钥 WebAuthn 指纹 面容"
       :description="passkeyDescription"
@@ -149,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAdminSettingAnchor } from '~/composables/admin/useAdminLocate'
 import { useId } from 'vue'
 import LinkIcon from '~icons/heroicons/link'
 import EnvelopeIcon from '~icons/heroicons/envelope'
@@ -284,6 +286,8 @@ const passkeyDescription = computed(() => {
   if (passkeyMode.value === 'on') return '用设备指纹、面容或安全密钥登录。'
   return '打开登录页时自动唤起设备的 Passkey 验证。'
 })
+
+useAdminSettingAnchor('security-passkey')
 </script>
 
 <style scoped>
