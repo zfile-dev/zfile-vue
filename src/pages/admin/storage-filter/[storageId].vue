@@ -32,8 +32,8 @@
           />
 
           <section ref="rulePanelRef" class="zf-storage-filter-rules min-w-0">
-            <div class="space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="flex items-center gap-2 text-sm font-semibold text-primary">
                   <span
                     class="inline-flex size-8 items-center justify-center rounded-zf-md bg-zp/10 text-zp"
@@ -83,7 +83,7 @@
                     <tr>
                       <th>匹配条件</th>
                       <th class="w-44">规则效果</th>
-                      <th class="w-44 text-center">操作</th>
+                      <th class="w-52 text-right">操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -133,7 +133,7 @@
                         </div>
                       </td>
                       <td>
-                        <div class="flex items-center justify-end gap-3 sm:justify-center">
+                        <div class="zf-admin-row-actions gap-1">
                           <StorageRuleRowActions
                             @edit="openEdit(row.index)"
                             @copy="openCopy(row.index)"
@@ -147,7 +147,7 @@
                 <ZEmptyState v-else illustration="rule" label="尚未配置过滤规则" compact />
               </div>
 
-              <p class="text-xs leading-5 text-secondary">
+              <p class="mt-4 text-xs leading-5 text-secondary">
                 所有匹配的规则同时生效，与顺序无关。拥有「忽略隐藏」权限的用户不受这些规则限制。
               </p>
             </div>
@@ -353,9 +353,6 @@ onBeforeUnmount(() => {
 .zf-storage-filter-table td {
   @apply px-4 py-3 align-middle;
 }
-.zf-storage-filter-table :deep(.el-button) {
-  @apply m-0 min-h-8 px-0 text-[13px];
-}
 @media (max-width: 639px) {
   .zf-storage-filter-table,
   .zf-storage-filter-table tbody {
@@ -378,9 +375,6 @@ onBeforeUnmount(() => {
   }
   .zf-storage-filter-table td:last-child {
     @apply col-span-full;
-  }
-  .zf-storage-filter-table :deep(.el-button) {
-    @apply min-h-9 min-w-7;
   }
 }
 

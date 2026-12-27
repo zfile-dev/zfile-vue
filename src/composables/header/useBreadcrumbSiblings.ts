@@ -3,6 +3,7 @@ import useFilePwd from '~/composables/file/useFilePwd'
 import useHeaderStorageList from '~/composables/header/useHeaderStorageList'
 import { concatPath, concatPathAndEncodeAll } from '~/utils'
 import { getErrorCode } from '~/utils/http-error'
+import { mountDirectory, mountHref, mountParent } from '~/utils/storage-mounts'
 import { normalizeRouteValue } from '~/utils/route-value'
 import type { BreadcrumbItem } from '~/types/breadcrumb'
 import type { FileListResponse } from '~/types/file-list'
@@ -21,14 +22,31 @@ const normalizeRouteSegments = (value: unknown): string[] => {
 
 export default function useBreadcrumbSiblings() {
   const router = useRouter()
-  const { storageList } = useHeaderStorageList()
+  const { storageList, mountTree } = useHeaderStorageList()
   const { getPathPwd, putPathPwd, popPassword } = useFilePwd()
 
   const buildStorageSiblings = (
     item: BreadcrumbItem,
     resolvedStorageKey: string
   ): BreadcrumbItem[] => {
-    const currentPath = router.resolve(item.href).path
+    const location = router.resolve(item.href)
+    const tree = mountTree.value
+    if (tree.enabled) {
+      const mount = resolvedStorageKey
+        ? tree.roots.get(resolvedStorageKey)
+        : normalizeRouteValue(location.query.mount)
+      const entries = tree.list(mount ? mountParent(mount) : '/')
+      const siblings = entries.map((entry) => {
+        const href = mountHref(entry)
+        return {
+          name: entry.name,
+          href,
+          disable: router.resolve(href).fullPath === location.fullPath,
+        }
+      })
+      return mount || resolvedStorageKey ? siblings : [{ ...item, disable: true }, ...siblings]
+    }
+    const currentPath = location.path
     const siblings = storageList.value
       .filter((storage) => Boolean(storage.key))
       .map((storage) => {
@@ -68,17 +86,24 @@ export default function useBreadcrumbSiblings() {
       }
 
       const currentPath = router.resolve(item.href).path
-      const siblings = (response.data?.files || [])
-        .filter((file) => file.type === 'FOLDER' && Boolean(file.name))
-        .map((file) => {
-          const name = String(file.name)
-          const href = concatPathAndEncodeAll('/', storageKey, parentPath, name)
-          return {
-            name: String(file.displayName || name),
-            href,
-            disable: router.resolve(href).path === currentPath,
-          }
-        })
+      const folders = (response.data?.files || [])
+        .filter((file) => file.type === 'FOLDER' && file.name)
+        .map((file) => ({ ...file, name: String(file.name), type: 'FOLDER', path: parentPath }))
+      const tree = mountTree.value
+      const base = tree.roots.get(storageKey)
+      const entries = base ? tree.rows(mountDirectory(base, parentPath), folders) : folders
+      const siblings = entries.map((file) => {
+        const name = file.name
+        const href =
+          file.type === 'ROOT'
+            ? '/' + file.path
+            : concatPathAndEncodeAll('/', storageKey, parentPath, name)
+        return {
+          name: String(file.displayName || name),
+          href,
+          disable: router.resolve(href).path === currentPath,
+        }
+      })
 
       if (!siblings.some((sibling) => sibling.disable)) {
         siblings.unshift({ ...item, disable: true })

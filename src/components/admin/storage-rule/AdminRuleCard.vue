@@ -40,7 +40,13 @@
             @confirm="$emit('delete')"
           >
             <template #reference>
-              <el-button type="danger" size="small" :icon="TrashIcon" aria-label="删除规则" />
+              <button
+                type="button"
+                class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
+                aria-label="删除规则"
+              >
+                <TrashIcon aria-hidden="true" />删除
+              </button>
             </template>
           </el-popconfirm>
         </slot>
@@ -120,7 +126,7 @@ const matchClass = computed(() => {
   }
 
   .card-actions {
-    @apply col-span-full mt-2 flex flex-wrap items-center justify-end gap-2;
+    @apply col-span-full mt-2 flex flex-wrap items-center justify-end gap-1;
 
     :deep(.el-button) {
       @apply m-0 min-h-9 min-w-7 text-[13px];

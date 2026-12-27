@@ -7,6 +7,7 @@ import type { StorageItem, SupportStorageType } from '../types'
 const createDefaultStorageItem = (): StorageItem => ({
   orderNum: null,
   name: '',
+  mountPath: '',
   type: '',
   remark: '',
   alias: '',
@@ -83,6 +84,7 @@ export const useStorageEditData = (route: RouteLocationNormalizedLoaded) => {
         const galleryPolicy = normalizeGalleryPolicy(res.data)
         storageItem.value = {
           ...res.data,
+          mountPath: res.data.mountPath ?? '',
           ...galleryPolicy,
           type: res.data.type.key,
         }

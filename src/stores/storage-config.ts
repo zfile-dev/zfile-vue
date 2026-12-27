@@ -1,3 +1,4 @@
+import { parseFileIcons } from '~/utils/file-icons'
 import { defineStore } from 'pinia'
 
 import useFileSelect from '~/composables/file/useFileSelect'
@@ -58,6 +59,7 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
         showPathLink: false,
         tableSize: 'small',
         fileTreeEnabled: true,
+        standalonePreview: false,
         rootViewMode: 'all' as RootViewMode,
         headerLayout: 'dual' as HeaderLayout,
         fileClickMode: 'dbclick',
@@ -101,6 +103,7 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
         enableBatchDownloadConfirm: true,
         enablePackageDownloadConfirm: true,
         maxFileUploads: 1 as number | undefined,
+        fileIconConfig: '' as string | undefined,
         previewerPriority: '' as string | undefined,
         onlyOfficeUrl: undefined as string | undefined,
         kkFileViewUrl: undefined as string | undefined,
@@ -147,6 +150,7 @@ const useStorageConfigStore = defineStore('storageConfigStore', {
     }
   },
   getters: {
+    fileIcons: (state) => parseFileIcons(state.globalConfig.fileIconConfig),
     isSharePreview: (state) => Boolean(state.shareRuntime.shareKey),
     textEditUnavailableReason: (state) => {
       if (state.shareRuntime.shareKey) return '分享文件仅支持只读预览。'

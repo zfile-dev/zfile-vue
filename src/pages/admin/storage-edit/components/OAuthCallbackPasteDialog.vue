@@ -4,7 +4,6 @@
     :form-data="{ callback, accessToken, refreshToken, bulkText }"
     :title="provider.name"
     size="lg"
-    top="5vh"
     append-to-body
     dialog-class="zf-dialog-max-h-90 zf-dialog-content-flex-col zf-storage-oauth-dialog"
     @update:model-value="emit('update:visible', $event)"

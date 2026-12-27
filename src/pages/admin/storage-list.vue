@@ -125,6 +125,7 @@
               type="primary"
               :disabled="isStorageLimitReached"
               :title="isStorageLimitReached ? addStorageLimitTooltip : undefined"
+              data-guide-storage
               @click="handleAddStorage"
             >
               添加存储源
@@ -290,6 +291,7 @@
               <button
                 type="button"
                 class="card-title-btn"
+                data-guide-storage
                 :aria-label="`编辑存储源${storage.name}`"
                 @click="editStorage(storage)"
               >
@@ -342,6 +344,9 @@
                 </div>
               </el-popover>
             </div>
+            <p v-else-if="storage.mountPath" class="card-desc" :title="storage.mountPath">
+              挂载到 {{ storage.mountPath === '/' ? '首页' : storage.mountPath }}
+            </p>
             <p v-else class="card-desc" :title="storage.remark || undefined">
               {{ storage.remark || '暂无描述信息' }}
             </p>
@@ -530,7 +535,10 @@ const defaultStorageId = computed(() => {
     return undefined
   }
 
-  return storageListSearchResult.value.find((item) => item.enable)?.id
+  const enabled = storageListSearchResult.value.filter((item) => item.enable)
+  if (enabled.some((item) => item.mountPath))
+    return enabled.find((item) => item.mountPath === '/')?.id
+  return enabled[0]?.id
 })
 
 const isDefaultStorage = (storage: { id: string | number }) => {
@@ -597,7 +605,7 @@ const openStorage = (key: string) => {
     }
 
     .storage-card {
-      @apply relative flex flex-col rounded-zf-xl border border-zf-edge bg-surface shadow-zf-card transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-zp/50 hover:shadow-zf-card-hover;
+      @apply relative flex flex-col rounded-zf-xl border border-zf-edge bg-surface shadow-zf-card transition-[transform,border-color,box-shadow] duration-300 ease-out hover:border-zp/50 hover:shadow-zf-card-hover motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none;
 
       &.is-disabled {
         @apply border-dashed bg-zf-tile;

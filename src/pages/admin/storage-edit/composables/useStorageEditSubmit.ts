@@ -30,14 +30,7 @@ export const useStorageEditSubmit = ({
       if (valid) {
         loading.value = true
         saveStorageSettingReq(storageItem.value)
-          .then((res: any) => {
-            const saveResult = res.data
-            const saveId =
-              typeof saveResult === 'object' && saveResult !== null ? saveResult.id : saveResult
-            const initializationInfo =
-              typeof saveResult === 'object' && saveResult !== null
-                ? saveResult.initializationInfo
-                : null
+          .then(({ data: { id: saveId, initializationInfo } }) => {
             const wasEdit = isEditMode.value
             isEditMode.value = true
             // 保存后须复位重新授权标记，避免下次把回显的脱敏占位符作为真实令牌提交。
@@ -76,8 +69,8 @@ export const useStorageEditSubmit = ({
               return
             }
 
-            const saveMsg = '用户获得权限后才能访问此存储源。'
-            MessageBox.confirm(saveMsg, '存储源已保存', {
+            const saveMsg = '已根据各用户的默认权限自动分配访问权限，你可以进一步查看和调整。'
+            MessageBox.confirm(saveMsg, '存储源已添加', {
               confirmButtonText: '配置权限',
               cancelButtonText: '返回存储源列表',
               closeOnClickModal: false,
@@ -87,7 +80,7 @@ export const useStorageEditSubmit = ({
               type: 'success',
               callback: (action: string) => {
                 if (action === 'confirm') {
-                  router.push('/admin/user-list')
+                  router.push(`/admin/storage-permission/${saveId}`)
                 } else if (action === 'cancel') {
                   router.push('/admin/storage-list')
                 }

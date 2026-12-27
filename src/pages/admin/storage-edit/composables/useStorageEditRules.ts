@@ -1,5 +1,5 @@
-import { ref, watch, type Ref } from 'vue'
-import type { FormRules } from 'element-plus'
+import { computed, type Ref } from 'vue'
+import type { FormItemRule } from 'element-plus'
 import { createStorageKeyRule } from '~/composables/admin/storage/storage-key-rule'
 import type { StorageSourceParam } from '../types'
 
@@ -7,10 +7,31 @@ export const useStorageEditRules = (
   currentEditStorageKey: Ref<string | null>,
   storageSourceParamList: Ref<StorageSourceParam[]>
 ) => {
-  // 手工校验优先于服务端 required，防止重建规则时覆盖路径等自定义校验。
-  const manualRules: FormRules = {
+  const manualRules: Record<string, FormItemRule[]> = {
     name: [{ required: true, message: '请输入存储源名称', trigger: 'change' }],
     key: [createStorageKeyRule({ currentKey: currentEditStorageKey })],
+    mountPath: [
+      {
+        trigger: 'blur',
+        validator: (_rule, value: string, callback) => {
+          if (!value || value === '/') return callback()
+          const invalid =
+            !value.startsWith('/') ||
+            value.length > 512 ||
+            value.includes('\\') ||
+            Array.from(value).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ||
+            value
+              .slice(1)
+              .split('/')
+              .some((part) => !part || part !== part.trim() || part === '.' || part === '..')
+          callback(
+            invalid
+              ? new Error('请填写以 / 开头的完整路径，目录名不能留空或使用 . 和 ..')
+              : undefined
+          )
+        },
+      },
+    ],
     type: [{ required: true, message: '请选择存储策略' }],
     'storageSourceAllParam.url': [
       {
@@ -66,6 +87,7 @@ export const useStorageEditRules = (
     ],
     'storageSourceAllParam.filePath': [
       {
+        required: true,
         validator: (_rule, value: string, callback) => {
           if (value === undefined || value === null || value === '') {
             callback(new Error('本地存储路径不能为空'))
@@ -91,22 +113,18 @@ export const useStorageEditRules = (
     ],
   }
 
-  const rules = ref<FormRules>({ ...manualRules })
-
-  watch(
-    () => storageSourceParamList.value,
-    (newVal) => {
-      if (!newVal) return
-      const dynamicRules = newVal.reduce<FormRules>((acc, item) => {
-        if (!item.required) return acc
-        const prop = `storageSourceAllParam.${item.key}`
-        if (prop in manualRules) return acc
-        acc[prop] = [{ required: true, message: `${item.name}不能为空` }]
-        return acc
-      }, {})
-      rules.value = { ...dynamicRules, ...manualRules }
+  const rules = computed(() => {
+    const result = { ...manualRules }
+    for (const item of storageSourceParamList.value) {
+      if (!item.required) continue
+      const prop = `storageSourceAllParam.${item.key}`
+      const validators = manualRules[prop] ?? []
+      // 只有格式校验时，Element Plus 会为必填字段补上默认英文提示。
+      if (validators.some((rule) => rule.required)) continue
+      result[prop] = [{ required: true, message: `${item.name}不能为空` }, ...validators]
     }
-  )
+    return result
+  })
 
   return { rules }
 }

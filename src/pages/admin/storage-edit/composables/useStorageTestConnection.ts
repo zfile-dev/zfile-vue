@@ -55,10 +55,10 @@ export const useStorageTestConnection = (storageItem: Ref<StorageItem>) => {
         type,
         storageSourceAllParam: storageItem.value.storageSourceAllParam || {},
       }
-      // 编辑模式按 storageId 测试: 后端先刷新 OAuth token 再校验, 避免回显占位/过期 token 导致 401
-      const res: any = storageId
-        ? await testStorageConnectionByIdReq(storageId, body)
-        : await testStorageConnectionReq(body)
+      const res =
+        storageId && !storageItem.value.reauthorized
+          ? await testStorageConnectionByIdReq(storageId, body)
+          : await testStorageConnectionReq(body)
       if (!current()) return
       const result = res?.data
       const ok = !!result?.success

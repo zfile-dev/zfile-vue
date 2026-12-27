@@ -42,9 +42,9 @@
 
   <slot></slot>
 
-  <el-table-column label="操作" :width="actionsWidth" align="center">
+  <el-table-column label="操作" :width="actionsWidth" align="right">
     <template #default="{ row, $index }">
-      <div class="zf-storage-rule-actions flex items-center justify-center gap-3">
+      <div class="zf-admin-row-actions gap-1">
         <StorageRuleRowActions
           @edit="emit('edit', $index)"
           @copy="emit('copy', $index)"
@@ -65,7 +65,7 @@ import StorageRuleRowActions from '~/components/admin/storage-rule/StorageRuleRo
 import { formatRulePriority } from '~/composables/admin/storage/useStorageRulePage'
 import Bars3Icon from '~icons/heroicons/bars-3'
 
-withDefaults(defineProps<{ actionsWidth?: number | string }>(), { actionsWidth: 170 })
+withDefaults(defineProps<{ actionsWidth?: number | string }>(), { actionsWidth: 204 })
 
 const emit = defineEmits<{
   edit: [index: number]
@@ -73,9 +73,3 @@ const emit = defineEmits<{
   delete: [index: number]
 }>()
 </script>
-
-<style scoped>
-.zf-storage-rule-actions :deep(.el-button) {
-  @apply m-0 px-0 text-[13px];
-}
-</style>

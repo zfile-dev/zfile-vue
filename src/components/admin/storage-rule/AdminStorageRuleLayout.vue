@@ -134,10 +134,6 @@ defineEmits<{
       border-bottom: 1px solid var(--el-border-color-light);
     }
 
-    .cell {
-      @apply pl-2 pr-3;
-    }
-
     .el-table__row {
       @apply h-14;
     }

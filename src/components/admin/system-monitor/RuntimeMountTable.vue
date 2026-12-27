@@ -11,7 +11,7 @@
     >
       <table class="w-full text-xs">
         <thead>
-          <tr class="bg-zf-tile/70 border-b border-border-light text-left text-xs text-placeholder">
+          <tr class="border-b border-border-light bg-zf-tile text-left text-xs text-placeholder">
             <th class="min-w-[180px] px-4 py-2.5 font-medium">容器路径 / 用途</th>
             <th class="min-w-[150px] px-4 py-2.5 font-medium">宿主源路径</th>
             <th class="min-w-[88px] px-4 py-2.5 font-medium">状态</th>
@@ -22,7 +22,7 @@
           <tr
             v-for="(row, index) in enhancedMountRows"
             :key="row.containerPath ?? `mount-${index}`"
-            class="hover:bg-zf-tile/50 border-t border-border-extra-light align-top transition-colors"
+            class="border-t border-border-extra-light align-top transition-colors hover:bg-zf-hover"
           >
             <td class="px-4 py-3">
               <div class="font-mono text-regular">

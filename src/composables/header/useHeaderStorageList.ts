@@ -1,7 +1,8 @@
+import { createMountTree, mountHref } from '~/utils/storage-mounts'
 import { getSourceListReq } from '~/api/home/home'
 import MessageBox from '~/components/messageBox/messageBox'
 import useFileLoading from '~/composables/file/useFileLoading'
-import useFileDataStore, { type FileListItem } from '~/stores/file-data'
+import useFileDataStore from '~/stores/file-data'
 import useStorageConfigStore from '~/stores/storage-config'
 import useRouterData from '~/composables/useRouterData'
 import useFileViewError from '~/composables/file/useFileViewError'
@@ -11,6 +12,7 @@ interface StorageListItem {
   id?: string | number | null
   key: string
   name: string
+  mountPath?: string | null
   type: {
     description: string
     key: string
@@ -22,14 +24,6 @@ interface SourceListResponse {
   data?: StorageListItem[]
 }
 
-interface StorageFileListRow {
-  name: string
-  path: string
-  size: number
-  time: string
-  type: 'ROOT'
-}
-
 const { loading } = useFileLoading()
 const fileDataStore = useFileDataStore()
 const storageConfigStore = useStorageConfigStore()
@@ -39,12 +33,27 @@ const { errorState, setError, clearError } = useFileViewError()
 const storageList = ref<StorageListItem[]>([])
 const currentStorageKey = ref<string>('')
 const storageListLoaded = ref(false)
+const mountTree = computed(() => createMountTree(storageList.value))
+const virtualPath = computed(() => {
+  const path = routeRef.value?.query?.mount
+  if (storageKey.value || typeof path !== 'string') return '/'
+  const node = mountTree.value.nodes.get(path)
+  return node && !node.key ? path : '/'
+})
+const storageListAsFileList = computed(() => {
+  const path = virtualPath.value
+  const tree = mountTree.value
+  const rows = tree.rows(path)
+  if (path !== '/') rows.unshift(tree.back(path))
+  return rows
+})
 
 let initialized = false
 
 export default function useHeaderStorageList() {
   const toast = useToast()
   const showStorageRoot = () =>
+    mountTree.value.enabled ||
     shouldShowStorageRoot(storageConfigStore.globalConfig.rootViewMode, storageList.value.length)
 
   const loadStorageSourceList = async () => {
@@ -115,9 +124,28 @@ export default function useHeaderStorageList() {
       }
       // 列表尚未加载完成时不立即下结论，loadStorageSourceList 完成后会再次触发 rootPathAction 做最终判定
     } else {
+      const requested = routeRef.value?.query?.mount
+      const entry = mountTree.value.nodes.get(virtualPath.value)
+      if (entry?.folder && storageListLoaded.value) {
+        void routerRef.value?.replace(mountHref(entry))
+        return
+      }
+      if (virtualPath.value === '/' && storageListLoaded.value) {
+        const tree = mountTree.value
+        const target = typeof requested === 'string' ? tree.resolve(requested) : undefined
+        if (target || tree.home) {
+          void routerRef.value?.replace(target || '/' + tree.home)
+          return
+        }
+      }
       if (showStorageRoot) {
-        fileDataStore.updateFileList(storageListAsFileList.value as unknown as FileListItem[])
-        document.title = storageConfigStore.globalConfig.siteName + ' | 首页'
+        storageConfigStore.invalidateFolderConfig()
+        fileDataStore.updateCacheInfo(null)
+        fileDataStore.updateFileList(storageListAsFileList.value)
+        document.title =
+          storageConfigStore.globalConfig.siteName +
+          ' | ' +
+          (mountTree.value.nodes.get(virtualPath.value)?.name || '首页')
         loading.value = false
         clearError()
       } else {
@@ -135,8 +163,11 @@ export default function useHeaderStorageList() {
     const goHome = () => {
       clearError()
       if (showStorageRoot()) {
-        fileDataStore.updateFileList(storageListAsFileList.value as unknown as FileListItem[])
-        document.title = storageConfigStore.globalConfig.siteName + ' | 首页'
+        fileDataStore.updateFileList(storageListAsFileList.value)
+        document.title =
+          storageConfigStore.globalConfig.siteName +
+          ' | ' +
+          (mountTree.value.nodes.get(virtualPath.value)?.name || '首页')
         loading.value = false
         routerRef.value?.push('/')
       } else {
@@ -207,20 +238,6 @@ export default function useHeaderStorageList() {
     })
   }
 
-  const storageListAsFileList = computed<StorageFileListRow[]>(() => {
-    const fileList: StorageFileListRow[] = []
-    storageList.value.forEach((item) => {
-      fileList.push({
-        name: item.name,
-        path: item.key,
-        size: 0,
-        time: '-',
-        type: 'ROOT',
-      })
-    })
-    return fileList
-  })
-
   const refreshCurrentStorageSource = () => {
     storageList.value.some((item) => {
       if (item.key === currentStorageKey.value) {
@@ -261,7 +278,7 @@ export default function useHeaderStorageList() {
 
     // 独立页面和根首页都没有 storageKey，需同时监听路由场景才能恢复首页列表或执行首存储源跳转。
     watch(
-      () => [isFileHomeRoute(routeRef.value), storageKey.value],
+      () => [isFileHomeRoute(routeRef.value), storageKey.value, routeRef.value?.query?.mount],
       () => {
         rootPathAction(showStorageRoot())
       }
@@ -291,5 +308,7 @@ export default function useHeaderStorageList() {
     findStorageByKey,
     currentStorageKey,
     storageListAsFileList,
+    mountTree,
+    virtualPath,
   }
 }

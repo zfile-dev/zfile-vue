@@ -16,56 +16,13 @@ import {
   type PinyinSearchIndex,
 } from '~/composables/usePinyinSelectFilter'
 import type { Ref } from 'vue'
-
-interface RouterLike {
-  push: (_path: string) => void
-}
-
-interface StorageTypeInfo {
-  key: string
-  description: string
-}
-
-interface StorageStatusInfo {
-  success?: boolean
-  msg?: string
-  lastRefreshTime?: string
-  expiredAt?: string | null
-}
-
-interface StorageItem {
-  id: string | number
-  enable: boolean
-  key: string
-  name?: string
-  remark?: string | null
-  type: StorageTypeInfo
-  refreshTokenInfo?: StorageStatusInfo | null
-  initializationInfo?: StorageStatusInfo | null
-  [key: string]: unknown
-}
+import type { Router } from 'vue-router'
+import type { StorageSourceAdminItem } from '~/types/admin/storage'
 
 interface StorageOperatorCommand {
   operator: string
-  storage: StorageItem
+  storage: StorageSourceAdminItem
 }
-
-interface StorageListResponse {
-  data?: StorageItem[]
-}
-
-interface SortableEventPayload {
-  oldIndex?: number
-  newIndex?: number
-}
-
-interface SortableInstance {
-  destroy: () => void
-  option: (name: 'disabled', value: boolean) => void
-}
-
-const cacheManageVisible = ref(false)
-const currentCacheManageId = ref<string | number | undefined>(undefined)
 
 const searchKey = ref('')
 
@@ -75,36 +32,39 @@ const typeFilter = ref('all')
 
 const { openDialog: openCopyStorageDialog } = useStorageCopy()
 
-export default function useStorageList(
-  router: RouterLike,
-  storageGridRef: Ref<HTMLElement | null>
-) {
+export default function useStorageList(router: Router, storageGridRef: Ref<HTMLElement | null>) {
   const toast = useToast()
-  const storageList = ref<StorageItem[]>([])
-  const pinyinIndexMap = ref<Map<StorageItem['id'], PinyinSearchIndex[]>>(new Map())
+  const storageList = ref<StorageSourceAdminItem[]>([])
+  const pinyinIndexMap = ref<Map<StorageSourceAdminItem['id'], PinyinSearchIndex[]>>(new Map())
   const loading = ref(false)
   const loadError = ref('')
   const loaded = ref(false)
   let requestId = 0
-  let sortableIns: SortableInstance | null = null
+  let sortableIns: ReturnType<typeof Sortable.create> | null = null
 
   const destroySortable = () => {
     sortableIns?.destroy()
     sortableIns = null
   }
 
-  const addStorage = () => {
-    router.push('/admin/storage-edit')
+  const openStorageEdit = (path: string) => {
+    const guide = router.currentRoute.value.query.field === 'mountPath'
+    router.push(guide ? { path, query: { field: 'mountPath' } } : path)
   }
 
-  const editStorage = (row: StorageItem) => {
-    router.push('/admin/storage-edit/' + row.id)
-  }
+  const addStorage = () => openStorageEdit('/admin/storage-edit')
 
-  const deleteStorage = async (row: StorageItem) => {
+  const editStorage = (row: StorageSourceAdminItem) =>
+    openStorageEdit('/admin/storage-edit/' + row.id)
+
+  const deleteStorage = async (row: StorageSourceAdminItem) => {
+    const prefix = row.mountPath === '/' ? '/' : row.mountPath + '/'
+    const hasNested =
+      row.mountPath &&
+      storageList.value.some((item) => item.id !== row.id && item.mountPath?.startsWith(prefix))
     const confirmed = await confirmAdminDelete({
       title: '删除存储源',
-      message: `确定删除存储源「${row.name}」？该存储源的短链和用户授权将一并删除。`,
+      message: `确定删除存储源「${row.name}」？该存储源的短链和用户授权将一并删除。${hasNested ? '下级挂载将保留原路径。' : ''}`,
     })
     if (!confirmed) return
     await deleteStorageReq(row.id)
@@ -112,29 +72,19 @@ export default function useStorageList(
     init()
   }
 
-  const handleClose = (done: () => void) => {
-    MessageBox.confirm('是否确认关闭？关闭后填写的数据不会保留。', {
-      type: 'warning',
-    })
-      .then(() => {
-        done()
-      })
-      .catch(() => {})
-  }
-
-  const showFilterPage = (row: StorageItem) => {
+  const showFilterPage = (row: StorageSourceAdminItem) => {
     router.push('/admin/storage-filter/' + row.id)
   }
 
-  const showReadmePage = (row: StorageItem) => {
+  const showReadmePage = (row: StorageSourceAdminItem) => {
     router.push('/admin/storage-readme/' + row.id)
   }
 
-  const showPasswordPage = (row: StorageItem) => {
+  const showPasswordPage = (row: StorageSourceAdminItem) => {
     router.push('/admin/storage-password/' + row.id)
   }
 
-  const switchEnableStatus = (row: StorageItem) => {
+  const switchEnableStatus = (row: StorageSourceAdminItem) => {
     const actionText = row.enable ? '停用' : '启用'
     MessageBox.confirm(`确定${actionText}存储源「${row.name}」？`, `${actionText}存储源`, {
       confirmButtonText: actionText,
@@ -143,22 +93,21 @@ export default function useStorageList(
       callback: (action: string) => {
         if (action === 'confirm') {
           const enableStatus = row.enable ? 'disable' : 'enable'
-          switchEnableReq(row.id, enableStatus).then(() => {
-            toast.success((row.enable ? '停用' : '启用') + '成功')
-            row.enable = !row.enable
-          })
+          switchEnableReq(row.id, enableStatus).then(
+            () => {
+              toast.success(actionText + '成功')
+              init()
+            },
+            // 启用状态可能已提交，驱动初始化失败也需要同步列表。
+            () => init()
+          )
         }
       },
     })
   }
 
-  const showPermissionPage = (row: StorageItem) => {
+  const showPermissionPage = (row: StorageSourceAdminItem) => {
     router.push('/admin/storage-permission/' + row.id)
-  }
-
-  const cacheManage = (row: StorageItem) => {
-    currentCacheManageId.value = row.id
-    cacheManageVisible.value = true
   }
 
   const handleOperator = (command: StorageOperatorCommand) => {
@@ -171,9 +120,6 @@ export default function useStorageList(
         break
       case 'readmeManager':
         showReadmePage(command.storage)
-        break
-      case 'cacheManager':
-        cacheManage(command.storage)
         break
       case 'filterManager':
         showFilterPage(command.storage)
@@ -193,6 +139,10 @@ export default function useStorageList(
     }
   }
 
+  let sortQueue = Promise.resolve()
+  let confirmedOrder: StorageSourceAdminItem[] = []
+  let sortVersion = 0
+
   const setSort = () => {
     destroySortable()
     const el = storageGridRef.value
@@ -202,9 +152,9 @@ export default function useStorageList(
     sortableIns = Sortable.create(el, {
       draggable: '[data-storage-sort-item]',
       delay: isMobile.value ? 300 : 0,
-      disabled: isListFiltered.value,
-      onEnd: (e: SortableEventPayload) => {
-        if (isListFiltered.value) return
+      disabled: isListFiltered.value || loading.value,
+      onEnd: (e) => {
+        if (isListFiltered.value || loading.value) return
         const oldIndex = e.oldIndex ?? -1
         const newIndex = e.newIndex ?? -1
         if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
@@ -217,14 +167,28 @@ export default function useStorageList(
         }
         storageList.value.splice(newIndex, 0, currRow)
 
-        storageSortReq(storageList.value).then(() => {
-          toast.success('调整排序成功')
+        const version = ++sortVersion
+        const order = storageList.value.slice()
+        // 每次拖动保留独立快照，避免较慢的请求覆盖后续排序。
+        sortQueue = sortQueue.then(async () => {
+          try {
+            await storageSortReq(order.map(({ id, orderNum }) => ({ id, orderNum })))
+          } catch {
+            if (version === sortVersion) {
+              storageList.value = confirmedOrder.slice()
+              init()
+            }
+            return
+          }
+          order.forEach((row, index) => (row.orderNum = index))
+          confirmedOrder = order
+          if (version === sortVersion) toast.success('调整排序成功')
         })
       },
-    }) as SortableInstance
+    })
   }
 
-  const buildPinyinIndexes = async (list: StorageItem[]) => {
+  const buildPinyinIndexes = async (list: StorageSourceAdminItem[]) => {
     const indexCache = new Map<string, Promise<PinyinSearchIndex>>()
     const getIndex = (label: string) => {
       let cached = indexCache.get(label)
@@ -237,7 +201,7 @@ export default function useStorageList(
 
     const entries = await Promise.all(
       list.map(async (item) => {
-        const labels = [item.name, item.remark, item.type?.description].filter(
+        const labels = [item.name, item.mountPath, item.remark, item.type.description].filter(
           (label): label is string => Boolean(label)
         )
         const indexes = await Promise.all(labels.map(getIndex))
@@ -250,11 +214,13 @@ export default function useStorageList(
   const init = () => {
     const current = ++requestId
     loading.value = true
-    loadStorageListReq({} as Record<string, never>)
-      .then((response: StorageListResponse) => {
+    return sortQueue
+      .then(() => loadStorageListReq())
+      .then((response) => {
         if (current !== requestId) return
         if (!Array.isArray(response.data)) throw new Error('存储源列表响应格式不正确')
         storageList.value = response.data
+        confirmedOrder = storageList.value.slice()
         loaded.value = true
         loadError.value = ''
         buildPinyinIndexes(storageList.value)
@@ -283,7 +249,7 @@ export default function useStorageList(
       searchKey.value !== ''
   )
 
-  const storageListSearchResult = computed<StorageItem[]>(() => {
+  const storageListSearchResult = computed<StorageSourceAdminItem[]>(() => {
     let result = storageList.value
 
     if (statusFilter.value === 'enabled') {
@@ -307,7 +273,7 @@ export default function useStorageList(
     }
 
     if (typeFilter.value !== 'all') {
-      result = result.filter((item) => item.type?.key === typeFilter.value)
+      result = result.filter((item) => item.type.key === typeFilter.value)
     }
 
     if (searchKey.value !== '') {
@@ -317,13 +283,14 @@ export default function useStorageList(
         if (item.name && item.name.toLowerCase().includes(keyword)) {
           return true
         }
+        if (item.mountPath?.toLowerCase().includes(keyword)) return true
         if (item.remark && item.remark.toLowerCase().includes(keyword)) {
           return true
         }
-        if (item.type?.description?.toLowerCase().includes(keyword)) {
+        if (item.type.description.toLowerCase().includes(keyword)) {
           return true
         }
-        if (item.type?.key?.toLowerCase().includes(keyword)) {
+        if (item.type.key.toLowerCase().includes(keyword)) {
           return true
         }
         const indexes = indexMap.get(item.id)
@@ -340,7 +307,7 @@ export default function useStorageList(
   const storageTypeOptions = computed(() => {
     const typeMap = new Map<string, string>()
     storageList.value.forEach((item) => {
-      if (item.type?.key && !typeMap.has(item.type.key)) {
+      if (item.type.key && !typeMap.has(item.type.key)) {
         typeMap.set(item.type.key, item.type.description || '')
       }
     })
@@ -348,7 +315,11 @@ export default function useStorageList(
   })
 
   watch(storageGridRef, setSort, { flush: 'post' })
-  watch(isListFiltered, (filtered) => sortableIns?.option('disabled', filtered), { flush: 'sync' })
+  watch(
+    [isListFiltered, loading],
+    ([filtered, busy]) => sortableIns?.option('disabled', filtered || busy),
+    { flush: 'sync' }
+  )
   onBeforeUnmount(destroySortable)
 
   return {
@@ -368,14 +339,6 @@ export default function useStorageList(
     handleOperator,
     addStorage,
     editStorage,
-    deleteStorage,
-    handleClose,
-    showFilterPage,
-    showReadmePage,
-    showPasswordPage,
     switchEnableStatus,
-    cacheManageVisible,
-    currentCacheManageId,
-    cacheManage,
   }
 }

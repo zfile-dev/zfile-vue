@@ -2,6 +2,7 @@ import { concatPathAndEncodeAll, buildShareBasePath } from '~/utils'
 import useHeaderStorageList from './useHeaderStorageList'
 import useStorageConfigStore from '~/stores/storage-config'
 import useRouterData from '~/composables/useRouterData'
+import { mountHref } from '~/utils/storage-mounts'
 import { shouldShowStorageRoot } from '~/utils/root-view'
 import { normalizeRouteValue } from '~/utils/route-value'
 import type { BreadcrumbItem } from '~/types/breadcrumb'
@@ -17,20 +18,18 @@ const { fullpath, storageKey, routeRef } = useRouterData()
 const breadcrumbData = ref<BreadcrumbItem[]>([])
 
 const rootPath = computed(() => {
-  const { storageList } = useHeaderStorageList()
-  const showStorageRoot = shouldShowStorageRoot(
-    storageConfigStore.globalConfig.rootViewMode,
-    storageList.value.length
-  )
+  const { storageList, mountTree } = useHeaderStorageList()
+  const showStorageRoot =
+    mountTree.value.enabled ||
+    shouldShowStorageRoot(storageConfigStore.globalConfig.rootViewMode, storageList.value.length)
   return '/' + (showStorageRoot ? '' : storageKey.value || '')
 })
 
 const buildBreadcrumbData = () => {
-  const { storageList } = useHeaderStorageList()
-  const showStorageRoot = shouldShowStorageRoot(
-    storageConfigStore.globalConfig.rootViewMode,
-    storageList.value.length
-  )
+  const { storageList, mountTree, virtualPath } = useHeaderStorageList()
+  const showStorageRoot =
+    mountTree.value.enabled ||
+    shouldShowStorageRoot(storageConfigStore.globalConfig.rootViewMode, storageList.value.length)
   const shareKey = normalizeRouteValue(routeRef.value?.params?.shareKey, '')
   if (shareKey) {
     const pwd = normalizeRouteValue(routeRef.value?.query?.pwd, '')
@@ -79,7 +78,14 @@ const buildBreadcrumbData = () => {
         findStorageByKey: (_key: string | undefined) => HeaderStorageItem | undefined
       }
       const storageByKey = findStorageByKey(storageKey.value)
-      if (storageByKey) {
+      const mount = storageKey.value
+        ? mountTree.value.roots.get(storageKey.value)
+        : virtualPath.value
+      if (mount) {
+        for (const entry of mountTree.value.trail(mount)) {
+          breadcrumbData.value.push({ name: entry.name, href: mountHref(entry) })
+        }
+      } else if (storageByKey) {
         breadcrumbData.value.push({
           name: storageByKey.name,
           href: concatPathAndEncodeAll('/', storageByKey.key),
@@ -109,14 +115,20 @@ breadcrumbScope.run(() => {
     () => fullpath.value,
     () => buildBreadcrumbData()
   )
+  const { mountTree } = useHeaderStorageList()
   watch(
-    () => storageKey.value,
+    () => {
+      const key = storageKey.value
+      const base = key && mountTree.value.roots.get(key)
+      return base ? mountTree.value.trail(base).map(mountHref) : key
+    },
     () => buildBreadcrumbData()
   )
 
   watch(
     () => [
       routeRef.value?.params?.shareKey,
+      routeRef.value?.query?.mount,
       routeRef.value?.query?.path,
       routeRef.value?.query?.pwd,
     ],

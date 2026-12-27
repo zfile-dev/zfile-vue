@@ -52,7 +52,6 @@
   <ZDialog
     :model-value="dialogVisible"
     :size="dialogSize"
-    top="6vh"
     :title="dialogTitle"
     :form-data="dialogFormData"
     append-to-body
@@ -132,7 +131,7 @@ defineEmits<{
 }
 
 .rule-workbench__toolbar {
-  @apply mb-4 flex items-center justify-between gap-3;
+  @apply mb-3 flex items-center justify-between gap-3;
 }
 
 .rule-workbench__toolbar-left {

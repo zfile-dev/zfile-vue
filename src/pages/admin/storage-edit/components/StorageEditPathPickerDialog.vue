@@ -45,11 +45,11 @@ const loadFolders = async (path: string): Promise<StorageFolderItem[]> => {
     storageSourceAllParam: props.storageItem.storageSourceAllParam || {},
     path,
   }
-  const res: any = props.storageItem.id
-    ? await browseStoragePathByIdReq(props.storageItem.id, body)
-    : await browseStoragePathReq(body)
-  const list: any[] = res?.data || []
-  return list.map((item) => ({
+  const res =
+    props.storageItem.id && !props.storageItem.reauthorized
+      ? await browseStoragePathByIdReq(props.storageItem.id, body)
+      : await browseStoragePathReq(body)
+  return res.data.map((item) => ({
     name: item.name,
     path: item.path,
     fullPath: item.fullPath,

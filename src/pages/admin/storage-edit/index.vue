@@ -213,7 +213,7 @@ watch(
       return
     }
     try {
-      const res = await loadStorageListReq({} as Record<string, never>)
+      const res = await loadStorageListReq()
       existingStorageCount.value = Array.isArray(res.data) ? res.data.length : 0
     } catch {
       existingStorageCount.value = null
@@ -285,6 +285,10 @@ const {
 })
 
 const fieldHints: Record<string, { prop: string; message: string }> = {
+  mountPath: {
+    prop: 'mountPath',
+    message: '填写多级路径可自动创建父目录。挂载点会遮挡同名文件或目录。',
+  },
   proxyId: {
     prop: 'storageSourceAllParam.proxyId',
     message: '在这里更换该存储源使用的网络代理。',
@@ -300,7 +304,8 @@ const routeField = computed(() => {
   return typeof field === 'string' ? field : null
 })
 const routeFieldStepKey = computed(() => {
-  if (!isEditMode.value || !baselineReady.value || !routeField.value) return null
+  if (!baselineReady.value || !routeField.value) return null
+  if (!isEditMode.value && routeField.value !== 'mountPath') return null
   const index = findStepIndexByProp(routeField.value)
   return index < 0 ? null : `${routeField.value}:${index}`
 })
@@ -344,7 +349,7 @@ watch(routeFieldStepKey, (key) => {
       storageEditForm.value
         ?.getField(hint.prop)
         ?.$el?.querySelector<HTMLElement>('[data-storage-field-control]'),
-    { message: hint.message, control: true }
+    { message: hint.message, persistent: true }
   )
 })
 
@@ -564,18 +569,6 @@ const onStepClick = (index: number) => {
 .storage-edit-step-panel {
   min-height: 320px;
   padding: 16px 4px;
-}
-
-.zf-storage-edit :deep([data-admin-control-located][data-storage-field-control='proxyId']),
-.zf-storage-edit :deep([data-admin-control-located] .el-switch__core) {
-  border-radius: var(--zf-radius-md);
-  outline: 2px solid var(--el-color-warning);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 7px rgba(var(--el-color-warning-rgb), 0.18);
-}
-
-.zf-storage-edit :deep([data-admin-control-located] .el-switch__core) {
-  @apply rounded-full;
 }
 
 .zf-storage-edit :deep(.el-form-item.is-error) {

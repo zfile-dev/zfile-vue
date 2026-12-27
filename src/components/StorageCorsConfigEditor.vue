@@ -39,16 +39,17 @@
         label="缓存时间（秒）"
         show-overflow-tooltip
       ></el-table-column>
-      <el-table-column label="操作" align="center" min-width="60px">
+      <el-table-column label="操作" align="right" width="148">
         <template #default="{ row }">
-          <div class="flex items-center justify-center gap-1">
-            <el-button
-              type="primary"
-              link
-              :icon="RenameIcon"
+          <div class="zf-admin-row-actions gap-1">
+            <button
+              type="button"
+              class="zf-btn-action zf-admin-row-action zf-admin-row-action--primary"
               aria-label="编辑跨域配置"
               @click="openDrawer('edit', row)"
-            />
+            >
+              <PencilSquareIcon aria-hidden="true" />编辑
+            </button>
             <el-popconfirm
               title="确定删除该跨域配置？"
               confirm-button-text="删除"
@@ -57,7 +58,13 @@
               @confirm="deleteConfig(row)"
             >
               <template #reference>
-                <el-button type="danger" link :icon="TrashIcon" aria-label="删除跨域配置" />
+                <button
+                  type="button"
+                  class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
+                  aria-label="删除跨域配置"
+                >
+                  <TrashIcon aria-hidden="true" />删除
+                </button>
               </template>
             </el-popconfirm>
           </div>
@@ -186,7 +193,7 @@ import { ref } from 'vue'
 import type { PropType } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 
-import RenameIcon from '~icons/mdi/rename-outline'
+import PencilSquareIcon from '~icons/heroicons/pencil-square'
 import TrashIcon from '~icons/heroicons/trash'
 
 interface CorsConfigItem {

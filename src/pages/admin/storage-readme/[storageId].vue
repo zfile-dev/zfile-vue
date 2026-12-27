@@ -89,21 +89,21 @@
           }"
         >
           <StorageRuleTableColumns
-            :actions-width="224"
+            :actions-width="264"
             @edit="(index) => openEditor(list[index]!, index)"
             @copy="(index) => copyRule(list[index]!, index)"
             @delete="handleDelete"
           >
             <template #actions-before="{ index }">
               <el-tooltip content="编辑文档内容" placement="top">
-                <el-button
-                  type="primary"
-                  link
-                  :icon="DocumentTextIcon"
+                <button
+                  type="button"
+                  class="zf-btn-action zf-admin-row-action"
                   aria-label="编辑文档内容"
                   @click="openReadmeEditor(list[index]!)"
-                  >文档</el-button
                 >
+                  <DocumentTextIcon aria-hidden="true" />文档
+                </button>
               </el-tooltip>
             </template>
             <template #mode="{ index }"
@@ -186,21 +186,19 @@
           </template>
           <template #actions>
             <StorageRuleRowActions
-              variant="card"
               @edit="openEditor(item, index)"
               @copy="copyRule(item, index)"
               @delete="handleDelete(index)"
             >
               <template #before>
-                <el-button
-                  type="primary"
-                  link
-                  size="small"
-                  :icon="DocumentTextIcon"
+                <button
+                  type="button"
+                  class="zf-btn-action zf-admin-row-action"
                   aria-label="编辑文档内容"
                   @click="openReadmeEditor(item)"
-                  >文档</el-button
                 >
+                  <DocumentTextIcon aria-hidden="true" />文档
+                </button>
               </template>
             </StorageRuleRowActions>
           </template>

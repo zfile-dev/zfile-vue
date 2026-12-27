@@ -8,9 +8,11 @@ export interface StorageSourceAllParam {
 export interface StorageItem {
   [key: string]: any
   id?: number
+  reauthorized?: boolean
   orderNum: number | null
   name: string
   key?: string
+  mountPath?: string | null
   type: string
   remark: string
   alias: string

@@ -23,6 +23,21 @@
               </div>
             </el-form-item>
 
+            <el-form-item label="挂载路径" prop="mountPath">
+              <template #error="{ error }"><StorageFieldError :message="error" /></template>
+              <el-input
+                v-model="storageItem.mountPath"
+                data-storage-field-control
+                clearable
+                maxlength="512"
+                placeholder="例如 /影视/电影"
+              />
+              <div class="el-form-item-tips order-last">
+                留空时按存储源名称显示。填写 /
+                可挂载到首页，填写多级路径会自动生成父目录。挂载点优先显示，同名文件或目录会被遮挡。原别名链接仍可用。
+              </div>
+            </el-form-item>
+
             <el-form-item label="存储源备注">
               <el-input
                 v-model="storageItem.remark"

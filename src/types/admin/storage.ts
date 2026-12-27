@@ -15,6 +15,7 @@ export type StorageSourceAdminItem = {
   enable: boolean
   name: string
   key: string
+  mountPath?: string | null
   remark: string | null
   type: StorageTypeInfo
   searchEnable: boolean | null
@@ -36,6 +37,7 @@ export type StorageSourceDetail = {
   id: number
   name: string
   key: string
+  mountPath?: string | null
   remark: string | null
   type: StorageTypeInfo
   enable: boolean

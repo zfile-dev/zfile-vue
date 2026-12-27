@@ -1,23 +1,22 @@
 <template>
   <slot name="before"></slot>
-  <el-button
-    type="primary"
-    link
-    :size="buttonSize"
-    :icon="PencilSquareIcon"
+  <button
+    type="button"
+    class="zf-btn-action zf-admin-row-action zf-admin-row-action--primary"
     aria-label="编辑规则"
     @click="emit('edit')"
-    >编辑</el-button
   >
-  <el-button
-    link
-    :size="buttonSize"
-    :icon="DocumentDuplicateIcon"
+    <PencilSquareIcon aria-hidden="true" />编辑
+  </button>
+  <button
+    type="button"
+    class="zf-btn-action zf-admin-row-action"
     aria-label="复制规则"
     title="复制规则"
     @click="emit('copy')"
-    >复制</el-button
   >
+    <DocumentDuplicateIcon aria-hidden="true" />复制
+  </button>
   <el-popconfirm
     title="确定删除该规则？"
     confirm-button-text="删除"
@@ -26,7 +25,13 @@
     @confirm="emit('delete')"
   >
     <template #reference>
-      <el-button type="danger" link :size="buttonSize" :icon="TrashIcon" aria-label="删除规则" />
+      <button
+        type="button"
+        class="zf-btn-action zf-admin-row-action zf-admin-row-action--danger"
+        aria-label="删除规则"
+      >
+        <TrashIcon aria-hidden="true" />删除
+      </button>
     </template>
   </el-popconfirm>
 </template>
@@ -36,13 +41,9 @@ import DocumentDuplicateIcon from '~icons/heroicons/document-duplicate'
 import PencilSquareIcon from '~icons/heroicons/pencil-square'
 import TrashIcon from '~icons/heroicons/trash'
 
-const props = withDefaults(defineProps<{ variant?: 'table' | 'card' }>(), { variant: 'table' })
-
 const emit = defineEmits<{
   edit: []
   copy: []
   delete: []
 }>()
-
-const buttonSize = computed(() => (props.variant === 'card' ? 'small' : undefined))
 </script>

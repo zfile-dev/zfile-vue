@@ -1,4 +1,4 @@
-import { getUserListReq } from '~/api/admin/admin-user'
+import { getUserOptionsReq } from '~/api/admin/admin-user'
 import type { RulePreviewUser, RulePreviewUserOption } from '~/types/admin/rule-preview'
 
 const ANONYMOUS_ID = 2
@@ -16,11 +16,11 @@ export default function useRulePreviewUsers() {
   )
 
   onMounted(async () => {
-    const res = await getUserListReq({ hideDisabledStorage: true })
-    users.value = ((res.data || []) as RulePreviewUser[]).map(({ id, username, nickname }) => ({
+    const res = await getUserOptionsReq()
+    users.value = res.data.map(({ id, username, nickname }) => ({
       id,
       username,
-      nickname,
+      nickname: nickname ?? undefined,
     }))
     userId.value = users.value.find((user) => user.id === ANONYMOUS_ID)?.id ?? users.value[0]?.id
   })

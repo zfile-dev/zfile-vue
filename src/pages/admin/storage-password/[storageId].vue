@@ -187,7 +187,6 @@
           </template>
           <template #actions>
             <StorageRuleRowActions
-              variant="card"
               @edit="openEditor(item, index)"
               @copy="copyRule(item, index)"
               @delete="handleDelete(index)"

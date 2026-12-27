@@ -241,7 +241,6 @@
         v-model="showPermissionDialog"
         :form-data="editingPermissions"
         :title="permissionDialogTitle"
-        top="5vh"
         size="lg"
         dialog-class="zf-dialog-max-w-95"
         append-to-body
@@ -539,7 +538,10 @@ onMounted(() => {
 })
 
 const saveAction = () => {
-  for (const row of rows.value) {
+  const saved = new Map(getSaved()?.map((row) => [row.userId, JSON.stringify(row)]))
+  const changed = rows.value.filter((row) => JSON.stringify(row) !== saved.get(row.userId))
+  if (!changed.length) return
+  for (const row of changed) {
     const error = validateRootPathTemplate(
       row.rootPath,
       row.username,
@@ -550,18 +552,18 @@ const saveAction = () => {
       return
     }
   }
-  return submitPermissions()
+  return submitPermissions(changed)
 }
 
-const submitPermissions = () => {
+const submitPermissions = (changed: StoragePermissionRow[]) => {
   const payload = {
     storageSourceId: storageId,
-    userPermissionList: rows.value.map((r) => ({
+    userPermissionList: changed.map((r) => ({
       userId: r.userId,
       rootPath: r.rootPath,
       enable: r.enable,
-      proxyLimitSpeed: canConfigDownload.value ? r.proxyLimitSpeed : null,
-      proxyUploadLimitSpeed: canConfigUpload.value ? r.proxyUploadLimitSpeed : null,
+      proxyLimitSpeed: r.proxyLimitSpeed,
+      proxyUploadLimitSpeed: r.proxyUploadLimitSpeed,
       permissions: r.permissions,
     })),
   }

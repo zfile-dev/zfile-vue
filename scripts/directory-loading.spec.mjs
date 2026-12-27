@@ -1,16 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
+import { constant } from '~/constant'
+import useFileViewError from '~/composables/file/useFileViewError'
+import { previewErrors } from '~/utils/preview-page'
+import { createMountTree } from '~/utils/storage-mounts'
 import { deferred } from './deferred.mjs'
 
 const key = ref('local')
 const path = ref('/')
 const loading = ref(false)
+const storageListLoaded = ref(false)
+const mountTree = ref(createMountTree([]))
 const list = vi.fn()
 const config = vi.fn()
 const putPathPwd = vi.fn()
 const prompt = vi.fn()
-const setError = vi.fn()
+const { errorState } = useFileViewError()
 const files = {
   updateFileList: vi.fn(),
   updateCacheInfo: vi.fn(),
@@ -34,7 +40,11 @@ vi.mock('~/composables/useRouterData', () => ({
   default: () => ({ storageKey: key, currentPath: path, fullpath: ref([]) }),
 }))
 vi.mock('~/composables/header/useHeaderStorageList', () => ({
-  default: () => ({ storageListLoaded: ref(false) }),
+  default: () => ({
+    storageListLoaded,
+    mountTree,
+    findStorageByKey: (key) => mountTree.value.roots.has(key),
+  }),
 }))
 vi.mock('~/composables/file/useFilePwd', () => ({
   default: () => ({ getPathPwd: () => '', putPathPwd, popPassword: prompt }),
@@ -55,18 +65,14 @@ vi.mock('~/composables/file/useFilePreview', () => ({ default: () => ({}) }))
 vi.mock('~/composables/file/useFileSearch', () => ({
   default: () => ({ showSearchResult: ref(false) }),
 }))
-vi.mock('~/composables/file/useFileViewError', () => ({
-  default: () => ({ setError, clearError: vi.fn() }),
-}))
 vi.mock('~/composables/file/useGalleryViewMode', () => ({
   default: () => ({ applyGalleryPolicy: vi.fn() }),
 }))
 vi.mock('~/utils', () => ({ getPathBaseName: () => '' }))
-vi.mock('~/utils/http-error', () => ({ getErrorCode: (e) => e.code, getErrorPayload: () => ({}) }))
 
 vi.stubGlobal('useTitle', () => ref(''))
 const { default: useFileData } = await import('~/composables/file/useFileData')
-const { loadFile, cancelDirectoryLoad, configFailure } = useFileData()
+const { loadFile, cancelDirectoryLoad, configFailure, directoryConfigState } = useFileData()
 const entry = (name) => ({ data: { files: [{ name, type: 'FILE' }] } })
 const folder = (rootPath) => ({
   data: { rootPath, galleryMode: 'OFF', permission: {}, metadata: {} },
@@ -80,9 +86,9 @@ function requests() {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.stubGlobal('constant', {
-    responseCode: { REQUIRED_PASSWORD: 'locked', INVALID_PASSWORD: 'invalid' },
-  })
+  storageListLoaded.value = false
+  mountTree.value = createMountTree([])
+  vi.stubGlobal('constant', constant)
   path.value = '/'
   key.value = 'local'
   files.oldStorageKey = null
@@ -132,13 +138,13 @@ it('切换存储源后旧列表失败不弹密码框，当前源配置失败仍�
   key.value = 'second'
   expect(config.mock.calls[0][1].aborted).toBe(true)
   loadFile()
-  old.listing.reject({ code: 'locked' })
+  old.listing.reject({ data: { code: '41020' } })
   old.setting.resolve(folder('/old'))
   fresh.setting.reject(new Error('offline'))
   fresh.listing.resolve(entry('second'))
   await flushPromises()
   expect(prompt).not.toHaveBeenCalled()
-  expect(setError).not.toHaveBeenCalled()
+  expect(errorState.value).toBeNull()
   expect(files.updateFileList).toHaveBeenCalledWith(entry('second').data.files)
   expect(settings.updateFolderConfig).not.toHaveBeenCalled()
 })
@@ -151,6 +157,7 @@ it('同存储源不等待配置，进入另一目录后忽略迟到的设置', a
   await flushPromises()
   loadFile({ init: true })
   expect(loading.value).toBe(false)
+  expect(directoryConfigState.value).toBe('pending')
   expect(files.updateFileList).toHaveBeenCalledOnce()
   path.value = '/next'
   setting.resolve(folder('/late'))
@@ -163,7 +170,7 @@ it('加密目录失败不应用先返回的配置，输入密码后重新请求�
     retry = requests()
   loadFile()
   locked.setting.resolve(folder('/locked'))
-  locked.listing.reject({ code: 'locked' })
+  locked.listing.reject({ response: { status: 403, data: { code: '41020' } } })
   await flushPromises()
   expect(settings.updateFolderConfig).not.toHaveBeenCalled()
   expect(config.mock.calls[0][1].aborted).toBe(true)
@@ -173,6 +180,32 @@ it('加密目录失败不应用先返回的配置，输入密码后重新请求�
   retry.setting.resolve(folder('/ok'))
   await flushPromises()
   expect(settings.updateUserRootPath).toHaveBeenCalledWith('/ok')
+  expect(directoryConfigState.value).toBe('ready')
+})
+
+it.each([
+  [
+    { response: { status: 403, data: { code: '41018', msg: '缺少「列出文件」权限' } } },
+    '没有预览此文件的权限',
+  ],
+  [{ data: { code: '41019', msg: '文件目录无访问权限' } }, '没有预览此文件的权限'],
+  [{ response: { status: 403 } }, '没有预览此文件的权限'],
+  [{ response: { status: 404 } }, '文件不存在或已被移动'],
+  [new Error('offline'), '文件预览失败，请稍后重试'],
+])('列表和配置失败都按原因提示预览错误 %#', async (error, expected) => {
+  const first = requests()
+  loadFile()
+  first.listing.reject(error)
+  first.setting.resolve(folder('/'))
+  await flushPromises()
+  expect(previewErrors[errorState.value.mode]).toBe(expected)
+  const retry = requests()
+  loadFile()
+  retry.listing.resolve(entry('test'))
+  retry.setting.reject(error)
+  await flushPromises()
+  expect(errorState.value).toBeNull()
+  expect(previewErrors[configFailure.value.mode]).toBe(expected)
 })
 
 it('同源配置失败后不沿用旧权限，重试仅获取配置且不能污染其他目录', async () => {
@@ -185,6 +218,7 @@ it('同源配置失败后不沿用旧权限，重试仅获取配置且不能污�
   setting.reject(new Error('offline'))
   await flushPromises()
   expect(configFailure.value.message).toBe('offline')
+  expect(directoryConfigState.value).toBe('idle')
   const retry = deferred()
   config.mockReturnValueOnce(retry.promise)
   configFailure.value.retry()
@@ -195,4 +229,23 @@ it('同源配置失败后不沿用旧权限，重试仅获取配置且不能污�
   await flushPromises()
   expect(configFailure.value).toBeNull()
   expect(settings.updateFolderConfig).not.toHaveBeenCalled()
+})
+
+it('直达真实父目录时，后到的授权列表合并挂载点并替换同名行', async () => {
+  const { listing, setting } = requests()
+  loadFile()
+  listing.resolve(entry('子盘'))
+  setting.resolve(folder('/alice'))
+  await flushPromises()
+  mountTree.value = createMountTree([
+    { key: 'local', name: '本机', mountPath: '/资料' },
+    { key: 'child', name: '云端', mountPath: '/资料/子盘' },
+  ])
+  storageListLoaded.value = true
+  await flushPromises()
+  expect(files.updateFileList.mock.lastCall[0]).toMatchObject([
+    { type: 'BACK', mountHref: '/' },
+    { type: 'ROOT', name: '子盘', path: 'child' },
+  ])
+  expect(list).toHaveBeenCalledOnce()
 })

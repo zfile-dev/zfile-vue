@@ -2,7 +2,6 @@
   <ZDialog
     v-model="visible"
     size="md"
-    top="6vh"
     :title="dialogTitle"
     :form-data="draft"
     append-to-body

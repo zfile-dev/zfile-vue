@@ -10,7 +10,12 @@ export function useStorageProbeRequest(storageItem: Ref<StorageItem>, onReset: (
   }
 
   watch(
-    () => [storageItem.value.id, storageItem.value.type, storageItem.value.storageSourceAllParam],
+    () => [
+      storageItem.value.id,
+      storageItem.value.type,
+      storageItem.value.reauthorized,
+      storageItem.value.storageSourceAllParam,
+    ],
     reset,
     { deep: true, flush: 'sync' }
   )

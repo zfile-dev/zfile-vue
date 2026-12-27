@@ -6,7 +6,6 @@
     append-to-body
     destroy-on-close
     :title="props.title"
-    top="5vh"
     width="80%"
     dialog-class="zf-readme-editor-dialog zf-dialog-content-flex-col"
   >

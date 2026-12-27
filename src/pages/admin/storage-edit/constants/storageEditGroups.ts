@@ -15,6 +15,7 @@ export const STEPS: StorageEditStepConfig[] = [
     systemFields: [
       'name',
       'key',
+      'mountPath',
       'remark',
       'type',
       'enable',
