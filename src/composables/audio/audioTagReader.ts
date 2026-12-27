@@ -1,10 +1,17 @@
 import type { IAudioMetadata } from 'music-metadata'
 
-let mmPromise: Promise<typeof import('music-metadata')> | null = null
+/** 仅取用到的导出，避免把标签写入代码一并打包。 */
+async function importMusicMetadata() {
+  const { parseBuffer, parseFromTokenizer, selectCover, TimestampFormat } =
+    await import('music-metadata')
+  return { parseBuffer, parseFromTokenizer, selectCover, TimestampFormat }
+}
+
+let mmPromise: ReturnType<typeof importMusicMetadata> | null = null
 
 export function loadMusicMetadata() {
   if (!mmPromise) {
-    mmPromise = import('music-metadata')
+    mmPromise = importMusicMetadata()
   }
   return mmPromise
 }
@@ -57,6 +64,9 @@ async function readLimitedBytes(
   }
   return combined
 }
+
+// 分段读取的最小请求大小，兼顾请求次数和下载量
+const TOKENIZER_CHUNK_SIZE = 64 * 1024
 
 // 放大重试时的读取上限，避免为了一张封面把整个无损文件拖下来
 const MAX_RANGE_SIZE = 8 * 1024 * 1024
@@ -118,70 +128,6 @@ async function fetchRange(
   return { buffer, mimeType, totalSize }
 }
 
-const RIFF_INFO_FIELDS: Record<string, 'title' | 'artist' | 'album'> = {
-  INAM: 'title',
-  IART: 'artist',
-  IPRD: 'album',
-}
-
-function decodeRiffText(raw: Uint8Array): string | null {
-  let end = raw.length
-  while (end > 0 && raw[end - 1] === 0) end--
-  if (end === 0) return null
-  try {
-    // fatal 让非 UTF-8 内容直接抛出，交回给 music-metadata 的结果，不做二次猜测
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(raw.subarray(0, end)).trim()
-    return text || null
-  } catch {
-    return null
-  }
-}
-
-/** music-metadata 按 7 位 ASCII 解码 RIFF INFO，会丢失 UTF-8 标签的高位，须从原字节重读。 */
-function readRiffInfoTags(
-  buffer: Uint8Array
-): Partial<Record<'title' | 'artist' | 'album', string>> {
-  const result: Partial<Record<'title' | 'artist' | 'album', string>> = {}
-  if (buffer.length < 12) return result
-
-  const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-  const readId = (offset: number) => String.fromCharCode(...buffer.subarray(offset, offset + 4))
-  if (readId(0) !== 'RIFF' || readId(8) !== 'WAVE') return result
-
-  let pos = 12
-  while (pos + 8 <= buffer.length) {
-    const chunkId = readId(pos)
-    const chunkSize = view.getUint32(pos + 4, true)
-    const body = pos + 8
-
-    if (chunkId === 'LIST' && body + 4 <= buffer.length && readId(body) === 'INFO') {
-      // 截断的缓冲区里 LIST 可能不完整，按实际可读长度收敛
-      const listEnd = Math.min(body + chunkSize, buffer.length)
-      let sub = body + 4
-      while (sub + 8 <= listEnd) {
-        const subId = readId(sub)
-        const subSize = view.getUint32(sub + 4, true)
-        const subEnd = sub + 8 + subSize
-        if (subEnd > listEnd) break
-
-        const field = RIFF_INFO_FIELDS[subId]
-        if (field && !result[field]) {
-          const text = decodeRiffText(buffer.subarray(sub + 8, subEnd))
-          if (text) result[field] = text
-        }
-        // 子块按偶数字节对齐
-        sub = subEnd + (subSize % 2)
-      }
-    }
-
-    const next = body + chunkSize + (chunkSize % 2)
-    if (next <= pos) break
-    pos = next
-  }
-
-  return result
-}
-
 function hasUsableTags(tags: IAudioMetadata | null): boolean {
   if (!tags) return false
   const { common } = tags
@@ -190,14 +136,41 @@ function hasUsableTags(tags: IAudioMetadata | null): boolean {
   )
 }
 
-function applyRiffInfoRepair(buffer: Uint8Array, tags: IAudioMetadata) {
-  const repaired = readRiffInfoTags(buffer)
-  for (const [field, value] of Object.entries(repaired)) {
-    tags.common[field as 'title' | 'artist' | 'album'] = value
+/** 按需分段读取，仅下载解析所需的字节，可读到位于文件尾部的索引和标签。 */
+async function readTagsByRange(
+  url: string,
+  signal: AbortSignal,
+  fileSize?: number
+): Promise<IAudioMetadata> {
+  const [mm, { makeTokenizer }] = await Promise.all([
+    loadMusicMetadata(),
+    import('@tokenizer/http'),
+  ])
+  const tokenizer = await makeTokenizer(
+    url,
+    {
+      abortSignal: signal,
+      // 预签名 URL 通常只允许 GET，HEAD 会返回 403
+      avoidHeadRequests: true,
+      initialChunkSize: TOKENIZER_CHUNK_SIZE,
+      minimumChunkSize: TOKENIZER_CHUNK_SIZE,
+    },
+    {
+      // 后续请求直接访问重定向后的地址，避免每次都经过 ZFile 跳转
+      resolveUrl: true,
+      // 跨域未暴露 Content-Range 时，使用文件列表中的大小
+      fileSize: fileSize || undefined,
+    }
+  )
+  try {
+    return await mm.parseFromTokenizer(tokenizer)
+  } finally {
+    await tokenizer.close()
   }
 }
 
-export async function fetchAudioTags(
+/** 只读取文件开头，用于无法分段读取的地址。 */
+async function readTagsFromPrefix(
   url: string,
   signal: AbortSignal
 ): Promise<IAudioMetadata | null> {
@@ -205,13 +178,11 @@ export async function fetchAudioTags(
 
   const parse = async (result: RangeResult) => {
     try {
-      const tags = await mm.parseBuffer(
+      return await mm.parseBuffer(
         result.buffer,
         { mimeType: result.mimeType },
         { skipPostHeaders: true }
       )
-      applyRiffInfoRepair(result.buffer, tags)
-      return tags
     } catch {
       // 截断的数据解析失败是预期内的，交给放大重试
       return null
@@ -233,4 +204,21 @@ export async function fetchAudioTags(
 
   const retryTags = await parse(second)
   return hasUsableTags(retryTags) ? retryTags : tags
+}
+
+export async function fetchAudioTags(
+  url: string,
+  signal: AbortSignal,
+  fileSize?: number
+): Promise<IAudioMetadata | null> {
+  let tags: IAudioMetadata | null = null
+  try {
+    tags = await readTagsByRange(url, signal, fileSize)
+    // 后续分段读取失败时，解析器可能只记录警告并返回缺少标签的结果
+    if (hasUsableTags(tags) || tags.quality.warnings.length === 0) return tags
+  } catch (err) {
+    if (signal.aborted) throw err
+  }
+  // 服务端不支持 Range、无法得知文件大小或分段读取失败时，退回读取文件开头
+  return (await readTagsFromPrefix(url, signal)) ?? tags
 }

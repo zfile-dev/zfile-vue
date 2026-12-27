@@ -342,6 +342,7 @@ export default defineConfig({
       'beautify-qrcode',
       'katex',
       'music-metadata',
+      '@tokenizer/http',
       'md-editor-v3 > @lucide/vue',
     ],
   },
