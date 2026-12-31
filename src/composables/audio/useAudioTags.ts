@@ -130,7 +130,7 @@ export default function useAudioTags() {
         return
       }
 
-      const tags = await fetchAudioTags(track.url, signal)
+      const tags = await fetchAudioTags(track.url, signal, track.source?.size)
       if (isStale()) return
 
       if (!tags) {
